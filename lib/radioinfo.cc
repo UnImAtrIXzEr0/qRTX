@@ -3,6 +3,7 @@
 #include "opengd77.hh"
 #include "openuv380.hh"
 #include "openrtx.hh"
+#include "openrtx_uv390.hh"
 #include "gd73.hh"
 #include "gd77.hh"
 #include "rd5r.hh"
@@ -26,6 +27,7 @@ RadioInfo::_radiosByName = QHash<QString, RadioInfo::Radio>{
   {"opengd77",  RadioInfo::OpenGD77},
   {"openuv380", RadioInfo::OpenUV380},
   {"openrtx",   RadioInfo::OpenRTX},
+  {"openrtx-uv390", RadioInfo::OpenRTXUV390},
   {"rd5r",      RadioInfo::RD5R},
   {"gd73",      RadioInfo::GD73},
   {"gd77",      RadioInfo::GD77},
@@ -57,6 +59,7 @@ RadioInfo::_radiosById = QHash<unsigned, RadioInfo>{
   {RadioInfo::OpenGD77,  OpenGD77::defaultRadioInfo()},
   {RadioInfo::OpenUV380, OpenUV380::defaultRadioInfo()},
   {RadioInfo::OpenRTX,   OpenRTX::defaultRadioInfo()},
+  {RadioInfo::OpenRTXUV390, OpenRTXUV390::defaultRadioInfo()},
   {RadioInfo::RD5R,      RD5R::defaultRadioInfo()},
   {RadioInfo::GD73,      GD73::defaultRadioInfo()},
   {RadioInfo::GD77,      GD77::defaultRadioInfo()},

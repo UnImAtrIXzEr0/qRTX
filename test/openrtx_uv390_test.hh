@@ -1,0 +1,18 @@
+#ifndef OPENRTXUV390TEST_HH
+#define OPENRTXUV390TEST_HH
+
+#include "libdmrconfigtest.hh"
+
+class OpenRTXUV390Test : public UnitTestBase
+{
+  Q_OBJECT
+
+public:
+  explicit OpenRTXUV390Test(QObject *parent = nullptr);
+
+private slots:
+  void testBasicConfigEncoding();
+  void testM17RoundTrip();
+};
+
+#endif // OPENRTXUV390TEST_HH

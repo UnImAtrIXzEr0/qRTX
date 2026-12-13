@@ -29,6 +29,7 @@
 #include "radiolimits.hh"
 #include "rd5r.hh"
 #include "uv390.hh"
+#include "openrtx_uv390.hh"
 
 template <class Radio>
 bool verify(Config &config, RadioLimitContext &ctx) {
@@ -95,6 +96,7 @@ int verify(QCommandLineParser &parser, QCoreApplication &app)
   case RadioInfo::RD5R: if (! verify<RD5R>(config, ctx)) return -1; break;
   case RadioInfo::MD390: if (! verify<MD390>(config, ctx)) return -1; break;
   case RadioInfo::UV390: if (! verify<UV390>(config, ctx)) return -1; break;
+  case RadioInfo::OpenRTXUV390: if (! verify<OpenRTXUV390>(config, ctx)) return -1; break;
   case RadioInfo::MD2017: if (! verify<MD2017>(config, ctx)) return -1; break;
   case RadioInfo::GD73: if (! verify<GD73>(config, ctx)) return -1; break;
   case RadioInfo::GD77: if (! verify<GD77>(config, ctx)) return -1; break;

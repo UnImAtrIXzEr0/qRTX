@@ -594,7 +594,7 @@ public:
 
 public:
   /** Constructs a new empty M17 channel. */
-  M17Channel(QObject *parent=nullptr);
+  Q_INVOKABLE explicit M17Channel(QObject *parent=nullptr);
   /** Copy constructor. */
   M17Channel(const M17Channel &other, QObject *parent=nullptr);
 

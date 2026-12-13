@@ -1,0 +1,235 @@
+#include "openrtx_uv390_codeplug.hh"
+#include "config.hh"
+#include "channel.hh"
+#include "contact.hh"
+#include "scanlist.hh"
+#include "logger.hh"
+#include "utils.hh"
+#include "intermediaterepresentation.hh"
+#include <QtEndian>
+
+#define NUM_CONTACTS               10000
+#define ADDR_CONTACTS           0x140000
+#define CONTACT_SIZE            0x000024
+
+
+OpenRTXUV390Codeplug::OpenRTXUV390Codeplug(QObject *parent)
+  : UV390Codeplug(parent)
+{
+  // pass...
+}
+
+Config *
+OpenRTXUV390Codeplug::preprocess(Config *config, const ErrorStack &err) const {
+  // Skip the TyT pre-processing, that removes M17 channels.
+  Config *intermediate = Codeplug::preprocess(config, err);
+  if (nullptr == intermediate) {
+    errMsg(err) << "Cannot pre-process codeplug for OpenRTX device.";
+    return nullptr;
+  }
+
+  // Remove all AM channels
+  ObjectFilterVisitor amFilter{AMChannel::staticMetaObject};
+  if (! amFilter.process(intermediate, err)) {
+    errMsg(err) << "Cannot remove AM channels.";
+    delete intermediate;
+    return nullptr;
+  }
+
+  return intermediate;
+}
+
+bool
+OpenRTXUV390Codeplug::index(Config *config, Context &ctx, const ErrorStack &err) const {
+  if (! UV390Codeplug::index(config, ctx, err))
+    return false;
+
+  // M17 contacts follow the DMR contacts. Broadcast contacts are not stored, a channel
+  // without a contact transmits to everyone.
+  unsigned int numDMR = 0;
+  for (int i=0; i<config->contacts()->count(); i++)
+    if (config->contacts()->contact(i)->is<DMRContact>())
+      numDMR++;
+  for (int i=0, m=0; i<config->contacts()->count(); i++) {
+    Contact *contact = config->contacts()->contact(i);
+    if (! contact->is<M17Contact>())
+      continue;
+    if (contact->as<M17Contact>()->isBroadcast())
+      continue;
+    ctx.add(contact->as<M17Contact>(), numDMR+m+1); m++;
+  }
+
+  // Re-index channels, M17 channels are kept at their position.
+  ctx.remTable(&Channel::staticMetaObject);
+  ctx.addTable(&Channel::staticMetaObject);
+  for (int i=0, c=0; i<config->channelList()->count(); i++) {
+    Channel *channel = config->channelList()->channel(i);
+    if (channel->is<FMChannel>() || channel->is<DMRChannel>() || channel->is<M17Channel>()) {
+      ctx.add(channel, c+1); c++;
+    }
+  }
+
+  return true;
+}
+
+
+bool
+OpenRTXUV390Codeplug::isM17Contact(unsigned int idx) const {
+  const uint8_t *ptr = const_cast<OpenRTXUV390Codeplug *>(this)->data(ADDR_CONTACTS + idx*CONTACT_SIZE);
+  // Byte 3, bits 0-4: call type; name must not be empty.
+  uint16_t name0 = qFromLittleEndian<uint16_t>(ptr + 4);
+  return (M17ContactType == (ptr[3] & 0x1f)) && (0x0000 != name0) && (0xffff != name0);
+}
+
+bool
+OpenRTXUV390Codeplug::encodeContacts(const Flags &flags, Context &ctx, const ErrorStack &err) {
+  Q_UNUSED(flags); Q_UNUSED(err)
+
+  for (unsigned int i=0; i<NUM_CONTACTS; i++) {
+    uint8_t *ptr = data(ADDR_CONTACTS + i*CONTACT_SIZE);
+    ContactElement cont(ptr);
+    cont.clear();
+    if (! ctx.has<DigitalContact>(i+1))
+      continue;
+
+    DigitalContact *contact = ctx.get<DigitalContact>(i+1);
+    if (contact->is<DMRContact>()) {
+      cont.fromContactObj(contact->as<DMRContact>());
+    } else if (contact->is<M17Contact>()) {
+      // The name holds the M17 address, the call type marks an M17 contact.
+      cont.setName(contact->as<M17Contact>()->call());
+      cont.setDMRId(0);
+      ptr[3] = (ptr[3] & 0xe0) | M17ContactType;
+    }
+  }
+
+  return true;
+}
+
+bool
+OpenRTXUV390Codeplug::createContacts(Context &ctx, const ErrorStack &err) {
+  for (unsigned int i=0; i<NUM_CONTACTS; i++) {
+    ContactElement cont(data(ADDR_CONTACTS + i*CONTACT_SIZE));
+    if (isM17Contact(i)) {
+      QString call = cont.name().trimmed();
+      M17Contact *obj = new M17Contact(call, false, call);
+      ctx.config()->contacts()->add(obj); ctx.add(obj, i+1);
+      continue;
+    }
+    if (! cont.isValid())
+      continue;
+    if (DMRContact *obj = cont.toContactObj()) {
+      ctx.config()->contacts()->add(obj); ctx.add(obj, i+1);
+    } else {
+      errMsg(err) << "Invalid contact at index " << i << ".";
+      return false;
+    }
+  }
+  return true;
+}
+
+
+bool
+OpenRTXUV390Codeplug::isM17Channel(unsigned int idx) const {
+  ChannelElement chan(const_cast<OpenRTXUV390Codeplug *>(this)->data(
+                        Offset::channels()+idx*Offset::betweenChannels()));
+  return chan.isValid() && (M17ChannelMode == chan.mode());
+}
+
+void
+OpenRTXUV390Codeplug::encodeM17Channel(ChannelElement &el, const M17Channel *chan, Context &ctx) const {
+  // Common settings: name, frequencies, TOT, scan list, power
+  el.fromChannelObj(chan, ctx);
+
+  el.setMode(ChannelElement::Mode(M17ChannelMode));
+  el.setBandwidth(FMChannel::Bandwidth::Narrow);
+  el.setColorCode(chan->accessNumber() & 0x0f);
+  el.setGroupListIndex(0);
+  el.setRXSignaling(SelectiveCall());
+  el.setTXSignaling(SelectiveCall());
+  if (chan->contact() && (! chan->contact()->isBroadcast()) && (0 < ctx.index(chan->contact())))
+    el.setContactIndex(ctx.index(chan->contact()));
+  else
+    el.setContactIndex(0);
+}
+
+M17Channel *
+OpenRTXUV390Codeplug::decodeM17Channel(const ChannelElement &el) const {
+  M17Channel *ch = new M17Channel();
+  ch->setName(el.name());
+  ch->setRXFrequency(el.rxFrequency());
+  ch->setTXFrequency(el.txFrequency());
+  ch->setTimeout(el.txTimeOut());
+  ch->setRXOnly(el.rxOnly());
+  ch->setPower(el.power());
+  ch->disableVOX();
+  ch->setAccessNumber(el.colorCode());
+  ch->setMode(M17Channel::Mode::Voice);
+  ch->setEncryptionMode(M17Channel::EncryptionMode::None);
+  return ch;
+}
+
+bool
+OpenRTXUV390Codeplug::encodeChannels(const Flags &flags, Context &ctx, const ErrorStack &err) {
+  Q_UNUSED(flags); Q_UNUSED(err)
+  for (unsigned int i=0; i<Limit::channels(); i++) {
+    ChannelElement chan(data(Offset::channels()+i*Offset::betweenChannels()));
+    chan.clear();
+    if (! ctx.has<Channel>(i+1))
+      continue;
+    Channel *obj = ctx.get<Channel>(i+1);
+    if (obj->is<M17Channel>())
+      encodeM17Channel(chan, obj->as<M17Channel>(), ctx);
+    else
+      chan.fromChannelObj(obj, ctx);
+  }
+  return true;
+}
+
+bool
+OpenRTXUV390Codeplug::createChannels(Context &ctx, const ErrorStack &err) {
+  for (unsigned int i=0; i<Limit::channels(); i++) {
+    ChannelElement chan(data(Offset::channels()+i*Offset::betweenChannels()));
+    if (! chan.isValid())
+      continue;
+    Channel *obj = nullptr;
+    if (M17ChannelMode == chan.mode())
+      obj = decodeM17Channel(chan);
+    else
+      obj = chan.toChannelObj(err);
+    if (nullptr == obj) {
+      errMsg(err) << "Invalid channel at index  " << i << ".";
+      return false;
+    }
+    ctx.config()->channelList()->add(obj); ctx.add(obj, i+1);
+  }
+  return true;
+}
+
+bool
+OpenRTXUV390Codeplug::linkChannels(Context &ctx, const ErrorStack &err) {
+  for (unsigned int i=0; i<Limit::channels(); i++) {
+    ChannelElement chan(data(Offset::channels()+i*Offset::betweenChannels()));
+    if (! chan.isValid())
+      continue;
+
+    if (M17ChannelMode != chan.mode()) {
+      if (! chan.linkChannelObj(ctx.get<Channel>(i+1), ctx, err)) {
+        errMsg(err) << "Cannot link channel at index " << i << ".";
+        return false;
+      }
+      continue;
+    }
+
+    M17Channel *m17 = ctx.get<Channel>(i+1)->as<M17Channel>();
+    if (nullptr == m17) {
+      errMsg(err) << "Cannot link M17 channel at index " << i << ": Not an M17 channel.";
+      return false;
+    }
+    if (chan.scanListIndex() && ctx.has<ScanList>(chan.scanListIndex()))
+      m17->setScanList(ctx.get<ScanList>(chan.scanListIndex()));
+    if (chan.contactIndex() && ctx.has<M17Contact>(chan.contactIndex()))
+      m17->setContact(ctx.get<M17Contact>(chan.contactIndex()));
+  }
+  return true;
+}

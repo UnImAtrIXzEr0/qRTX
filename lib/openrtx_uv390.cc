@@ -1,0 +1,264 @@
+#include "openrtx_uv390.hh"
+#include "uv390_limits.hh"
+#include "config.hh"
+#include "logger.hh"
+#include <QDir>
+#include <QFile>
+#include <QDateTime>
+#include <QStandardPaths>
+
+RadioLimits *OpenRTXUV390::_limits = nullptr;
+
+
+OpenRTXUV390::OpenRTXUV390(OpenRTXXModemInterface *device, QObject *parent)
+  : Radio(parent), _name("MD-UV390 (OpenRTX)"), _dev(device), _codeplug(), _codeplugFlags(),
+    _config(nullptr)
+{
+  if (_dev)
+    _dev->setParent(nullptr);
+}
+
+OpenRTXUV390::~OpenRTXUV390() {
+  if (_dev) {
+    if (_dev->isOpen())
+      _dev->close();
+    _dev->deleteLater();
+    _dev = nullptr;
+  }
+}
+
+const QString &
+OpenRTXUV390::name() const {
+  return _name;
+}
+
+const RadioLimits &
+OpenRTXUV390::limits() const {
+  if (nullptr == _limits)
+    _limits = new UV390Limits(true);
+  return *_limits;
+}
+
+const Codeplug &
+OpenRTXUV390::codeplug() const {
+  return _codeplug;
+}
+
+Codeplug &
+OpenRTXUV390::codeplug() {
+  return _codeplug;
+}
+
+RadioInfo
+OpenRTXUV390::defaultRadioInfo() {
+  return RadioInfo(
+        RadioInfo::OpenRTXUV390, "openrtx-uv390", "MD-UV390 (OpenRTX)", "OpenRTX",
+        {OpenRTXXModemInterface::interfaceInfo()},
+        QList<RadioInfo>{
+          RadioInfo(RadioInfo::OpenRTXUV390, "MD-UV380 (OpenRTX)", "OpenRTX",
+                    {OpenRTXXModemInterface::interfaceInfo()}),
+          RadioInfo(RadioInfo::OpenRTXUV390, "RT3S (OpenRTX)", "OpenRTX",
+                    {OpenRTXXModemInterface::interfaceInfo()})
+        });
+}
+
+QString
+OpenRTXUV390::backupDirectory() {
+  return QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation))
+      .filePath("openrtx-uv390-backups");
+}
+
+
+bool
+OpenRTXUV390::startDownload(const TransferFlags &flags, const ErrorStack &err) {
+  if (StatusIdle != _task)
+    return false;
+
+  _task = StatusDownload;
+  _errorStack = err;
+
+  if (flags.blocking()) {
+    run();
+    return (StatusIdle == _task);
+  }
+
+  if (_dev && _dev->isOpen())
+    _dev->moveToThread(this);
+  start();
+  return true;
+}
+
+bool
+OpenRTXUV390::startUpload(Config *config, const Codeplug::Flags &flags, const ErrorStack &err) {
+  if (StatusIdle != _task)
+    return false;
+
+  if (_config)
+    delete _config;
+  if (! (_config = config))
+    return false;
+  _config->setParent(this);
+
+  _task = StatusUpload;
+  _errorStack = err;
+  _codeplugFlags = flags;
+
+  if (flags.blocking()) {
+    run();
+    return (StatusIdle == _task);
+  }
+
+  if (_dev && _dev->isOpen())
+    _dev->moveToThread(this);
+  start();
+  return true;
+}
+
+bool
+OpenRTXUV390::startUploadCallsignDB(UserDatabase *db, const CallsignDB::Flags &selection,
+                                    const ErrorStack &err)
+{
+  Q_UNUSED(db); Q_UNUSED(selection);
+  errMsg(err) << "OpenRTX does not use a call-sign DB.";
+  return false;
+}
+
+bool
+OpenRTXUV390::startUploadSatelliteConfig(SatelliteDatabase *db, const TransferFlags &flags,
+                                         const ErrorStack &err)
+{
+  Q_UNUSED(db); Q_UNUSED(flags);
+  errMsg(err) << "OpenRTX does not support a satellite config.";
+  return false;
+}
+
+
+void
+OpenRTXUV390::run() {
+  if (StatusDownload == _task) {
+    if ((nullptr == _dev) || (! _dev->isOpen())) {
+      _task = StatusError;
+      emit downloadError(this);
+      return;
+    }
+    if (! download()) {
+      _dev->close();
+      _task = StatusError;
+      emit downloadError(this);
+      return;
+    }
+    _dev->close();
+    _task = StatusIdle;
+    emit downloadFinished(this, &codeplug());
+  } else if (StatusUpload == _task) {
+    if ((nullptr == _dev) || (! _dev->isOpen())) {
+      _task = StatusError;
+      emit uploadError(this);
+      return;
+    }
+    if (! upload()) {
+      _dev->close();
+      _task = StatusError;
+      emit uploadError(this);
+      return;
+    }
+    _dev->close();
+    _task = StatusIdle;
+    emit uploadComplete(this);
+  }
+}
+
+
+bool
+OpenRTXUV390::download() {
+  emit downloadStarted();
+
+  QByteArray image;
+  if (! _dev->readFlash(image, ReadSize, [this](int p) { emit downloadProgress(p); },
+                        120000, _errorStack)) {
+    errMsg(_errorStack) << "Cannot read flash of the radio.";
+    return false;
+  }
+
+  // Keep a backup of the flash content
+  QDir dir(backupDirectory());
+  if (dir.mkpath(".")) {
+    QString filename = dir.filePath(
+          QString("flash-%1.bin").arg(QDateTime::currentDateTime().toString("yyyyMMdd-HHmmss")));
+    QFile file(filename);
+    if (file.open(QIODevice::WriteOnly) && (image.size() == file.write(image))) {
+      logInfo() << "Saved flash backup to " << filename << ".";
+      file.close();
+      QFile::remove(dir.filePath("latest.bin"));
+      QFile::copy(filename, dir.filePath("latest.bin"));
+    } else {
+      logWarn() << "Cannot save flash backup to " << filename << ".";
+    }
+  }
+
+  // Copy codeplug regions
+  for (int n=0; n<_codeplug.image(0).numElements(); n++) {
+    DFUFile::Element &el = _codeplug.image(0).element(n);
+    if ((el.address() + el.data().size()) > image.size()) {
+      errMsg(_errorStack) << "Flash image too small for codeplug element at "
+                          << Qt::hex << el.address() << "h.";
+      return false;
+    }
+    memcpy(el.data().data(), image.constData()+el.address(), el.data().size());
+  }
+
+  return true;
+}
+
+bool
+OpenRTXUV390::loadLatestBackup() {
+  QFile file(QDir(backupDirectory()).filePath("latest.bin"));
+  if (! file.open(QIODevice::ReadOnly))
+    return false;
+  QByteArray image = file.readAll();
+  file.close();
+
+  for (int n=0; n<_codeplug.image(0).numElements(); n++) {
+    DFUFile::Element &el = _codeplug.image(0).element(n);
+    if ((el.address() + el.data().size()) > image.size())
+      return false;
+  }
+  for (int n=0; n<_codeplug.image(0).numElements(); n++) {
+    DFUFile::Element &el = _codeplug.image(0).element(n);
+    memcpy(el.data().data(), image.constData()+el.address(), el.data().size());
+  }
+  return true;
+}
+
+bool
+OpenRTXUV390::upload() {
+  emit uploadStarted();
+
+  // Keep settings unknown to qdmr: start from the latest read, if requested.
+  if (_codeplugFlags.updateCodeplug()) {
+    if (loadLatestBackup())
+      logInfo() << "Update codeplug from latest flash backup in " << backupDirectory() << ".";
+    else
+      logInfo() << "No flash backup found, write a new codeplug.";
+  }
+
+  logDebug() << "Encode codeplug.";
+  if (! _codeplug.encode(_config, _codeplugFlags, _errorStack)) {
+    errMsg(_errorStack) << "Cannot encode codeplug.";
+    return false;
+  }
+
+  QList<OpenRTXXModemInterface::Segment> segments;
+  for (int n=0; n<_codeplug.image(0).numElements(); n++) {
+    const DFUFile::Element &el = _codeplug.image(0).element(n);
+    segments.append({el.address(), el.data()});
+  }
+
+  if (! _dev->writeFlash(segments, [this](int p) { emit uploadProgress(p); }, 120000,
+                         _errorStack)) {
+    errMsg(_errorStack) << "Cannot write codeplug to the radio.";
+    return false;
+  }
+
+  return true;
+}

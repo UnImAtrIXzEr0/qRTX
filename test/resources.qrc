@@ -2,6 +2,7 @@
     <qresource prefix="/">
         <file>data/config_test.yaml</file>
         <file>data/channel_frequency_test.yaml</file>
+        <file>data/openrtx_uv390_m17.yaml</file>
         <file>data/anytone_auto_repeater_extension.yaml</file>
         <file>data/audio_settings_extension.yaml</file>
         <file>data/roaming_channel_test.yaml</file>

@@ -10,7 +10,7 @@
 #include "roamingzone.hh"
 
 
-UV390Limits::UV390Limits(QObject *parent)
+UV390Limits::UV390Limits(bool openRTX, QObject *parent)
   : RadioLimits(false, parent)
 {
   // Define limits for call-sign DB
@@ -61,7 +61,13 @@ UV390Limits::UV390Limits(QObject *parent)
               }},
             { "number", new RadioLimitDMRId(RadioLimitIssue::Severity::Hint) }
           } },
-        { DTMFContact::staticMetaObject, -1, -1, new RadioLimitIgnored() }
+        { DTMFContact::staticMetaObject, -1, -1, new RadioLimitIgnored() },
+        { M17Contact::staticMetaObject, -1, -1, openRTX ?
+          (RadioLimitObject *) new RadioLimitObject {
+            // The call is stored as the name of the contact, the name is not stored.
+            { "call", new RadioLimitString(1, 9, RadioLimitString::ASCII) },
+            { "ring", new RadioLimitIgnoredBool() }
+          } : (RadioLimitObject *) new RadioLimitIgnored() }
       } );
 
   /* Define limits for group lists. */
@@ -134,7 +140,31 @@ UV390Limits::UV390Limits(QObject *parent)
               {"roaming", new RadioLimitObjRefIgnored(DefaultRoamingZone::get())},
               {"openGD77", new RadioLimitIgnored(RadioLimitIssue::Hint)},
               {"tyt", new RadioLimitIgnored(RadioLimitIssue::Hint)}
-            } }
+            } },
+          { M17Channel::staticMetaObject, openRTX ?
+            new RadioLimitObject {
+              {"name", new RadioLimitString(1, UV390Codeplug::ChannelElement::Limit::nameLength(), RadioLimitString::Unicode)},
+              {"rxFrequency", new RadioLimitFrequencies({{Frequency::fromMHz(136.), Frequency::fromMHz(174.)},
+                                                         {Frequency::fromMHz(400.), Frequency::fromMHz(480.)}},RadioLimitIssue::Severity::Critical)},
+              {"txFrequency", new RadioLimitTransmitFrequencies({{Frequency::fromMHz(136.), Frequency::fromMHz(174.)},
+                                                                 {Frequency::fromMHz(400.), Frequency::fromMHz(480.)}})},
+              {"power", new RadioLimitEnum {
+                 unsigned(Channel::Power::Low),
+                 unsigned(Channel::Power::Mid),
+                 unsigned(Channel::Power::High),
+               }},
+              {"timeout", new RadioLimitInterval()},
+              {"scanlist", new RadioLimitObjRef(ScanList::staticMetaObject)},
+              {"vox", new RadioLimitIgnored(RadioLimitIssue::Silent)},
+              {"rxOnly", new RadioLimitBool()},
+              {"accessNumber", new RadioLimitUInt(0, 15)},
+              {"contact", new RadioLimitObjRef(M17Contact::staticMetaObject, true)},
+              {"mode", new RadioLimitEnum { unsigned(M17Channel::Mode::Voice) } },
+              {"encryptionMode", new RadioLimitEnum { unsigned(M17Channel::EncryptionMode::None) } },
+              {"aprs", new RadioLimitIgnoredBool()},
+              {"openGD77", new RadioLimitIgnored(RadioLimitIssue::Hint)},
+              {"tyt", new RadioLimitIgnored(RadioLimitIssue::Hint)}
+            } : (RadioLimitObject *) new RadioLimitIgnored() }
         } ) );
 
   /* Define limits for zone list. */

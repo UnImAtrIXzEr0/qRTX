@@ -20,6 +20,8 @@
 #include "opengd77.hh"
 #include "openuv380.hh"
 #include "openrtx.hh"
+#include "openrtx_uv390.hh"
+#include "openrtx_xmodem.hh"
 #include "d868uv.hh"
 #include "d878uv.hh"
 #include "d878uv2.hh"
@@ -134,6 +136,16 @@ Radio::detect(const USBDeviceDescriptor &descr, const RadioInfo &force, const Er
       return nullptr;
     }
     ogd77->deleteLater();
+  } else if ((OpenRTXXModemInterface::interfaceInfo() == descr) &&
+             ((! force.isValid()) || (RadioInfo::OpenRTXUV390 == force.id()))) {
+    // OpenRTX on the MD-UV390 has no identification protocol, codeplug access uses the flash
+    // backup & restore (XMODEM) of the radio.
+    auto dev = new OpenRTXXModemInterface(descr, err);
+    if (! dev->isOpen()) {
+      dev->deleteLater();
+      return nullptr;
+    }
+    return new OpenRTXUV390(dev);
   } else if (OpenRTXInterface::interfaceInfo() == descr) {
     auto rtxIf = new OpenRTXInterface(descr, err);
     if (rtxIf->isOpen()) {

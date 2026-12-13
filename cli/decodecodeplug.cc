@@ -13,6 +13,7 @@
 #include "md390_filereader.hh"
 #include "uv390_codeplug.hh"
 #include "uv390_filereader.hh"
+#include "openrtx_uv390_codeplug.hh"
 #include "md2017_codeplug.hh"
 #include "md2017_filereader.hh"
 #include "dm1701_codeplug.hh"
@@ -98,6 +99,11 @@ decodeCodeplug(QCommandLineParser &parser, QCoreApplication &app) {
     } break;
   case RadioInfo::UV390:
     if (! decode<UV390Codeplug, UV390FileReader>(config, filename, parser, err)) {
+      logError() << "Cannot decode codeplug '" << filename << "':\n" << err.format();
+      return -1;
+    } break;
+  case RadioInfo::OpenRTXUV390:
+    if (! decode<OpenRTXUV390Codeplug, DummyFileReader>(config, filename, parser, err)) {
       logError() << "Cannot decode codeplug '" << filename << "':\n" << err.format();
       return -1;
     } break;
