@@ -13,7 +13,9 @@
 #define SECTOR_SIZE 4096
 #define ALIGN_BLOCK_SIZE(n) ((0==((n)%BLOCK_SIZE)) ? (n) : (n)+(BLOCK_SIZE-((n)%BLOCK_SIZE)))
 
-#define TIMEOUT -1 // ms
+/** Maximum time to wait for (a part of) a response from the radio. A finite timeout turns a
+ * lost or garbled response into an error instead of a hang. */
+#define TIMEOUT 5000 // ms
 
 
 /* ********************************************************************************************* *
@@ -470,13 +472,8 @@ OpenGD77Interface::readEEPROM(uint32_t addr, uint8_t *data, uint16_t len, const 
     return false;
   }
 
-  if (! waitForReadyRead(TIMEOUT)) {
-    errMsg(err) << "Cannot read from serial port: Timeout!";
-    return false;
-  }
-
   ReadResponse resp;
-  int retlen = QSerialPort::read((char *)&resp, sizeof(ReadResponse));
+  int retlen = receiveReadResponse(resp, err);
 
   if (0 > retlen) {
     errMsg(err) << "Cannot read from serial port";
@@ -515,12 +512,7 @@ OpenGD77Interface::writeEEPROM(uint32_t addr, const uint8_t *data, uint16_t len,
     return false;
   }
 
-  if (! waitForReadyRead(TIMEOUT)) {
-    errMsg(err) << "Cannot read from serial port: Timeout!";
-    return false;
-  }
-
-  int retlen = QSerialPort::read((char *)&resp, sizeof(WriteResponse));
+  int retlen = receive((char *)&resp, sizeof(WriteResponse), err);
 
   if (0 > retlen) {
     errMsg(err) << "Cannot read from serial port.";
@@ -557,14 +549,8 @@ OpenGD77Interface::readFlash(uint32_t addr, uint8_t *data, uint16_t len, const E
     return false;
   }
 
-  if (! waitForReadyRead(TIMEOUT)) {
-    errMsg(err) << QSerialPort::errorString();
-    errMsg(err) << "Cannot read from serial port: Timeout!";
-    return false;
-  }
-
   ReadResponse resp;
-  int retlen = QSerialPort::read((char *)&resp, sizeof(ReadResponse));
+  int retlen = receiveReadResponse(resp, err);
 
   if (0 > retlen) {
     errMsg(err) << QSerialPort::errorString();
@@ -604,13 +590,7 @@ OpenGD77Interface::setFlashSector(uint32_t addr, const ErrorStack &err) {
     return false;
   }
 
-  if (! waitForReadyRead(TIMEOUT)) {
-    errMsg(err) << QSerialPort::errorString();
-    errMsg(err) << "Cannot read from serial port: Timeout!";
-    return false;
-  }
-
-  int retlen = QSerialPort::read((char *)&resp, sizeof(WriteResponse));
+  int retlen = receive((char *)&resp, sizeof(WriteResponse), err);
 
   if (0 > retlen) {
     errMsg(err) << QSerialPort::errorString();
@@ -640,13 +620,7 @@ OpenGD77Interface::writeFlash(uint32_t addr, const uint8_t *data, uint16_t len, 
     return false;
   }
 
-  if (! waitForReadyRead(TIMEOUT)) {
-    errMsg(err) << QSerialPort::errorString();
-    errMsg(err) << "Cannot read from serial port: Timeout!";
-    return false;
-  }
-
-  int retlen = QSerialPort::read((char *)&resp, sizeof(WriteResponse));
+  int retlen = receive((char *)&resp, sizeof(WriteResponse), err);
 
   if (0 > retlen) {
     errMsg(err) << QSerialPort::errorString();
@@ -679,12 +653,7 @@ OpenGD77Interface::finishWriteFlash(const ErrorStack &err) {
     return false;
   }
 
-  if (! waitForReadyRead(TIMEOUT)) {
-    errMsg(err) << "Cannot read from serial port: Timeout!";
-    return false;
-  }
-
-  int retlen = QSerialPort::read((char *)&resp, sizeof(WriteResponse));
+  int retlen = receive((char *)&resp, sizeof(WriteResponse), err);
 
   if (0 > retlen) {
     errMsg(err) << "Cannot read from serial port.";
@@ -713,13 +682,8 @@ OpenGD77Interface::readFirmwareInfo(OpenGD77Interface::FirmwareInfo &radioInfo, 
     return false;
   }
 
-  if (! waitForReadyRead(TIMEOUT)) {
-    errMsg(err) << "Cannot read from serial port: Timeout!";
-    return false;
-  }
-
   ReadResponse resp;
-  int retlen = QSerialPort::read((char *)&resp, sizeof(ReadResponse));
+  int retlen = receiveReadResponse(resp, err);
 
   if (0 > retlen) {
     errMsg(err) << "Cannot read from serial port.";
@@ -750,12 +714,7 @@ OpenGD77Interface::sendShowCPSScreen(const ErrorStack &err) {
     return false;
   }
 
-  if (! waitForReadyRead(TIMEOUT)) {
-    errMsg(err) << "Cannot read from serial port: Timeout!";
-    return false;
-  }
-
-  int retlen = QSerialPort::read((char *)&resp, 1);
+  int retlen = receive((char *)&resp, 1, err);
   if (0 > retlen) {
     errMsg(err) << "Cannot read from serial port.";
     return false;
@@ -782,12 +741,7 @@ OpenGD77Interface::sendClearScreen(const ErrorStack &err) {
     return false;
   }
 
-  if (! waitForReadyRead(TIMEOUT)) {
-    errMsg(err) << "Cannot read from serial port: Timeout!";
-    return false;
-  }
-
-  int retlen = QSerialPort::read((char *)&resp, 1);
+  int retlen = receive((char *)&resp, 1, err);
 
   if (0 > retlen) {
     errMsg(err) << QSerialPort::errorString();
@@ -815,12 +769,7 @@ OpenGD77Interface::sendDisplay(uint8_t x, uint8_t y, const char *message, uint8_
     return false;
   }
 
-  if (! waitForReadyRead(TIMEOUT)) {
-    errMsg(err) << "Cannot read from serial port: Timeout!";
-    return false;
-  }
-
-  int retlen = QSerialPort::read((char *)&resp, 1);
+  int retlen = receive((char *)&resp, 1, err);
 
   if (0 > retlen) {
     errMsg(err) << "Cannot read from serial port.";
@@ -846,13 +795,8 @@ OpenGD77Interface::sendRenderCPS(const ErrorStack &err) {
     return false;
   }
 
-  if (! waitForReadyRead(TIMEOUT)) {
-    errMsg(err) << "Cannot read from serial port: Timeout!";
-    return false;
-  }
-
   uint8_t resp;
-  int retlen = QSerialPort::read((char *)&resp, 1);
+  int retlen = receive((char *)&resp, 1, err);
 
   if (0 > retlen) {
     errMsg(err) << "Cannot read from serial port.";
@@ -878,12 +822,7 @@ OpenGD77Interface::sendCloseScreen(const ErrorStack &err) {
     return false;
   }
 
-  if (! waitForReadyRead(TIMEOUT)) {
-    errMsg(err) << "Cannot read from serial port: Timeout!";
-    return false;
-  }
-
-  int retlen = QSerialPort::read((char *)&resp, 1);
+  int retlen = receive((char *)&resp, 1, err);
 
   if (0 > retlen) {
     errMsg(err) << "Cannot read from serial port.";
@@ -910,12 +849,7 @@ OpenGD77Interface::sendSetDateTime(const QDateTime &dt, const ErrorStack &err) {
     return false;
   }
 
-  if (! waitForReadyRead(TIMEOUT)) {
-    errMsg(err) << "Cannot read from serial port: Timeout!";
-    return false;
-  }
-
-  int retlen = QSerialPort::read((char *)&resp, 1);
+  int retlen = receive((char *)&resp, 1, err);
 
   if (0 > retlen) {
     errMsg(err) << "Cannot read from serial port.";
@@ -942,12 +876,7 @@ OpenGD77Interface::sendCommand(CommandRequest::Option option, const ErrorStack &
     return false;
   }
 
-  if (! waitForReadyRead(TIMEOUT)) {
-    errMsg(err) << "Cannot read from serial port: Timeout!";
-    return false;
-  }
-
-  int retlen = QSerialPort::read((char *)&resp, 1);
+  int retlen = receive((char *)&resp, 1, err);
 
   if (0 > retlen) {
     errMsg(err) << "Cannot read from serial port.";
@@ -964,7 +893,42 @@ OpenGD77Interface::sendCommand(CommandRequest::Option option, const ErrorStack &
 }
 
 
+qint64
+OpenGD77Interface::receive(char *data, qint64 len, const ErrorStack &err) {
+  // USB CDC data may arrive in several chunks (e.g., on Linux), hence collect until the
+  // requested number of bytes has been received.
+  qint64 received = 0;
+  while (received < len) {
+    if ((0 == bytesAvailable()) && (! waitForReadyRead(TIMEOUT))) {
+      errMsg(err) << "Cannot read from serial port: Timeout after " << received << " of "
+                  << len << " bytes.";
+      return -1;
+    }
+    qint64 ret = QSerialPort::read(data+received, len-received);
+    if (0 > ret) {
+      errMsg(err) << "Cannot read from serial port: " << QSerialPort::errorString();
+      return -1;
+    }
+    received += ret;
+  }
+  return received;
+}
 
-
-
-
+qint64
+OpenGD77Interface::receiveReadResponse(ReadResponse &resp, const ErrorStack &err) {
+  // Header: type + length
+  const qint64 headerLen = sizeof(resp.type) + sizeof(resp.length);
+  if (headerLen != receive((char *)&resp, headerLen, err))
+    return -1;
+  // On error, the radio sends no payload
+  if ('R' != resp.type)
+    return headerLen;
+  qint64 payloadLen = qFromBigEndian(resp.length);
+  if (payloadLen > qint64(sizeof(ReadResponse) - headerLen)) {
+    errMsg(err) << "Cannot read from serial port: Invalid response length " << payloadLen << ".";
+    return -1;
+  }
+  if (payloadLen != receive((char *)&resp + headerLen, payloadLen, err))
+    return -1;
+  return headerLen + payloadLen;
+}

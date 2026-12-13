@@ -425,6 +425,13 @@ protected:
   /** Sends some command message with the given options. */
   bool sendCommand(CommandRequest::Option option, const ErrorStack &err=ErrorStack());
 
+  /** Receives exactly @c len bytes from the radio, waiting at most @c TIMEOUT for each chunk.
+   * Returns the number of bytes received or -1 on error. */
+  qint64 receive(char *data, qint64 len, const ErrorStack &err=ErrorStack());
+  /** Receives a complete read response (header and the payload length it announces).
+   * Returns the number of bytes received or -1 on error. */
+  qint64 receiveReadResponse(ReadResponse &resp, const ErrorStack &err=ErrorStack());
+
 protected:
   /** The protocol variant determined by the device type obtained by the firmware info. */
   Variant _protocolVariant;
