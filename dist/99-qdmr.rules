@@ -15,3 +15,6 @@ ATTRS{idVendor}=="28e9" ATTRS{idProduct}=="018a", ENV{ID_MM_DEVICE_IGNORE}="1"
 ATTRS{idVendor}=="2e3c" ATTRS{idProduct}=="5740", ENV{ID_MM_DEVICE_IGNORE}="1"
 # also for DR-1801UV
 ATTRS{idVendor}=="067b" ATTRS{idProduct}=="23a3", ENV{ID_MM_DEVICE_IGNORE}="1"
+# OpenGD77 / OpenMDUV380 firmware (USB serial): keep ModemManager from probing the port, its
+# probe commands disturb the codeplug transfer.
+ATTRS{idVendor}=="1fc9" ATTRS{idProduct}=="0094", ENV{ID_MM_DEVICE_IGNORE}="1"
