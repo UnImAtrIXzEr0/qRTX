@@ -991,11 +991,12 @@ Application::showAbout() {
       "<p>qRTX programs the TYT MD-UV380/MD-UV390 and the Retevis RT3S (MD-UV3x0 family) "
       "running the OpenRTX firmware, DB2OE edition.</p>"
       "<ul>"
-      "<li>Read and write the codeplug over USB.</li>"
-      "<li>Native OpenRTX codeplug format (RTXC): FM and M17 channels, M17 contacts and "
-      "zones, which the radio shows as banks.</li>"
-      "<li>Full device backup: complete flash memory and calibration data.</li>"
-      "<li>Edit, save and import codeplugs as YAML files.</li>"
+      "<li>Read and write the codeplug over USB: FM and M17 channels, memory banks and M17 "
+      "reflectors, in the native OpenRTX format (RTXC).</li>"
+      "<li>Device settings such as callsign, display and M17 options.</li>"
+      "<li>Firmware update, firmware backup and full device backup (flash memory and "
+      "calibration data).</li>"
+      "<li>Other radios or firmware are detected and never written.</li>"
       "</ul>"
       "<p>Before writing to a radio for the first time, create a full device backup "
       "(<i>Radio &gt; Full Device Backup</i>).</p>"
@@ -1029,40 +1030,23 @@ Application::showAbout() {
       "<a href=\"https://github.com/UnImAtrIXzEr0/qdmr\">github.com/UnImAtrIXzEr0/qdmr</a>.</p>"));
   }
 
+  // qRTX only accesses OpenRTX on the MD-UV3x0 family (see OpenRTXXModemInterface::verifyRadio),
+  // the other radios of qdmr are not listed: they are never read or written.
   QTreeWidget *radioTab = dialog->findChild<QTreeWidget *>("radioTable");
   radioTab->setColumnCount(1);
-
-  QHash<QString, QTreeWidgetItem*> items;
-  foreach (RadioInfo radio, RadioInfo::allRadios(false)) {
-    // The rtxlink based OpenRTX device is not implemented (see Radio::detect), do not list it.
-    if (RadioInfo::OpenRTX == radio.id())
-      continue;
-    if (! items.contains(radio.manufacturer()))
-      items.insert(radio.manufacturer(),
-                   new QTreeWidgetItem(QStringList(radio.manufacturer())));
-    items[radio.manufacturer()]->addChild(
-          new QTreeWidgetItem(QStringList(radio.name())));
-    // The name of the OpenRTX MD-UV3x0 already covers its variants, no alias entries needed.
-    if (RadioInfo::OpenRTXUV390 == radio.id())
-      continue;
-    foreach (RadioInfo alias, radio.alias()) {
-      if (! items.contains(alias.manufacturer()))
-        items.insert(alias.manufacturer(),
-                     new QTreeWidgetItem(QStringList(alias.manufacturer())));
-      items[alias.manufacturer()]->addChild(
-            new QTreeWidgetItem(QStringList(tr("%1 (alias for %2 %3)").arg(alias.name())
-                                            .arg(radio.manufacturer()).arg(radio.name()))));
-    }
-  }
-  radioTab->insertTopLevelItems(0, items.values());
-  radioTab->sortByColumn(0, Qt::AscendingOrder);
-  // Radios running OpenRTX are what qRTX is made for, show them first and expanded.
-  if (items.contains("OpenRTX")) {
-    QTreeWidgetItem *ortx = items["OpenRTX"];
-    radioTab->takeTopLevelItem(radioTab->indexOfTopLevelItem(ortx));
-    radioTab->insertTopLevelItem(0, ortx);
-    ortx->setExpanded(true);
-  }
+  auto ortx = new QTreeWidgetItem(QStringList(tr("Running OpenRTX (DB2OE edition)")));
+  for (QString name: {tr("TYT MD-UV380 (with or without GPS)"), tr("TYT MD-UV390 (with or without GPS)"),
+                      tr("Retevis RT3S (with or without GPS)")})
+    ortx->addChild(new QTreeWidgetItem(QStringList(name)));
+  radioTab->addTopLevelItem(ortx);
+  ortx->setExpanded(true);
+  auto note = new QTreeWidgetItem(QStringList(tr("Other firmware or radios are not accessed")));
+  note->addChild(new QTreeWidgetItem(QStringList(
+    tr("Radios with the original firmware: install OpenRTX first (Maintenance > Update Firmware)."))));
+  note->addChild(new QTreeWidgetItem(QStringList(
+    tr("Other radios known to qdmr are disabled in qRTX; use qdmr for them."))));
+  radioTab->addTopLevelItem(note);
+  note->setExpanded(true);
 
   connect(dialog, &QDialog::finished, dialog, &QObject::deleteLater);
   dialog->open();
