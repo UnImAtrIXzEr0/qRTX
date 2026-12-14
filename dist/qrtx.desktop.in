@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=qRTX
+GenericName=Codeplug programming software
+Comment=Codeplug editor for radios running OpenRTX (based on qdmr)
+Exec=qrtx
+Icon=qrtx
+Type=Application
+Categories=Network;HamRadio;
+Terminal=false

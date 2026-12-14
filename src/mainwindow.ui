@@ -17,10 +17,10 @@
    </size>
   </property>
   <property name="windowTitle">
-   <string notr="true">qdmr [*]</string>
+   <string notr="true">qRTX [*]</string>
   </property>
   <property name="windowIcon">
-   <iconset theme="qdmr"/>
+   <iconset theme="qrtx"/>
   </property>
   <property name="documentMode">
    <bool>true</bool>
@@ -255,7 +255,7 @@
     <iconset theme="help-about"/>
    </property>
    <property name="text">
-    <string>About qdmr</string>
+    <string>About qRTX</string>
    </property>
   </action>
   <action name="actionHelp">

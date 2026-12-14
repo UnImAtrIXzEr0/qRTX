@@ -11,7 +11,7 @@
    </rect>
   </property>
   <property name="windowTitle">
-   <string>About qdmr</string>
+   <string>About qRTX</string>
   </property>
   <layout class="QVBoxLayout" name="verticalLayout">
    <item>

@@ -27,6 +27,9 @@
 #include "settings.hh"
 #include "talkgroupdatabase.hh"
 #include "task_progress.hh"
+#include <QSettings>
+#include <QDir>
+#include <QFile>
 #include "task_progress_view.hh"
 #include "userdatabase.hh"
 #include "verifydialog.hh"
@@ -39,19 +42,46 @@ inline QStringList getLanguages() {
   return languages;
 }
 
+/* Settings and data of an earlier install (as "qdmr") are taken over once, so that the radio
+ * settings and the OpenRTX flash backups are not lost by the rename. */
+void
+Application::migrateFromQdmr() {
+  QSettings current;
+  if (current.allKeys().isEmpty()) {
+    QSettings old(organizationName(), "qdmr");
+    foreach (QString key, old.allKeys())
+      current.setValue(key, old.value(key));
+  }
+
+  QDir data(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation));
+  // cleanPath: the new directory may not exist yet, so ".." cannot be resolved by the OS.
+  QDir oldData(QDir::cleanPath(data.absoluteFilePath("../qdmr")));
+  QString sub = "openrtx-uv390-backups";
+  if ((! data.exists(sub)) && oldData.exists(sub)) {
+    data.mkpath(sub);
+    QDir src(oldData.absoluteFilePath(sub));
+    foreach (QString name, src.entryList(QDir::Files))
+      QFile::copy(src.absoluteFilePath(name), data.absoluteFilePath(sub + "/" + name));
+  }
+}
+
 Application::Application(int &argc, char *argv[])
   : QApplication(argc, argv), _config(nullptr), _mainWindow(nullptr), _translator(nullptr),
     _repeater(nullptr), _satellites(nullptr), _lastDevice()
 {
-  setApplicationName("qdmr");
+  // qRTX: fork of qdmr for radios running OpenRTX. Own name, so it can be installed next to qdmr.
+  setApplicationName("qrtx");
+  setApplicationDisplayName("qRTX");
   setOrganizationName("DM3MAT");
   setOrganizationDomain("hmatuschek.github.io");
   setApplicationVersion(VERSION_STRING);
+  setDesktopFileName("qrtx");
+  migrateFromQdmr();
 
   // open logfile
   QString logdir = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
   // Log all messages to file
-  Logger::get().addHandler(new FileLogHandler(logdir+"/qdmr.log", LogMessage::Level::DEBUG));
+  Logger::get().addHandler(new FileLogHandler(logdir+"/qrtx.log", LogMessage::Level::DEBUG));
 
   // register icon themes
   QStringList iconPaths = QIcon::themeSearchPaths();
