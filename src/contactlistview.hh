@@ -19,6 +19,7 @@ public:
 protected slots:
   void onAddDMRContact();
   void onAddM17Contact();
+  void onAddReflector();
   void onAddDTMFContact();
   void onRemContact();
   void onEditContact(unsigned row);
@@ -26,9 +27,14 @@ protected slots:
   void loadHeaderState();
   void storeHeaderState();
 
+public slots:
+  /** Shows or hides DMR contact types and columns according to the settings. */
+  void updateFeatureVisibility();
+
 private:
   Ui::ContactListView *ui;
   Config *_config;
+  class QAction *_addReflector;
 };
 
 #endif // CONTACTLISTVIEW_HH

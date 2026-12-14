@@ -57,6 +57,14 @@ M17ChannelDialog::M17ChannelDialog(Config *config, QWidget *parent)
   ui->rightForm->addRow(tr("Send position"),
                         _aprs = new QCheckBox(""));
 
+  // M17/FM view: the destination is chosen on the radio from the reflector list (F1 + channel
+  // knob), not stored per channel.
+  if (! Settings().showDMRFeatures()) {
+    ui->rightForm->setRowVisible(_contact, false);
+    ui->rightForm->setRowVisible(_mode, false);   // OpenRTX sends voice only
+    ui->rightForm->setRowVisible(_aprs, false);
+  }
+
   restoreGeometry(Settings().windowState(objectName()));
 }
 

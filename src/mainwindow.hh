@@ -37,6 +37,7 @@ private:
   QList<QWidget *> _dmrTabs;
   QWidget *_zoneTab;
   class ChannelListView *_channelList;
+  class ContactListView *_contactList;
 };
 
 #endif // MAINWINDOW_HH

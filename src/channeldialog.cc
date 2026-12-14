@@ -58,6 +58,17 @@ ChannelDialog::ChannelDialog(Config *config, QWidget *parent)
 
   updateOffsetFrequency();
 
+  // M17/FM view: frequencies as RX frequency and offset, as on the radio. Timeout, VOX, scan list
+  // and extensions are not used by OpenRTX.
+  if (! settings.showDMRFeatures()) {
+    ui->leftForm->setRowVisible(ui->txFrequency, false);
+    ui->offsetLabel->setText(tr("Offset"));
+    ui->leftForm->setRowVisible(ui->totLayout, false);
+    ui->leftForm->setRowVisible(ui->voxLayout, false);
+    ui->leftForm->setRowVisible(ui->scanList, false);
+    ui->tabWidget->setTabVisible(ui->tabWidget->indexOf(ui->extensionTab), false);
+  }
+
   connect(ui->buttonBox, &QDialogButtonBox::accepted, this, &ChannelDialog::accept);
   connect(ui->buttonBox, &QDialogButtonBox::rejected, this, &ChannelDialog::reject);
 

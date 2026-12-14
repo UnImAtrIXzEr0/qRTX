@@ -43,6 +43,11 @@ FMChannelDialog::FMChannelDialog(Config *config, QWidget *parent)
                         _bandwidth = new BandwidthSelect());
   ui->rightForm->addRow(tr("APRS"),
                         _aprs = new FMAPRSSelect(config));
+  // M17/FM view: OpenRTX has no TX admit criterion and no APRS per channel.
+  if (! Settings().showDMRFeatures()) {
+    ui->rightForm->setRowVisible(_admit, false);
+    ui->rightForm->setRowVisible(_aprs, false);
+  }
   
   restoreGeometry(Settings().windowState(objectName()));
 }

@@ -257,10 +257,15 @@ ChannelListView::updateFeatureVisibility() {
   ui->actionAddAMChannel->setVisible(dmr);
   // Columns OpenRTX does not use: timeout, admit, scan list, time slot, group list, DMR ID,
   // GPS/APRS system, roaming, extensions.
-  static const int dmrColumns[] = { 5, 7, 8, 11, 12, 14, 15, 16, 21 };
+  // M17/FM view: RX frequency and offset like on the radio instead of the TX frequency; no
+  // per-channel destination (chosen on the radio from the reflector list).
+  static const int dmrColumns[] = { 3, 5, 7, 8, 11, 12, 13, 14, 15, 16, 21 };
   QHeaderView *header = ui->channelTableView->header();
   for (int col: dmrColumns)
     header->setSectionHidden(col, ! dmr);
+  header->setSectionHidden(22, dmr);
+  if ((header->count() > 22) && (header->visualIndex(22) != header->visualIndex(3)+1))
+    header->moveSection(header->visualIndex(22), header->visualIndex(3)+1);
   header->headerDataChanged(Qt::Horizontal, 0, header->count()-1);
 }
 void

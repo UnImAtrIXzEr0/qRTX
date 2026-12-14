@@ -120,7 +120,8 @@ MainWindow::MainWindow(Config *config, QWidget *parent)
   ui->tabs->addTab(_channelList, tr("Channels"));
   _zoneTab = new ZoneListView(config);
   ui->tabs->addTab(_zoneTab, tr("Banks"));
-  ui->tabs->addTab(new ContactListView(config), tr("Contacts"));
+  _contactList = new ContactListView(config);
+  ui->tabs->addTab(_contactList, tr("Contacts"));
   QWidget *positioning = new PositioningSystemListView(config);
   ui->tabs->addTab(positioning, tr("GPS/APRS"));
   _radioIdTab = new RadioIDListView(config);
@@ -154,6 +155,12 @@ void
 MainWindow::updateFeatureVisibility() {
   bool dmr = Settings().showDMRFeatures();
   _channelList->updateFeatureVisibility();
+  _contactList->updateFeatureVisibility();
+  int contacts = ui->tabs->indexOf(_contactList);
+  ui->tabs->setTabText(contacts, dmr ? tr("Contacts") : tr("Reflectors"));
+  ui->tabs->setTabToolTip(contacts, dmr ? QString() :
+      tr("M17 reflectors and callsigns the radio offers as destination (F1 held + channel knob, "
+         "up to 64). UNLINK, INFO and ECHO are built into the radio."));
   foreach (QWidget *tab, _dmrTabs)
     ui->tabs->setTabVisible(ui->tabs->indexOf(tab), dmr);
   // OpenRTX calls zones banks; with DMR features shown, they are zones for all radios.

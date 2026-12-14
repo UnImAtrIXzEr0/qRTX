@@ -3,6 +3,7 @@
 #include "logger.hh"
 #include "settings.hh"
 #include <QColor>
+#include <QLocale>
 #include <QPalette>
 #include <QWidget>
 
@@ -237,7 +238,7 @@ ChannelListWrapper::ChannelListWrapper(ChannelList *list, QObject *parent)
 int
 ChannelListWrapper::columnCount(const QModelIndex &index) const {
   Q_UNUSED(index);
-  return 22;
+  return 23;
 }
 
 QVariant
@@ -470,6 +471,17 @@ ChannelListWrapper::data(const QModelIndex &index, int role) const {
         return tr("[None]");
       return exts;
     }
+  case 22: {
+      // Repeater offset (TX - RX), as shown on the radio.
+      qint64 offset = qint64(channel->txFrequency().inHz()) - qint64(channel->rxFrequency().inHz());
+      if (0 == offset)
+        return tr("Simplex");
+      QString sign = (offset > 0) ? "+" : "-";
+      qint64 hz = qAbs(offset);
+      if (hz < 1000000)
+        return QString("%1%2 kHz").arg(sign).arg(QLocale().toString(double(hz)/1e3, 'g', 6));
+      return QString("%1%2 MHz").arg(sign).arg(QLocale().toString(double(hz)/1e6, 'g', 8));
+    }
   default:
     break;
   }
@@ -507,6 +519,7 @@ ChannelListWrapper::headerData(int section, Qt::Orientation orientation, int rol
   case 19: return tr("TX Tone");
   case 20: return tr("Bandwidth");
   case 21: return tr("Extensions");
+  case 22: return tr("Offset");
     default:
       break;
   }
@@ -709,7 +722,13 @@ ContactListWrapper::data(const QModelIndex &index, int role) const {
       M17Contact *m17 = contact->as<M17Contact>();
       switch (index.column()) {
       case 0:
-        return tr("M17");
+        if (m17->isBroadcast())
+          return tr("M17");
+        if (m17->call().startsWith("M17-"))
+          return tr("Reflector");
+        if ((m17->call() == "UNLINK") || (m17->call() == "INFO") || (m17->call() == "ECHO"))
+          return tr("Command");
+        return tr("Callsign");
       case 1:
         return m17->name();
       case 2:
@@ -738,7 +757,7 @@ ContactListWrapper::headerData(int section, Qt::Orientation orientation, int rol
   } else if (1 == section) {
     return tr("Name");
   } else if (2 == section) {
-    return tr("Number");
+    return Settings().showDMRFeatures() ? tr("Number") : tr("Address");
   } else if (3 == section) {
     return tr("RX Tone");
   } else if (4 == section) {
