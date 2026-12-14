@@ -106,6 +106,8 @@ MainWindow::MainWindow(Config *config, QWidget *parent)
   connect(ui->actionVerifyCodeplug, SIGNAL(triggered()), app, SLOT(verifyCodeplug()));
   connect(ui->actionDownload, SIGNAL(triggered()), app, SLOT(downloadCodeplug()));
   connect(ui->actionFullBackup, SIGNAL(triggered()), app, SLOT(fullDeviceBackup()));
+  connect(ui->actionUpdateFirmware, SIGNAL(triggered()), app, SLOT(updateFirmware()));
+  connect(ui->actionFirmwareLibrary, SIGNAL(triggered()), app, SLOT(showFirmwareLibrary()));
   connect(ui->actionUpload, SIGNAL(triggered()), app, SLOT(uploadCodeplug()));
   connect(ui->actionWriteSatellites, SIGNAL(triggered()), app, SLOT(uploadSatellites()));
 

@@ -1,0 +1,55 @@
+#ifndef FIRMWAREDIALOG_HH
+#define FIRMWAREDIALOG_HH
+
+#include <QDialog>
+#include "firmwarelibrary.hh"
+
+class QTreeWidget;
+class QPushButton;
+class QLabel;
+
+/** Firmware library and firmware update for the MD-UV3x0 / RT3S running OpenRTX.
+ *
+ * Lists the stored firmware images, backs up the firmware of a radio running OpenRTX, imports
+ * firmware files and writes a selected firmware to a radio in bootloader mode. Before writing,
+ * the current firmware is backed up automatically if the radio runs OpenRTX. */
+class FirmwareDialog: public QDialog
+{
+  Q_OBJECT
+
+public:
+  /** Constructor. */
+  explicit FirmwareDialog(QWidget *parent=nullptr);
+
+  /** Imports a firmware file into the library. Returns the index or -1. */
+  int importFile(const QString &filename);
+  /** Runs the complete update with the given library entry: backup of the current firmware,
+   * bootloader mode, checks, confirmation, writing. */
+  bool writeToRadio(int idx);
+
+public slots:
+  /** Reads the firmware of a radio running OpenRTX into the library. */
+  bool backupFirmware(bool beforeUpdate=false);
+
+protected slots:
+  void onImport();
+  void onWrite();
+  void onMarkGood();
+  void onExport();
+  void onRemove();
+  void onSelectionChanged();
+  void updateList();
+
+protected:
+  /** Index of the selected entry or -1. */
+  int selected() const;
+  /** Waits for a radio in bootloader mode, asking the user to start it. */
+  bool waitForBootloader();
+
+protected:
+  FirmwareLibrary _library;
+  QTreeWidget *_list;
+  QPushButton *_writeButton, *_markButton, *_exportButton, *_removeButton;
+};
+
+#endif // FIRMWAREDIALOG_HH

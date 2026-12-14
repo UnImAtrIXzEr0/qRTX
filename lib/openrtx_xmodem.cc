@@ -207,33 +207,10 @@ OpenRTXXModemInterface::drain(int timeout) {
 
 
 bool
-OpenRTXXModemInterface::readFlash(QByteArray &image, qint64 size, const Progress &progress,
-                                  int startTimeout, const ErrorStack &err, QByteArray *secRegs)
+OpenRTXXModemInterface::receive(QByteArray &image, qint64 size, bool exact,
+                                const Progress &progress, int startTimeout,
+                                const ErrorStack &err)
 {
-  image.clear();
-  if (secRegs)
-    secRegs->clear();
-  clear();
-
-  // Firmware listing "FULL" sends the security registers in front of the flash.
-  bool full = false;
-  if (secRegs) {
-    QStringList ident = identify().split(' ', Qt::SkipEmptyParts);
-    full = ident.contains("FULL");
-  }
-  qint64 imageSize = size;
-  if (full)
-    size += SecRegBlockSize;
-  image.reserve(size);
-
-  int started = requestTransfer(full ? "ORTX-READ-FULL" : "ORTX-READ", err);
-  if (0 > started)
-    return false;
-  if (0 == started)
-    logInfo() << "Waiting for the radio: start 'Menu > Backup & Restore > Backup' and press PTT.";
-  else
-    logInfo() << "Radio started the flash backup.";
-
   // Request the transfer (CRC mode) every second until the radio starts sending.
   QElapsedTimer timer; timer.start();
   int header = -1;
@@ -311,10 +288,46 @@ OpenRTXXModemInterface::readFlash(QByteArray &image, qint64 size, const Progress
     }
   }
 
-  if (image.size() < size) {
+  if (exact && (image.size() < size)) {
     errMsg(err) << "The radio sent only " << image.size() << " of " << size << " bytes.";
     return false;
   }
+  if (image.size() > size)
+    image.truncate(size);
+  return true;
+}
+
+
+bool
+OpenRTXXModemInterface::readFlash(QByteArray &image, qint64 size, const Progress &progress,
+                                  int startTimeout, const ErrorStack &err, QByteArray *secRegs)
+{
+  image.clear();
+  if (secRegs)
+    secRegs->clear();
+  clear();
+
+  // Firmware listing "FULL" sends the security registers in front of the flash.
+  bool full = false;
+  if (secRegs) {
+    QStringList ident = identify().split(' ', Qt::SkipEmptyParts);
+    full = ident.contains("FULL");
+  }
+  qint64 imageSize = size;
+  if (full)
+    size += SecRegBlockSize;
+  image.reserve(size);
+
+  int started = requestTransfer(full ? "ORTX-READ-FULL" : "ORTX-READ", err);
+  if (0 > started)
+    return false;
+  if (0 == started)
+    logInfo() << "Waiting for the radio: start 'Menu > Backup & Restore > Backup' and press PTT.";
+  else
+    logInfo() << "Radio started the flash backup.";
+
+  if (! receive(image, size, true, progress, startTimeout, err))
+    return false;
   image.truncate(size);
   if (full) {
     secRegs->append(image.constData(), SecRegSize);
@@ -322,6 +335,51 @@ OpenRTXXModemInterface::readFlash(QByteArray &image, qint64 size, const Progress
     logInfo() << "Read calibration and hardware info registers (" << SecRegSize << " bytes).";
   }
   Q_ASSERT(image.size() == imageSize); Q_UNUSED(imageSize)
+  return true;
+}
+
+
+bool
+OpenRTXXModemInterface::readFirmware(QByteArray &image, uint32_t &address, QString &ident,
+                                     const Progress &progress, const ErrorStack &err)
+{
+  image.clear();
+  ident.clear();
+  clear();
+
+  if (! identify().split(' ', Qt::SkipEmptyParts).contains("FW")) {
+    errMsg(err) << "The firmware on the radio cannot send its own image (no 'FW' capability). "
+                   "Update to a firmware with ORTX-READ-FW first.";
+    return false;
+  }
+
+  if (1 != requestTransfer("ORTX-READ-FW", err)) {
+    errMsg(err) << "The radio did not start the firmware backup.";
+    return false;
+  }
+  logInfo() << "Radio started the firmware backup.";
+
+  QByteArray data;
+  if (! receive(data, FirmwareHeaderSize + FirmwareMaxSize, false, progress, 10000, err))
+    return false;
+
+  if ((data.size() < FirmwareHeaderSize) || (! data.startsWith("ORTXFW01"))) {
+    errMsg(err) << "The radio sent no valid firmware backup header.";
+    return false;
+  }
+  const uchar *hdr = reinterpret_cast<const uchar *>(data.constData());
+  address = qFromLittleEndian<quint32>(hdr + 8);
+  quint32 length = qFromLittleEndian<quint32>(hdr + 12);
+  ident = QString::fromLatin1(data.constData() + 16, qstrnlen(data.constData() + 16, FirmwareHeaderSize - 16));
+  if ((0 == length) || (length > FirmwareMaxSize) || (data.size() < (FirmwareHeaderSize + length))) {
+    errMsg(err) << "The firmware backup is incomplete: got " << (data.size() - FirmwareHeaderSize)
+                << " of " << length << " bytes.";
+    return false;
+  }
+
+  image = data.mid(FirmwareHeaderSize, length);
+  logInfo() << "Read " << image.size() << " bytes of MCU flash from 0x"
+            << QString::number(address, 16) << " (" << ident << ").";
   return true;
 }
 

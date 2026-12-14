@@ -147,6 +147,25 @@ port). It needs the OpenRTX fork UnImAtrIXzEr0/OpenRTX; stock OpenRTX and upstre
    On the radio, in M17 mode, hold the function key and turn the channel knob (or use Moni+1 and
    Moni+3) to step through them.
 
+### Firmware update and firmware backup (MD-UV3x0 / RT3S)
+
+*Radio > Update Firmware...* writes a firmware file (OpenRTX `openrtx_mduv3x0_wrap`, a raw
+OpenRTX `.bin`, or vendor firmware in the TYT container) through the radio's TYT bootloader.
+*Radio > Firmware Library...* lists everything qRTX has stored under
+`~/.local/share/DM3MAT/qrtx/firmware/` (Windows: `%APPDATA%\DM3MAT\qrtx\firmware`).
+
+ * Before writing, qRTX saves the firmware that is on the radio, if the radio runs this OpenRTX
+   fork with firmware backup support (`ORTX-READ-FW`). The original TYT/Retevis firmware cannot be
+   read out in full, so keep the vendor firmware file if you want to go back to it.
+ * Bootloader mode: switch the radio off, hold PTT and the button above it, switch it on (LED
+   blinks red/green). The radio is then USB device `0483:df11`. On Linux the udev rules of this
+   package allow access; on Windows install the WinUSB driver for it once (e.g. with Zadig).
+ * qRTX only writes the firmware area (from `0x0800C000`). The bootloader is never written, so
+   a failed update can always be repeated in bootloader mode. Codeplug and calibration live in
+   the SPI flash and are not touched.
+ * The bootloader itself is read and stored (read only) for a repair with a debug adapter.
+ * File format and flash sequence follow [radio_tool](https://github.com/v0l/radio_tool) (GPL-3.0).
+
 ## License
 qdmr - A GUI application and command-line-tool to program DMR radios.
 Copyright (C) 2019-2026 Hannes Matuschek, DM3MAT

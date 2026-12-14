@@ -11,6 +11,7 @@
 #include "codeplug.hh"
 #include "config.h"
 #include "build_info.h"
+#include "firmwaredialog.hh"
 #include "configmergedialog.hh"
 #include "configmergevisitor.hh"
 #include "deviceselectiondialog.hh"
@@ -1016,6 +1017,27 @@ Application::showAbout() {
   connect(dialog, &QDialog::finished, dialog, &QObject::deleteLater);
   dialog->open();
 }
+
+void
+Application::updateFirmware() {
+  QString filename = QFileDialog::getOpenFileName(
+        _mainWindow, tr("Update Firmware"), Settings().lastDirectory().absolutePath(),
+        tr("Firmware Files (*.bin *_wrap);;All Files (*)"));
+  if (filename.isEmpty())
+    return;
+  FirmwareDialog dialog(_mainWindow);
+  int idx = dialog.importFile(filename);
+  if (idx < 0)
+    return;
+  dialog.writeToRadio(idx);
+}
+
+void
+Application::showFirmwareLibrary() {
+  FirmwareDialog dialog(_mainWindow);
+  dialog.exec();
+}
+
 
 void
 Application::showHelp() {

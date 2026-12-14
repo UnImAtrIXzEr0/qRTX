@@ -90,6 +90,10 @@
     <addaction name="actionVerifyCodeplug"/>
     <addaction name="separator"/>
     <addaction name="actionFullBackup"/>
+    <addaction name="separator"/>
+    <addaction name="actionUpdateFirmware"/>
+    <addaction name="actionFirmwareLibrary"/>
+    <addaction name="separator"/>
     <addaction name="actionDetectDevice"/>
     <addaction name="separator"/>
     <addaction name="actionUploadCallsignDB"/>
@@ -246,6 +250,22 @@
    </property>
    <property name="toolTip">
     <string>Save the complete flash and the calibration data of a radio running OpenRTX. The backup can be restored, but not edited.</string>
+   </property>
+  </action>
+  <action name="actionUpdateFirmware">
+   <property name="text">
+    <string>&amp;Update Firmware...</string>
+   </property>
+   <property name="toolTip">
+    <string>Write a firmware file to the radio. The firmware on the radio is saved first if it runs OpenRTX.</string>
+   </property>
+  </action>
+  <action name="actionFirmwareLibrary">
+   <property name="text">
+    <string>Firmware &amp;Library...</string>
+   </property>
+   <property name="toolTip">
+    <string>Saved and imported firmware: back up, restore, export.</string>
    </property>
   </action>
   <action name="actionUpload">

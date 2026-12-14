@@ -74,6 +74,10 @@ public slots:
 
   void showSettings();
   void showAbout();
+  /** Asks for a firmware file and writes it to the radio (MD-UV3x0 running OpenRTX). */
+  void updateFirmware();
+  /** Shows the firmware library. */
+  void showFirmwareLibrary();
   void showHelp();
 
   void editSatellites();

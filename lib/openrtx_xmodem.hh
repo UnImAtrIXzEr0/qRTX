@@ -62,6 +62,17 @@ public:
                  int startTimeout=120000, const ErrorStack &err=ErrorStack(),
                  QByteArray *secRegs=nullptr);
 
+  /** Size of the header block in front of a firmware backup ("ORTXFW01"). */
+  static constexpr qint64 FirmwareHeaderSize = 1024;
+  /** Largest MCU flash a firmware backup can hold (STM32F405: 1 MB). */
+  static constexpr qint64 FirmwareMaxSize = 1024*1024;
+
+  /** Reads the MCU flash (bootloader and firmware) of a radio running OpenRTX with the "FW"
+   * capability ("ORTX-READ-FW"). Read only. Returns the flash content in @c image, its start
+   * address in @c address and the identification string of the firmware in @c ident. */
+  bool readFirmware(QByteArray &image, uint32_t &address, QString &ident,
+                    const Progress &progress=nullptr, const ErrorStack &err=ErrorStack());
+
   /** Writes the given segments to the flash. Start addresses and sizes must be multiples of 4kB.
    * Waits up to @c startTimeout ms for the user to start the restore on the radio. */
   bool writeFlash(const QList<Segment> &segments, const Progress &progress=nullptr,
@@ -90,6 +101,10 @@ protected:
   int requestTransfer(const QByteArray &command, const ErrorStack &err);
   /** Reads a line terminated by LF within @c timeout ms, without CR/LF. Returns false on timeout. */
   bool readLine(QByteArray &line, int timeout);
+  /** Receives an XMODEM transfer into @c image. Stops after @c size bytes (cancelling the
+   * rest), or at the end of the transfer. With @c exact, a shorter transfer is an error. */
+  bool receive(QByteArray &image, qint64 size, bool exact, const Progress &progress,
+               int startTimeout, const ErrorStack &err);
   /** Discards all pending input. */
   void drain(int timeout);
 };

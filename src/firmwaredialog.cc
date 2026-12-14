@@ -1,0 +1,422 @@
+#include "firmwaredialog.hh"
+#include "tyt_firmware.hh"
+#include "tyt_firmware_flasher.hh"
+#include "openrtx_xmodem.hh"
+#include "logger.hh"
+#include <QVBoxLayout>
+#include <QHBoxLayout>
+#include <QTreeWidget>
+#include <QHeaderView>
+#include <QPushButton>
+#include <QDialogButtonBox>
+#include <QLabel>
+#include <QFileDialog>
+#include <QFileInfo>
+#include <QMessageBox>
+#include <QProgressDialog>
+#include <QApplication>
+#include <QElapsedTimer>
+#include <QThread>
+#include <QtConcurrent>
+#include <QLocale>
+
+/* Runs a blocking job in a worker thread, shows its progress and keeps the GUI responsive. The job
+ * reports progress in percent and a text through the given callback. It cannot be cancelled. */
+typedef std::function<void(int, const QString &)> JobProgress;
+
+static bool
+runJob(QWidget *parent, const QString &title, std::function<bool(const JobProgress &)> job) {
+  QProgressDialog progress(title, QString(), 0, 100, parent);
+  progress.setWindowTitle(title);
+  progress.setWindowModality(Qt::WindowModal);
+  progress.setMinimumDuration(0);
+  progress.setAutoClose(false);
+  progress.setValue(0);
+  JobProgress report = [&progress](int percent, const QString &text) {
+    QMetaObject::invokeMethod(&progress, [&progress, percent, text]() {
+      progress.setValue(percent);
+      if (! text.isEmpty())
+        progress.setLabelText(text);
+    }, Qt::QueuedConnection);
+  };
+  QFuture<bool> future = QtConcurrent::run([job, report]() { return job(report); });
+  while (! future.isFinished()) {
+    QApplication::processEvents(QEventLoop::AllEvents, 50);
+    QThread::msleep(10);
+  }
+  QApplication::processEvents();
+  return future.result();
+}
+
+static QString
+formatSize(qint64 size) {
+  return QLocale().formattedDataSize(size, 1, QLocale::DataSizeTraditionalFormat);
+}
+
+
+FirmwareDialog::FirmwareDialog(QWidget *parent)
+  : QDialog(parent), _library(this)
+{
+  setWindowTitle(tr("Firmware"));
+  resize(900, 420);
+
+  auto layout = new QVBoxLayout(this);
+  auto intro = new QLabel(tr(
+      "Firmware for the MD-UV3x0 / RT3S. Before an update, qRTX saves the firmware currently on "
+      "the radio here (radio running OpenRTX with firmware backup support). The bootloader is "
+      "never written. Calibration and codeplug are not touched by a firmware update."));
+  intro->setWordWrap(true);
+  layout->addWidget(intro);
+
+  _list = new QTreeWidget();
+  _list->setRootIsDecorated(false);
+  _list->setHeaderLabels({tr("Name"), tr("Type"), tr("Status"), tr("Added"), tr("Size"), tr("SHA-256")});
+  _list->setSelectionMode(QAbstractItemView::SingleSelection);
+  _list->header()->setStretchLastSection(false);
+  _list->header()->setSectionResizeMode(0, QHeaderView::Stretch);
+  for (int i=1; i<6; i++)
+    _list->header()->setSectionResizeMode(i, QHeaderView::ResizeToContents);
+
+  auto buttons = new QVBoxLayout();
+  auto backupButton = new QPushButton(tr("Back Up from Radio"));
+  backupButton->setToolTip(tr("Read the firmware of a radio running OpenRTX (switched on normally, "
+                              "connected over USB)."));
+  auto importButton = new QPushButton(tr("Import File..."));
+  importButton->setToolTip(tr("Add a firmware file (OpenRTX build or vendor firmware) to the library."));
+  _writeButton = new QPushButton(tr("Write to Radio..."));
+  _writeButton->setToolTip(tr("Write the selected firmware to a radio in bootloader mode."));
+  _markButton = new QPushButton(tr("Mark as Working"));
+  _markButton->setToolTip(tr("Mark the selected firmware as the last one known to work."));
+  _exportButton = new QPushButton(tr("Export..."));
+  _removeButton = new QPushButton(tr("Remove"));
+  buttons->addWidget(backupButton);
+  buttons->addWidget(importButton);
+  buttons->addSpacing(12);
+  buttons->addWidget(_writeButton);
+  buttons->addWidget(_markButton);
+  buttons->addSpacing(12);
+  buttons->addWidget(_exportButton);
+  buttons->addWidget(_removeButton);
+  buttons->addStretch(1);
+
+  auto middle = new QHBoxLayout();
+  middle->addWidget(_list, 1);
+  middle->addLayout(buttons);
+  layout->addLayout(middle, 1);
+
+  auto close = new QDialogButtonBox(QDialogButtonBox::Close);
+  layout->addWidget(close);
+
+  connect(close, &QDialogButtonBox::rejected, this, &QDialog::reject);
+  connect(backupButton, &QPushButton::clicked, this, [this]() { backupFirmware(false); });
+  connect(importButton, &QPushButton::clicked, this, &FirmwareDialog::onImport);
+  connect(_writeButton, &QPushButton::clicked, this, &FirmwareDialog::onWrite);
+  connect(_markButton, &QPushButton::clicked, this, &FirmwareDialog::onMarkGood);
+  connect(_exportButton, &QPushButton::clicked, this, &FirmwareDialog::onExport);
+  connect(_removeButton, &QPushButton::clicked, this, &FirmwareDialog::onRemove);
+  connect(_list, &QTreeWidget::itemSelectionChanged, this, &FirmwareDialog::onSelectionChanged);
+  connect(&_library, &FirmwareLibrary::changed, this, &FirmwareDialog::updateList);
+
+  updateList();
+}
+
+void
+FirmwareDialog::updateList() {
+  int sel = selected();
+  _list->clear();
+  foreach (const FirmwareLibrary::Entry &e, _library.entries()) {
+    auto item = new QTreeWidgetItem({e.name, FirmwareLibrary::kindName(e.kind),
+                                     e.lastGood ? tr("Known good") : QString(),
+                                     QLocale().toString(e.added, QLocale::ShortFormat),
+                                     formatSize(e.size), e.sha256.left(12)});
+    item->setToolTip(0, e.origin);
+    item->setToolTip(5, e.sha256);
+    _list->addTopLevelItem(item);
+  }
+  if ((sel >= 0) && (sel < _list->topLevelItemCount()))
+    _list->setCurrentItem(_list->topLevelItem(sel));
+  onSelectionChanged();
+}
+
+int
+FirmwareDialog::selected() const {
+  if (nullptr == _list->currentItem() || ! _list->currentItem()->isSelected())
+    return -1;
+  return _list->indexOfTopLevelItem(_list->currentItem());
+}
+
+void
+FirmwareDialog::onSelectionChanged() {
+  int idx = selected();
+  bool any = (idx >= 0);
+  bool writable = any && (FirmwareLibrary::Kind::Bootloader != _library.entries().at(idx).kind);
+  _writeButton->setEnabled(writable);
+  _markButton->setEnabled(writable);
+  _exportButton->setEnabled(any);
+  _removeButton->setEnabled(any);
+}
+
+int
+FirmwareDialog::importFile(const QString &filename) {
+  QFile file(filename);
+  if (! file.open(QIODevice::ReadOnly)) {
+    QMessageBox::critical(this, tr("Cannot Import Firmware"),
+                          tr("Cannot read '%1': %2").arg(filename).arg(file.errorString()));
+    return -1;
+  }
+  QByteArray data = file.readAll();
+
+  // Accept the TYT container (OpenRTX "_wrap" build, vendor firmware) or a raw image for 0x0800C000.
+  TyTFirmware fw;
+  ErrorStack err;
+  if (TyTFirmware::isContainer(data)) {
+    if (! TyTFirmware::parse(data, fw, err)) {
+      QMessageBox::critical(this, tr("Cannot Import Firmware"), err.format());
+      return -1;
+    }
+  } else {
+    if (QMessageBox::Yes != QMessageBox::question(
+          this, tr("Import Raw Firmware"),
+          tr("'%1' is not a TYT firmware container. Import it as a raw firmware image for address "
+             "0x0800C000 (e.g. an OpenRTX .bin build)?").arg(QFileInfo(filename).fileName())))
+      return -1;
+    fw = TyTFirmware(TyTFirmware::Model::UV3x0);
+    fw.addRegion(TyTFirmware::FirmwareStart, data);
+  }
+  if (! fw.check(err)) {
+    QMessageBox::critical(this, tr("Cannot Import Firmware"), err.format());
+    return -1;
+  }
+
+  QString error;
+  int idx = _library.add(fw.serialize(), QFileInfo(filename).fileName(),
+                         FirmwareLibrary::Kind::Imported, filename, &error);
+  if (idx < 0)
+    QMessageBox::critical(this, tr("Cannot Import Firmware"), error);
+  return idx;
+}
+
+void
+FirmwareDialog::onImport() {
+  QString filename = QFileDialog::getOpenFileName(
+        this, tr("Import Firmware"), QString(),
+        tr("Firmware Files (*.bin *_wrap);;All Files (*)"));
+  if (filename.isEmpty())
+    return;
+  int idx = importFile(filename);
+  if (idx >= 0)
+    _list->setCurrentItem(_list->topLevelItem(idx));
+}
+
+bool
+FirmwareDialog::backupFirmware(bool beforeUpdate) {
+  QList<USBDeviceDescriptor> ports = OpenRTXXModemInterface::detect();
+  if (ports.isEmpty()) {
+    if (! beforeUpdate)
+      QMessageBox::information(
+            this, tr("No Radio Found"),
+            tr("No radio running OpenRTX was found. Switch the radio on normally and connect it "
+               "over USB."));
+    return false;
+  }
+  USBDeviceDescriptor port = ports.first();
+
+  QByteArray image; uint32_t address = 0; QString ident;
+  ErrorStack err;
+  bool ok = runJob(this, tr("Backing up the firmware from the radio..."),
+                   [&](const JobProgress &progress) {
+    OpenRTXXModemInterface dev(port, err);
+    if (! dev.isOpen())
+      return false;
+    bool res = dev.readFirmware(image, address, ident, [&progress](int p) {
+      progress(p, QString());
+    }, err);
+    dev.close();
+    return res;
+  });
+  if (! ok) {
+    QMessageBox::critical(this, tr("Firmware Backup Failed"),
+                          tr("The firmware could not be read from the radio.\n\n%1").arg(err.format()));
+    return false;
+  }
+
+  TyTFirmware fw;
+  if (! TyTFirmware::fromFlashImage(image, address, TyTFirmware::Model::UV3x0, fw, err)
+      || ! fw.check(err)) {
+    QMessageBox::critical(this, tr("Firmware Backup Failed"),
+                          tr("The image read from the radio is not usable.\n\n%1").arg(err.format()));
+    return false;
+  }
+
+  QStringList id = ident.split(' ', Qt::SkipEmptyParts);
+  QString version = (id.size() > 2) ? id.at(2) : tr("unknown version");
+  QString name = beforeUpdate ? tr("OpenRTX %1 (saved before update)").arg(version)
+                              : tr("OpenRTX %1 (from radio)").arg(version);
+  QString error;
+  int idx = _library.add(fw.serialize(), name, FirmwareLibrary::Kind::Backup, ident, &error);
+  if (idx < 0) {
+    QMessageBox::critical(this, tr("Firmware Backup Failed"), error);
+    return false;
+  }
+  // The bootloader is part of the image as well, keep it for a repair with a debug adapter.
+  if (0x08000000 == address)
+    _library.add(image.left(TyTFirmware::FirmwareStart - address), tr("TYT bootloader (from radio)"),
+                 FirmwareLibrary::Kind::Bootloader, ident);
+  return true;
+}
+
+bool
+FirmwareDialog::waitForBootloader() {
+  QMessageBox box(QMessageBox::Information, tr("Start Bootloader Mode"),
+                  tr("Switch the radio off. Hold PTT and the button above it, then switch the radio "
+                     "on. The LED blinks red and green. Connect it over USB and click OK."),
+                  QMessageBox::Ok | QMessageBox::Cancel, this);
+  if (QMessageBox::Ok != box.exec())
+    return false;
+
+  QElapsedTimer timer; timer.start();
+  QProgressDialog wait(tr("Waiting for the radio in bootloader mode..."), tr("Cancel"), 0, 0, this);
+  wait.setWindowModality(Qt::WindowModal);
+  wait.setMinimumDuration(0);
+  while (TyTFirmwareFlasher::detect().isEmpty()) {
+    if (wait.wasCanceled() || (timer.elapsed() > 60000))
+      return false;
+    QApplication::processEvents(QEventLoop::AllEvents, 200);
+    QThread::msleep(300);
+  }
+  return true;
+}
+
+bool
+FirmwareDialog::writeToRadio(int idx) {
+  if ((idx < 0) || (idx >= _library.entries().size()))
+    return false;
+  FirmwareLibrary::Entry entry = _library.entries().at(idx);
+  if (FirmwareLibrary::Kind::Bootloader == entry.kind)
+    return false;
+
+  QByteArray data; QString error;
+  TyTFirmware fw; ErrorStack err;
+  if ((! _library.read(idx, data, &error)) || (! TyTFirmware::parse(data, fw, err)) || (! fw.check(err))) {
+    QMessageBox::critical(this, tr("Cannot Write Firmware"), error.isEmpty() ? err.format() : error);
+    return false;
+  }
+
+  // 1. Keep the firmware that is on the radio now.
+  if (! OpenRTXXModemInterface::detect().isEmpty()) {
+    if (! backupFirmware(true)) {
+      if (QMessageBox::Yes != QMessageBox::warning(
+            this, tr("No Backup of the Current Firmware"),
+            tr("The firmware currently on the radio could not be saved. Without a backup you can "
+               "only go back to a firmware file you have.\n\nContinue anyway?"),
+            QMessageBox::Yes | QMessageBox::No, QMessageBox::No))
+        return false;
+    }
+  } else {
+    if (QMessageBox::Yes != QMessageBox::warning(
+          this, tr("No Backup of the Current Firmware"),
+          tr("No radio running OpenRTX was found, so the firmware currently on the radio cannot be "
+             "saved. This is the case with the original TYT/Retevis firmware: keep the vendor "
+             "firmware file to be able to go back.\n\nIf the radio runs OpenRTX, cancel, switch it "
+             "on normally, connect it and try again.\n\nContinue without a backup?"),
+          QMessageBox::Yes | QMessageBox::No, QMessageBox::No))
+      return false;
+  }
+
+  // 2. Bootloader mode.
+  if (! waitForBootloader())
+    return false;
+
+  QList<USBDeviceDescriptor> found = TyTFirmwareFlasher::detect();
+  if (found.isEmpty())
+    return false;
+  TyTFirmwareFlasher flasher(found.first(), err);
+  if (! flasher.isOpen()) {
+    QMessageBox::critical(this, tr("Cannot Write Firmware"),
+                          tr("Cannot open the radio in bootloader mode.\n\n%1").arg(err.format()));
+    return false;
+  }
+
+  // 3. Keep the bootloader (read only, must be the first request), then identify.
+  QByteArray bootloader;
+  if (flasher.readBootloader(bootloader, ErrorStack()))
+    _library.add(bootloader, tr("TYT bootloader (bootloader mode)"),
+                 FirmwareLibrary::Kind::Bootloader, tr("Read in bootloader mode"));
+  QString radio = flasher.identify(err);
+  if (radio.isEmpty())
+    radio = tr("unknown");
+
+  // 4. Confirmation.
+  QMessageBox confirm(QMessageBox::Warning, tr("Write Firmware"),
+                      tr("Write this firmware to the radio?"),
+                      QMessageBox::Cancel, this);
+  confirm.setInformativeText(
+        tr("Radio (bootloader): %1\nFirmware: %2\nType: %3\nSize: %4\nSHA-256: %5\n\n"
+           "Do not disconnect or switch off the radio while writing. If writing fails, the radio "
+           "stays in bootloader mode and the firmware can be written again.")
+        .arg(radio).arg(entry.name).arg(fw.modelName()).arg(formatSize(fw.size())).arg(entry.sha256));
+  QPushButton *write = confirm.addButton(tr("Write Firmware"), QMessageBox::AcceptRole);
+  confirm.setDefaultButton(QMessageBox::Cancel);
+  confirm.exec();
+  if (confirm.clickedButton() != write)
+    return false;
+
+  // 5. Write.
+  bool ok = runJob(this, tr("Writing firmware..."), [&](const JobProgress &progress) {
+    return flasher.write(fw, [&progress](qint64 done, qint64 total, const QString &what) {
+      progress(int(done*100/qMax(qint64(1), total)), what);
+    }, err);
+  });
+  if (! ok) {
+    QMessageBox::critical(this, tr("Writing Firmware Failed"),
+                          tr("%1\n\nThe radio is still in bootloader mode. Write the firmware "
+                             "again, or the last firmware known to work.").arg(err.format()));
+    return false;
+  }
+  flasher.reboot();
+  flasher.close();
+
+  QMessageBox::information(this, tr("Firmware Written"),
+                           tr("The firmware was written. Switch the radio off and on again.\n\n"
+                              "If it works, mark it as working in the firmware library."));
+  return true;
+}
+
+void
+FirmwareDialog::onWrite() {
+  writeToRadio(selected());
+}
+
+void
+FirmwareDialog::onMarkGood() {
+  _library.setLastGood(selected());
+}
+
+void
+FirmwareDialog::onExport() {
+  int idx = selected();
+  if (idx < 0)
+    return;
+  const FirmwareLibrary::Entry &e = _library.entries().at(idx);
+  QString filename = QFileDialog::getSaveFileName(this, tr("Export Firmware"), e.file,
+                                                  tr("Firmware Files (*.bin)"));
+  if (filename.isEmpty())
+    return;
+  QFile::remove(filename);
+  if (! QFile::copy(_library.path(e), filename))
+    QMessageBox::critical(this, tr("Cannot Export Firmware"),
+                          tr("Cannot write '%1'.").arg(filename));
+}
+
+void
+FirmwareDialog::onRemove() {
+  int idx = selected();
+  if (idx < 0)
+    return;
+  if (QMessageBox::Yes != QMessageBox::question(
+        this, tr("Remove Firmware"),
+        tr("Remove '%1' from the library? The file is deleted.").arg(_library.entries().at(idx).name),
+        QMessageBox::Yes | QMessageBox::No, QMessageBox::No))
+    return;
+  _library.remove(idx);
+}

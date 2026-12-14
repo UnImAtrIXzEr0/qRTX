@@ -20,6 +20,7 @@ qt6_add_executable(qdmr WIN32
   main.cc
   configitemwrapper.cc configitemwrapper.hh
   application.cc application.hh
+  firmwarelibrary.cc firmwarelibrary.hh firmwaredialog.cc firmwaredialog.hh
   settings.cc settings.hh settingsdialog.ui
   dmrcontactdialog.cc dmrcontactdialog.hh dmrcontactdialog.ui
   dtmfcontactdialog.cc dtmfcontactdialog.hh dtmfcontactdialog.ui
@@ -166,7 +167,7 @@ if (WIN32)
 endif()
 
 target_link_libraries(qdmr PRIVATE Qt6::Core Qt6::Widgets Qt6::Network Qt6::Positioning Qt6::UiTools
-  Qt6::Concurrent Qt6::Multimedia ${LIBUSB_1_LIBS} libdmrconf)
+  Qt6::Concurrent Qt6::Multimedia Qt6::SerialPort ${LIBUSB_1_LIBS} libdmrconf)
 target_include_directories(qdmr PUBLIC "${CMAKE_CURRENT_BINARY_DIR}")
 # The GUI is installed as "qrtx" (qRTX, qdmr for OpenRTX), so it can live next to qdmr.
 set_target_properties(qdmr PROPERTIES OUTPUT_NAME qrtx)
