@@ -81,15 +81,18 @@ jobs:
 
     - name: Build
       run: |
-        cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+        set -o pipefail
+        { cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
           -DLIBUSB_1_INCLUDE_DIR=/ucrt64/include/libusb-1.0 \
           -DLIBUSB_1_LIBRARY=/ucrt64/lib/libusb-1.0.dll.a \
           -DYAMLCPP_INCLUDE_DIR=/ucrt64/include \
           -DYAMLCPP_LIBRARY=/ucrt64/lib/libyaml-cpp.dll.a
-        cmake --build build -j4
+          cmake --build build -j4; } 2>&1 | tee ci.log
 
     - name: Package
       run: |
+        set -o pipefail
+        exec > >(tee -a ci.log) 2>&1
         mkdir -p qRTX
         cp build/src/qrtx.exe qRTX/
         cp build/lib/*.dll qRTX/ 2>/dev/null || true
@@ -101,6 +104,14 @@ jobs:
         done | sort -u | xargs -r -I{} cp -n {} qRTX/
         cp LICENSE qRTX/ 2>/dev/null || true
         zip -r qRTX-windows-x64.zip qRTX
+
+    - name: Report failure
+      if: failure()
+      run: |
+        # The end of the log as an annotation, readable without access to the job log.
+        msg=$(grep -iE "error|undefined|cannot|not found|failed" ci.log | tail -n 25 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+        echo "::error title=windows build::${msg}"
+        tail -n 15 ci.log | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}' | sed 's/^/::error title=log tail::/'; echo
 
     - uses: actions/upload-artifact@v4
       with:
