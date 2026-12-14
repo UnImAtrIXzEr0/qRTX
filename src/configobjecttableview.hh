@@ -28,6 +28,8 @@ public:
   QPair<int,int> selection() const;
 
   QHeaderView *header() const;
+  /** Sets a delegate for one column, e.g. to draw chips. */
+  void setColumnDelegate(int column, class QAbstractItemDelegate *delegate);
 
 signals:
   void doubleClicked(unsigned row);

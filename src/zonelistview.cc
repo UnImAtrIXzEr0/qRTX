@@ -3,6 +3,7 @@
 #include "config.hh"
 #include "zonedialog.hh"
 #include <QMessageBox>
+#include "settings.hh"
 
 
 ZoneListView::ZoneListView(Config *config, QWidget *parent)
@@ -14,6 +15,10 @@ ZoneListView::ZoneListView(Config *config, QWidget *parent)
   connect(ui->addZone, SIGNAL(clicked()), this, SLOT(onAddZone()));
   connect(ui->remZone, SIGNAL(clicked()), this, SLOT(onRemZone()));
   connect(ui->listView, SIGNAL(doubleClicked(unsigned)), this, SLOT(onEditZone(unsigned)));
+  if (! Settings().showDMRFeatures()) {
+    ui->addZone->setText(tr("Add Memory Bank"));
+    ui->remZone->setText(tr("Delete Memory Bank"));
+  }
 }
 
 ZoneListView::~ZoneListView() {
@@ -22,7 +27,7 @@ ZoneListView::~ZoneListView() {
 
 void
 ZoneListView::onAddZone() {
-  ZoneDialog dialog(_config);
+  ZoneDialog dialog(_config, this);
 
   if (QDialog::Accepted != dialog.exec())
     return;
@@ -69,7 +74,7 @@ ZoneListView::onRemZone() {
 
 void
 ZoneListView::onEditZone(unsigned row) {
-  ZoneDialog dialog(_config, _config->zones()->zone(row));
+  ZoneDialog dialog(_config, _config->zones()->zone(row), this);
   if (QDialog::Accepted != dialog.exec())
     return;
   dialog.zone();

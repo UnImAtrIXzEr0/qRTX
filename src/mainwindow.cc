@@ -23,9 +23,23 @@
 #include "task_progress.hh"
 #include "task_progress_view.hh"
 #include "zonelistview.hh"
+#include "devicesettingsview.hh"
+#include "qrtxui.hh"
+#include "openrtx_xmodem.hh"
+#include "config.hh"
+#include "contact.hh"
+#include "userdatabase.hh"
+#include "repeaterdatabase.hh"
+#include <QTreeWidget>
+#include <QTabBar>
+#include <QLabel>
+#include <QPushButton>
+#include <QTimer>
+#include <QHBoxLayout>
+#include <QGridLayout>
 
 MainWindow::MainWindow(Config *config, QWidget *parent)
-  : QMainWindow(parent), ui(new Ui::MainWindow)
+  : QMainWindow(parent), ui(new Ui::MainWindow), _config(config)
 {
   ui->setupUi(this);
   auto app = qobject_cast<Application*>(QApplication::instance());
@@ -37,65 +51,89 @@ MainWindow::MainWindow(Config *config, QWidget *parent)
   progress->setObjectName("progress");
   ui->statusbar->addPermanentWidget(progress);
 
-  // Short labels for the toolbar, the menus show the full text.
+  // Tool bar: brand, the radio transfers first (most used), then the codeplug file.
+  const QColor frameIcon("#dfe5eb");
+  ui->actionDownload->setIcon(qrtxIcon("read", frameIcon, Qt::white));
+  ui->actionUpload->setIcon(qrtxIcon("write", Qt::white));
+  ui->actionNewCodeplug->setIcon(qrtxIcon("new", frameIcon, Qt::white));
+  ui->actionOpenCodeplug->setIcon(qrtxIcon("open", frameIcon, Qt::white));
+  ui->actionSaveCodeplug->setIcon(qrtxIcon("save", frameIcon, Qt::white));
+  ui->actionSettings->setIcon(qrtxIcon("settings", frameIcon, Qt::white));
+  ui->actionDownload->setIconText(tr("Read"));
+  ui->actionUpload->setIconText(tr("Write"));
   ui->actionNewCodeplug->setIconText(tr("New"));
   ui->actionOpenCodeplug->setIconText(tr("Open"));
   ui->actionSaveCodeplug->setIconText(tr("Save"));
-  ui->actionDownload->setIconText(tr("Read"));
-  ui->actionUpload->setIconText(tr("Write"));
-  ui->actionVerifyCodeplug->setIconText(tr("Verify"));
   ui->actionSettings->setIconText(tr("Settings"));
-  ui->toolBar->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
-  ui->toolBar->setIconSize(QSize(24, 24));
+  ui->toolBar->clear();
+  ui->toolBar->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+  ui->toolBar->setIconSize(QSize(20, 20));
   ui->toolBar->setMovable(false);
+  ui->toolBar->setFloatable(false);
+  ui->toolBar->setContextMenuPolicy(Qt::PreventContextMenu);
+  {
+    auto brand = new QWidget();
+    auto bl = new QHBoxLayout(brand);
+    bl->setContentsMargins(4, 0, 18, 0);
+    bl->setSpacing(8);
+    auto logo = new QLabel();
+    logo->setPixmap(QIcon(":/branding/qrtx-64.png").pixmap(28, 28));
+    auto texts = new QVBoxLayout(); texts->setSpacing(0);
+    auto name = new QLabel("qRTX"); name->setObjectName("brandLabel");
+    name->setStyleSheet("padding: 0px;");
+    auto sub = new QLabel(tr("OpenRTX CPS")); sub->setObjectName("brandSub");
+    texts->addWidget(name); texts->addWidget(sub);
+    bl->addWidget(logo); bl->addLayout(texts);
+    ui->toolBar->addWidget(brand);
+  }
+  ui->toolBar->addAction(ui->actionDownload);
+  ui->toolBar->addAction(ui->actionUpload);
+  if (QWidget *w = ui->toolBar->widgetForAction(ui->actionUpload))
+    w->setObjectName("primaryAction");
+  ui->toolBar->addSeparator();
+  ui->toolBar->addAction(ui->actionNewCodeplug);
+  ui->toolBar->addAction(ui->actionOpenCodeplug);
+  ui->toolBar->addAction(ui->actionSaveCodeplug);
+  {
+    auto spacer = new QWidget();
+    spacer->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+    spacer->setStyleSheet("background: transparent;");
+    ui->toolBar->addWidget(spacer);
+  }
+  ui->toolBar->addAction(ui->actionSettings);
 
-  ui->actionExportToCHIRP->setIcon(QIcon::fromTheme("document-export"));
   ui->actionImport->setIcon(QIcon::fromTheme("document-import"));
-
   ui->actionRefreshCallsignDB->setIcon(QIcon::fromTheme("document-download"));
   ui->actionRefreshTalkgroupDB->setIcon(QIcon::fromTheme("document-download"));
   ui->actionRefreshOrbitalElements->setIcon(QIcon::fromTheme("document-download"));
   ui->actionWriteSatellites->setIcon(QIcon::fromTheme("device-write-satellites"));
   ui->actionEditSatellites->setIcon(QIcon::fromTheme("edit-satellites"));
 
-#if QT_VERSION >= QT_VERSION_CHECK(6,5,0)
-  connect(qApp->styleHints(), &QStyleHints::colorSchemeChanged, this, [=](Qt::ColorScheme scheme) {
-      bool isDarkTheme = scheme == Qt::ColorScheme::Dark ? true : false;
-      QIcon::setThemeName(isDarkTheme ? "dark" : "light");
-  });
-#endif
-
   connect(ui->actionNewCodeplug, SIGNAL(triggered()), app, SLOT(newCodeplug()));
   connect(ui->actionOpenCodeplug, SIGNAL(triggered()), app, SLOT(loadCodeplug()));
   connect(ui->actionSaveCodeplug, SIGNAL(triggered()), app, SLOT(saveCodeplug()));
-  connect(ui->actionExportToCHIRP, SIGNAL(triggered()), app, SLOT(exportCodeplugToChirp()));
   connect(ui->actionImport, SIGNAL(triggered()), app, SLOT(importCodeplug()));
   connect(ui->actionQuit, SIGNAL(triggered()), this, SLOT(close()));
   connect(ui->actionAbout, SIGNAL(triggered()), app, SLOT(showAbout()));
   connect(ui->actionSettings, SIGNAL(triggered()), app, SLOT(showSettings()));
   connect(ui->actionHelp, SIGNAL(triggered()), app, SLOT(showHelp()));
 
+  // The DMR databases (callsigns, talk groups, satellites) are only created when used, so a
+  // radio running OpenRTX never downloads or loads them.
   connect(ui->actionRefreshCallsignDB, &QAction::triggered, [app, progress]() {
     progress->addTask(app->user()->download());
   });
-
   connect(ui->actionRefreshTalkgroupDB, &QAction::triggered, [app, progress]() {
     progress->addTask(app->talkgroup()->download());
   });
-
-  connect(ui->actionRefreshOrbitalElements, &QAction::triggered, app->satellite(), &SatelliteDatabase::update);
-  QObject::connect(app->satellite(), &SatelliteDatabase::error, this, [this](const QString &msg) {
-    this->ui->statusbar->showMessage(tr("Cannot update orbital elements: %1").arg(msg), 10000);
-  }, Qt::QueuedConnection);
-  QObject::connect(app->satellite(), &SatelliteDatabase::loaded, this, [this]() {
-    this->ui->statusbar->showMessage(tr("Orbital elements updated & loaded."), 10000);
-  }, Qt::QueuedConnection);
-
+  connect(ui->actionRefreshOrbitalElements, &QAction::triggered, this, [this, app]() {
+    SatelliteDatabase *sat = app->satellite();
+    connect(sat, &SatelliteDatabase::error, this, [this](const QString &msg) {
+      this->ui->statusbar->showMessage(tr("Cannot update orbital elements: %1").arg(msg), 10000);
+    }, Qt::UniqueConnection);
+    sat->update();
+  });
   connect(ui->actionUploadCallsignDB, SIGNAL(triggered()), app, SLOT(uploadCallsignDB()));
-  connect(app->user(), &UserDatabase::readyChanged, this, [this](bool ready){
-    this->ui->actionUploadCallsignDB->setEnabled(ready);
-  }, Qt::QueuedConnection);
-  ui->actionUploadCallsignDB->setEnabled(app->user()->ready());
 
   connect(app->repeater(), &RepeaterDatabase::error, this, [this](const QString &msg) {
     this->ui->statusbar->showMessage(msg);
@@ -112,36 +150,154 @@ MainWindow::MainWindow(Config *config, QWidget *parent)
   connect(ui->actionUpload, SIGNAL(triggered()), app, SLOT(uploadCodeplug()));
   connect(ui->actionWriteSatellites, SIGNAL(triggered()), app, SLOT(uploadSatellites()));
 
-  /* Tab order follows the menu logic of the OpenRTX firmware (DB2OE edition): channels, banks,
-   * contacts. Everything else is DMR or TyT specific and only shown with "Show DMR features"
-   * (Settings > Programming): OpenRTX on the MD-UV3x0 uses M17 and FM only, and the native
-   * codeplug (RTXC) holds channels, banks and contacts. */
+  /* Navigation on the left instead of tabs, grouped like the menu of the OpenRTX firmware
+   * (DB2OE edition): the radio itself, the memory (channels, memory banks, reflectors), then
+   * maintenance. DMR and TyT specific pages only appear with "Show DMR features". The pages
+   * stay in the tab widget, its tab bar is hidden. */
+  ui->tabs->tabBar()->hide();
+  ui->tabs->setDocumentMode(true);
+
+  _deviceSettings = new DeviceSettingsView();
+  auto devicePage = new PageFrame(tr("Device Settings"),
+      tr("Callsign, display, radio and M17 settings of the radio. They are exchanged with the radio "
+         "directly and take effect right away, independent of the codeplug."), _deviceSettings);
+  {
+    auto read = new QPushButton(qrtxIcon("read", QColor("#3c4853")), tr("Read from Radio"));
+    auto write = new QPushButton(qrtxIcon("write", Qt::white), tr("Write to Radio"));
+    write->setObjectName("primary");
+    devicePage->addHeaderWidget(read);
+    devicePage->addHeaderWidget(write);
+    connect(read, &QPushButton::clicked, _deviceSettings, &DeviceSettingsView::readFromRadio);
+    connect(write, &QPushButton::clicked, _deviceSettings, &DeviceSettingsView::writeToRadio);
+    connect(_deviceSettings, &DeviceSettingsView::message, this, [this](const QString &msg) {
+      ui->statusbar->showMessage(msg, 8000);
+    });
+  }
+
   _channelList = new ChannelListView(config);
-  ui->tabs->addTab(_channelList, tr("Channels"));
+  _channelPage = new PageFrame(tr("Channels"),
+      tr("Memory channels of the radio: receive frequency, repeater offset and mode. "
+         "Double-click a channel to edit it."), _channelList);
+  {
+    auto multi = new QPushButton(qrtxIcon("channels", QColor("#3c4853")), tr("Create Multiple..."));
+    multi->setToolTip(tr("Create a range of channels at once."));
+    _channelPage->addHeaderWidget(multi);
+    connect(multi, &QPushButton::clicked, _channelList, &ChannelListView::onCreateMultiple);
+  }
   _zoneTab = new ZoneListView(config);
-  ui->tabs->addTab(_zoneTab, tr("Banks"));
+  _zonePage = new PageFrame(tr("Memory Banks"),
+      tr("Groups of channels. On the radio, select a bank under Banks, the channel knob then only "
+         "steps through its channels."), _zoneTab);
   _contactList = new ContactListView(config);
-  ui->tabs->addTab(_contactList, tr("Contacts"));
+  _contactPage = new PageFrame(tr("Reflectors"),
+      tr("Destinations the radio offers in M17 (F1 held + channel knob, up to 64). UNLINK, INFO and "
+         "ECHO are built into the radio."), _contactList);
+  {
+    auto directory = new QPushButton(qrtxIcon("globe", Qt::white), tr("Reflector Directory..."));
+    directory->setObjectName("primary");
+    directory->setToolTip(tr("Pick reflectors from the public M17 reflector list."));
+    _contactPage->addHeaderWidget(directory);
+    connect(directory, &QPushButton::clicked, _contactList, &ContactListView::onAddReflector);
+  }
+  auto toolsPage = new PageFrame(tr("Maintenance"),
+      tr("Firmware, backups and clean-up of a radio running OpenRTX."), createToolsView());
+
   QWidget *positioning = new PositioningSystemListView(config);
-  ui->tabs->addTab(positioning, tr("GPS/APRS"));
   _radioIdTab = new RadioIDListView(config);
-  ui->tabs->addTab(_radioIdTab, tr("Radio IDs"));
   _generalSettings = new GeneralSettingsView(config);
-  ui->tabs->addTab(_generalSettings, tr("Settings"));
   QWidget *groupLists = new GroupListsView(config), *scanLists = new ScanListsView(config),
       *roamingChannels = new RoamingChannelListView(config);
-  ui->tabs->addTab(groupLists, tr("Group Lists"));
-  ui->tabs->addTab(scanLists, tr("Scan Lists"));
-  ui->tabs->addTab(roamingChannels, tr("Roaming Channels"));
   _roamingZoneList = new RoamingZoneListView(config);
-  ui->tabs->addTab(_roamingZoneList, tr("Roaming Zones"));
   _extensionView = new ExtensionView();
   _extensionView->setObject(config, config);
-  ui->tabs->addTab(_extensionView, tr("Extensions"));
-  _dmrTabs = { positioning, _radioIdTab, _generalSettings, groupLists, scanLists,
-               roamingChannels, _roamingZoneList, _extensionView };
+
+  // Navigation panel
+  _nav = new QTreeWidget();
+  _nav->setObjectName("nav");
+  _nav->setHeaderHidden(true);
+  _nav->setRootIsDecorated(false);
+  _nav->setIndentation(0);
+  _nav->setIconSize(QSize(20, 20));
+  _nav->setFocusPolicy(Qt::NoFocus);
+  _nav->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+  const QColor navIcon("#9aa7b4");
+  auto section = [this](const QString &title) {
+    auto item = new QTreeWidgetItem(_nav, QStringList(title.toUpper()));
+    item->setFlags(Qt::ItemIsEnabled);
+    QFont f = item->font(0); f.setPointSizeF(7.5); f.setBold(true); f.setLetterSpacing(QFont::AbsoluteSpacing, 1.2);
+    item->setFont(0, f);
+    item->setForeground(0, QColor("#7d8a97"));
+    item->setSizeHint(0, QSize(0, 30));
+    return item;
+  };
+  auto page = [this, &navIcon](const QString &title, const QString &icon, QWidget *widget) {
+    int idx = ui->tabs->addTab(widget, title);
+    auto item = new QTreeWidgetItem(_nav, QStringList(title));
+    item->setIcon(0, qrtxIcon(icon, navIcon, Qt::white));
+    item->setData(0, Qt::UserRole, idx);
+    return item;
+  };
+  section(tr("Radio"));
+  page(tr("Device Settings"), "device", devicePage);
+  section(tr("Memory"));
+  _channelItem = page(tr("Channels"), "channels", _channelPage);
+  _zoneItem = page(tr("Memory Banks"), "banks", _zonePage);
+  _contactItem = page(tr("Reflectors"), "reflectors", _contactPage);
+  section(tr("Tools"));
+  page(tr("Maintenance"), "firmware", toolsPage);
+  _dmrNavItems.append(section(tr("DMR and TyT")));
+  _dmrNavItems.append(page(tr("General Settings"), "grid", _generalSettings));
+  _dmrNavItems.append(page(tr("Radio IDs"), "grid", _radioIdTab));
+  _dmrNavItems.append(page(tr("GPS / APRS"), "grid", positioning));
+  _dmrNavItems.append(page(tr("Group Lists"), "grid", groupLists));
+  _dmrNavItems.append(page(tr("Scan Lists"), "grid", scanLists));
+  _dmrNavItems.append(page(tr("Roaming Channels"), "grid", roamingChannels));
+  _dmrNavItems.append(page(tr("Roaming Zones"), "grid", _roamingZoneList));
+  _dmrNavItems.append(page(tr("Extensions"), "grid", _extensionView));
+  connect(_nav, &QTreeWidget::currentItemChanged, this, [this](QTreeWidgetItem *item) {
+    if (item && item->data(0, Qt::UserRole).isValid())
+      ui->tabs->setCurrentIndex(item->data(0, Qt::UserRole).toInt());
+  });
+
+  // Radio status at the bottom of the navigation: is a radio running OpenRTX connected?
+  auto card = new QFrame(); card->setObjectName("radioCard");
+  auto cl = new QVBoxLayout(card);
+  cl->setContentsMargins(16, 12, 16, 14);
+  cl->setSpacing(3);
+  auto cardTitle = new QLabel(tr("RADIO")); cardTitle->setObjectName("radioCardTitle");
+  _radioStatus = new QLabel(); _radioStatus->setObjectName("radioCardText");
+  _radioStatus->setTextFormat(Qt::RichText);
+  cl->addWidget(cardTitle);
+  cl->addWidget(_radioStatus);
+
+  auto navPanel = new QWidget(); navPanel->setObjectName("navPanel");
+  navPanel->setAttribute(Qt::WA_StyledBackground, true);
+  navPanel->setFixedWidth(220);
+  auto nl = new QVBoxLayout(navPanel);
+  nl->setContentsMargins(0, 0, 0, 0);
+  nl->setSpacing(0);
+  nl->addWidget(_nav, 1);
+  nl->addWidget(card);
+
+  auto central = new QWidget();
+  auto hl = new QHBoxLayout(central);
+  hl->setContentsMargins(0, 0, 0, 0);
+  hl->setSpacing(0);
+  hl->addWidget(navPanel);
+  hl->addWidget(ui->tabs, 1);
+  QWidget *old = takeCentralWidget();
+  setCentralWidget(central);
+  old->deleteLater();
+
+  auto poll = new QTimer(this);
+  connect(poll, &QTimer::timeout, this, &MainWindow::updateRadioStatus);
+  poll->start(2000);
+  updateRadioStatus();
+
+  connect(config, &ConfigItem::modified, this, &MainWindow::updateCounts);
+  updateCounts();
   updateFeatureVisibility();
-  ui->tabs->setCurrentIndex(0);
+  _nav->setCurrentItem(_channelItem);
 
   restoreGeometry(settings.windowState(objectName()));
 
@@ -156,26 +312,87 @@ MainWindow::updateFeatureVisibility() {
   bool dmr = Settings().showDMRFeatures();
   _channelList->updateFeatureVisibility();
   _contactList->updateFeatureVisibility();
-  int contacts = ui->tabs->indexOf(_contactList);
-  ui->tabs->setTabText(contacts, dmr ? tr("Contacts") : tr("Reflectors"));
-  ui->tabs->setTabToolTip(contacts, dmr ? QString() :
-      tr("M17 reflectors and callsigns the radio offers as destination (F1 held + channel knob, "
-         "up to 64). UNLINK, INFO and ECHO are built into the radio."));
-  foreach (QWidget *tab, _dmrTabs)
-    ui->tabs->setTabVisible(ui->tabs->indexOf(tab), dmr);
-  // OpenRTX calls zones banks; with DMR features shown, they are zones for all radios.
-  int zones = ui->tabs->indexOf(_zoneTab);
-  ui->tabs->setTabText(zones, dmr ? tr("Zones") : tr("Banks"));
-  ui->tabs->setTabToolTip(zones, dmr ? tr("Zones are written as banks to radios running OpenRTX.")
-                                     : tr("Channel banks of the radio (zones in other CPS)."));
+  foreach (QTreeWidgetItem *item, _dmrNavItems)
+    item->setHidden(! dmr);
+  // With DMR features, the lists hold contacts and zones of any radio.
+  QString contacts = dmr ? tr("Contacts") : tr("Reflectors");
+  _contactItem->setText(0, contacts);
+  _contactPage->setTitle(contacts);
+  _contactPage->setSubtitle(dmr ? tr("DMR, DTMF and M17 contacts.")
+      : tr("Destinations the radio offers in M17 (F1 held + channel knob, up to 64). UNLINK, INFO "
+           "and ECHO are built into the radio."));
+  QString zones = dmr ? tr("Zones") : tr("Memory Banks");
+  _zoneItem->setText(0, zones);
+  _zonePage->setTitle(zones);
   // Callsign/talk group databases and satellites are written to DMR radios only.
   ui->menuDatabases->menuAction()->setVisible(dmr);
   ui->actionUploadCallsignDB->setVisible(dmr);
   ui->actionWriteSatellites->setVisible(dmr);
-  if (! ui->tabs->isTabVisible(ui->tabs->currentIndex()))
-    ui->tabs->setCurrentIndex(0);
+  if (_nav->currentItem() && _nav->currentItem()->isHidden())
+    _nav->setCurrentItem(_channelItem);
 }
 
+void
+MainWindow::updateCounts() {
+  _channelPage->setBadge(QString::number(_config->channelList()->count()));
+  _zonePage->setBadge(QString::number(_config->zones()->count()));
+  int m17 = 0;
+  for (int i=0; i<_config->contacts()->count(); i++)
+    if (_config->contacts()->get(i)->is<M17Contact>())
+      m17++;
+  _contactPage->setBadge(Settings().showDMRFeatures()
+                         ? QString::number(_config->contacts()->count())
+                         : QString("%1 / 64").arg(m17));
+}
+
+void
+MainWindow::updateRadioStatus() {
+  bool found = ! OpenRTXXModemInterface::detect().isEmpty();
+  _radioStatus->setText(found
+      ? tr("<span style='color:#3ecf6e'>&#9679;</span>&nbsp; Connected over USB")
+      : tr("<span style='color:#6b7783'>&#9679;</span>&nbsp; Not connected"));
+}
+
+QWidget *
+MainWindow::createToolsView() {
+  auto w = new QWidget();
+  auto grid = new QGridLayout(w);
+  grid->setContentsMargins(0, 0, 0, 0);
+  grid->setSpacing(16);
+  struct Tool { QAction *action; QString icon, title, text; };
+  QList<Tool> tools = {
+    { ui->actionUpdateFirmware, "firmware", tr("Update Firmware"),
+      tr("Write a new OpenRTX firmware to the radio. The firmware on the radio is saved first.") },
+    { ui->actionFirmwareLibrary, "globe", tr("Firmware Library"),
+      tr("Download releases, keep saved firmware, restore an older version.") },
+    { ui->actionFullBackup, "backup", tr("Full Device Backup"),
+      tr("Save the complete flash memory and the calibration of the radio.") },
+    { ui->actionCleanUpLegacy, "banks", tr("Clean Up Legacy Data"),
+      tr("Remove the old TyT codeplug and DMR database. A full backup is saved first.") } };
+  int i = 0;
+  foreach (Tool t, tools) {
+    auto card = new QFrame(); card->setObjectName("card");
+    auto l = new QHBoxLayout(card);
+    l->setContentsMargins(18, 16, 18, 16);
+    l->setSpacing(14);
+    auto icon = new QLabel();
+    icon->setPixmap(qrtxIcon(t.icon, QColor("#c8161d")).pixmap(32, 32));
+    icon->setAlignment(Qt::AlignTop);
+    auto texts = new QVBoxLayout(); texts->setSpacing(4);
+    auto title = new QLabel(t.title); title->setObjectName("cardTitle");
+    auto text = new QLabel(t.text); text->setObjectName("cardHint"); text->setWordWrap(true);
+    texts->addWidget(title); texts->addWidget(text); texts->addStretch(1);
+    auto button = new QPushButton(tr("Open..."));
+    connect(button, &QPushButton::clicked, t.action, &QAction::trigger);
+    l->addWidget(icon); l->addLayout(texts, 1); l->addWidget(button, 0, Qt::AlignVCenter);
+    grid->addWidget(card, i/2, i%2);
+    i++;
+  }
+  grid->setColumnStretch(0, 1);
+  grid->setColumnStretch(1, 1);
+  grid->setRowStretch(2, 1);
+  return w;
+}
 
 void
 MainWindow::closeEvent(QCloseEvent *event) {

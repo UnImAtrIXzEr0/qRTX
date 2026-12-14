@@ -178,6 +178,51 @@ OpenRTXXModemInterface::identify(int timeout) {
   return QString();
 }
 
+bool
+OpenRTXXModemInterface::readSettings(QMap<QString, QString> &settings, const ErrorStack &err) {
+  clear();
+  settings.clear();
+  if (! writeAll("ORTX-GET\r\n", err))
+    return false;
+  QByteArray line;
+  QElapsedTimer timer; timer.start();
+  while (timer.elapsed() < 2000) {
+    if (! readLine(line, 2000 - timer.elapsed()))
+      break;
+    if ("END" == line)
+      return true;
+    int eq = line.indexOf('=');
+    if (eq > 0)
+      settings.insert(QString::fromLatin1(line.left(eq)), QString::fromLatin1(line.mid(eq+1)));
+  }
+  errMsg(err) << "The radio did not send its settings (firmware without the SET command?).";
+  return false;
+}
+
+bool
+OpenRTXXModemInterface::writeSetting(const QString &key, const QString &value,
+                                     const ErrorStack &err) {
+  clear();
+  QByteArray cmd = "ORTX-SET " + key.toLatin1() + "=" + value.toLatin1() + "\r\n";
+  if (! writeAll(cmd, err))
+    return false;
+  QByteArray line;
+  QElapsedTimer timer; timer.start();
+  while (timer.elapsed() < 1000) {
+    if (! readLine(line, 1000 - timer.elapsed()))
+      break;
+    if ("OK" == line)
+      return true;
+    if (line.startsWith("ERR")) {
+      errMsg(err) << "The radio refused " << key << "=" << value << " (" << QString::fromLatin1(line)
+                  << ").";
+      return false;
+    }
+  }
+  errMsg(err) << "No answer from the radio to setting " << key << ".";
+  return false;
+}
+
 int
 OpenRTXXModemInterface::requestTransfer(const QByteArray &command, const ErrorStack &err) {
   clear();

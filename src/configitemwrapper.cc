@@ -506,7 +506,7 @@ ChannelListWrapper::headerData(int section, Qt::Orientation orientation, int rol
   case 6: return tr("RX Only");
   case 7: return tr("Admit");
   case 8: return tr("Scan List");
-  case 9: return dmr ? tr("Zones") : tr("Banks");
+  case 9: return dmr ? tr("Zones") : tr("Memory Banks");
   case 10: return dmr ? tr("CC / CAN") : tr("CAN");
   case 11: return tr("TS");
   case 12: return tr("RX Group List");

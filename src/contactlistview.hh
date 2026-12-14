@@ -19,7 +19,6 @@ public:
 protected slots:
   void onAddDMRContact();
   void onAddM17Contact();
-  void onAddReflector();
   void onAddDTMFContact();
   void onRemContact();
   void onEditContact(unsigned row);
@@ -28,6 +27,8 @@ protected slots:
   void storeHeaderState();
 
 public slots:
+  /** Opens the M17 reflector directory. */
+  void onAddReflector();
   /** Shows or hides DMR contact types and columns according to the settings. */
   void updateFeatureVisibility();
 

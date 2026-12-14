@@ -5,6 +5,7 @@
 #define OPENRTX_XMODEM_HH
 
 #include <QSerialPort>
+#include <QMap>
 #include <QList>
 #include <QPair>
 #include <functional>
@@ -82,6 +83,11 @@ public:
    * "OpenRTX MD-UV3x0 <version> ORTXSEG1", or an empty string if the radio does not answer within
    * @c timeout ms (older firmware). */
   QString identify(int timeout=500);
+
+  /** Reads the radio settings ("ORTX-GET", capability "SET") as key/value pairs. */
+  bool readSettings(QMap<QString, QString> &settings, const ErrorStack &err=ErrorStack());
+  /** Changes one radio setting ("ORTX-SET key=value", capability "SET"). */
+  bool writeSetting(const QString &key, const QString &value, const ErrorStack &err=ErrorStack());
 
   /** Computes the XMODEM CRC16 (CCITT, init 0). */
   static uint16_t crc16(const char *data, qint64 len);

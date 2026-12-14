@@ -1,3 +1,5 @@
+#include "qrtxui.hh"
+#include "channelgeneratordialog.hh"
 #include "channellistview.hh"
 #include "ui_channellistview.h"
 
@@ -25,6 +27,7 @@ ChannelListView::ChannelListView(Config *config, QWidget *parent)
           this, SLOT(storeChannelListSectionState()));
 
   ui->channelTableView->setModel(new ChannelListWrapper(_config->channelList(), ui->channelTableView));
+  ui->channelTableView->setColumnDelegate(0, new ChipDelegate(this));
 
   _addM17 = new QAction(tr("Add M17 Channel"), this);
   _addM17->setToolTip(tr("Adds a new M17 channel."));
@@ -34,7 +37,11 @@ ChannelListView::ChannelListView(Config *config, QWidget *parent)
   menu->addAction(ui->actionAddDMRChannel);
   menu->addAction(ui->actionAddAMChannel);
   ui->addChannel->setMenu(menu);
+  _createMultiple = new QAction(tr("Create Multiple Channels..."), this);
+  menu->addSeparator();
+  menu->addAction(_createMultiple);
   connect(_addM17, &QAction::triggered, this, &ChannelListView::onAddM17Channel);
+  connect(_createMultiple, &QAction::triggered, this, &ChannelListView::onCreateMultiple);
 
   connect(ui->actionAddFMChannel, &QAction::triggered, this, &ChannelListView::onAddFMChannel);
   connect(ui->actionAddAMChannel, &QAction::triggered, this, &ChannelListView::onAddAMChannel);
@@ -48,6 +55,13 @@ ChannelListView::~ChannelListView() {
   delete ui;
 }
 
+
+void
+ChannelListView::onCreateMultiple() {
+  ChannelGeneratorDialog dialog(_config, this);
+  if (QDialog::Accepted == dialog.exec())
+    dialog.apply();
+}
 
 void
 ChannelListView::onAddM17Channel() {
@@ -246,6 +260,7 @@ void
 ChannelListView::loadChannelListSectionState() {
   Settings settings;
   ui->channelTableView->header()->restoreState(settings.headerState("channelList"));
+  ui->channelTableView->header()->setStretchLastSection(true);
   updateFeatureVisibility();
 }
 

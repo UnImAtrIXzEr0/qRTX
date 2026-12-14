@@ -1,4 +1,6 @@
 #include "configobjecttableview.hh"
+#include <QVBoxLayout>
+#include <QHeaderView>
 #include "ui_configobjecttableview.h"
 #include "searchpopup.hh"
 #include <QMessageBox>
@@ -22,6 +24,15 @@ ConfigObjectTableView::ConfigObjectTableView(QWidget *parent)
   : QWidget(parent), _model(nullptr), ui(new Ui::ConfigObjectTableView)
 {
   ui->setupUi(this);
+  // Move buttons as a compact column at the top, next to the table.
+  if (auto move = qobject_cast<QVBoxLayout *>(ui->moveWidget->layout())) {
+    move->setSpacing(6);
+    move->addStretch(1);
+  }
+  ui->tableView->verticalHeader()->hide();
+  ui->tableView->setAlternatingRowColors(true);
+  ui->tableView->setShowGrid(false);
+  ui->tableView->horizontalHeader()->setStretchLastSection(true);
 
   ui->filterToggleButton->setDefaultAction(ui->actionToggleFilterSort);
 
@@ -121,6 +132,11 @@ ConfigObjectTableView::selection() const {
 QHeaderView *
 ConfigObjectTableView::header() const {
   return ui->tableView->horizontalHeader();
+}
+
+void
+ConfigObjectTableView::setColumnDelegate(int column, QAbstractItemDelegate *delegate) {
+  ui->tableView->setItemDelegateForColumn(column, delegate);
 }
 
 void

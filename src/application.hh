@@ -106,6 +106,9 @@ private slots:
   void onPaletteChanged(const QPalette &palette);
 
 protected:
+  /** Places dialogs centred over the main window with a sensible minimum size. */
+  bool eventFilter(QObject *obj, QEvent *event) override;
+
   /** Document part of the main window title. */
   QString _documentTitle;
   Config *_config;
@@ -113,9 +116,9 @@ protected:
   QTranslator *_translator;
 
   RepeaterDatabase *_repeater;
-  UserDatabase *_users;
-  TalkGroupDatabase *_talkgroups;
-  SatelliteDatabase *_satellites;
+  mutable UserDatabase *_users;
+  mutable TalkGroupDatabase *_talkgroups;
+  mutable SatelliteDatabase *_satellites;
 
   QGeoPositionInfoSource *_source;
   QGeoCoordinate _currentPosition;

@@ -1,4 +1,9 @@
 #include "application.hh"
+#include <QProgressDialog>
+#include <QFileDialog>
+#include <QMessageBox>
+#include <QWindow>
+#include <QDialog>
 #include <QtUiTools>
 #include <QDesktopServices>
 #include <QTranslator>
@@ -84,12 +89,31 @@ Application::setupLook() {
   if (QStyle *style = QStyleFactory::create("Fusion"))
     setStyle(style);
 
-  QPalette pal = palette();
-  // Selections in a calm blue-grey, the logo red is only used as a small accent (current tab).
-  pal.setColor(QPalette::Highlight, isDarkMode(pal) ? QColor(0x4f, 0x63, 0x78)
-                                                    : QColor(0x3d, 0x55, 0x6e));
-  pal.setColor(QPalette::HighlightedText, Qt::white);
+  // One fixed, light palette: the dark navigation frame and the red accent are drawn by the
+  // style sheet, so qRTX looks the same on every desktop, also with a dark system theme.
+  QPalette pal;
+  pal.setColor(QPalette::Window, QColor("#eef1f4"));
+  pal.setColor(QPalette::WindowText, QColor("#1b2229"));
+  pal.setColor(QPalette::Base, Qt::white);
+  pal.setColor(QPalette::AlternateBase, QColor("#f6f8fa"));
+  pal.setColor(QPalette::Text, QColor("#1b2229"));
+  pal.setColor(QPalette::PlaceholderText, QColor("#8a96a3"));
+  pal.setColor(QPalette::Button, QColor("#f7f9fb"));
+  pal.setColor(QPalette::ButtonText, QColor("#1b2229"));
+  pal.setColor(QPalette::ToolTipBase, QColor("#1f262d"));
+  pal.setColor(QPalette::ToolTipText, Qt::white);
+  pal.setColor(QPalette::Highlight, QColor("#dbe6f1"));
+  pal.setColor(QPalette::HighlightedText, QColor("#0f1720"));
+  pal.setColor(QPalette::Light, Qt::white);
+  pal.setColor(QPalette::Midlight, QColor("#e4e9ee"));
+  pal.setColor(QPalette::Mid, QColor("#cfd6dd"));
+  pal.setColor(QPalette::Dark, QColor("#9aa5b1"));
+  pal.setColor(QPalette::Link, QColor("#c8161d"));
+  pal.setColor(QPalette::Disabled, QPalette::Text, QColor("#9aa5b1"));
+  pal.setColor(QPalette::Disabled, QPalette::WindowText, QColor("#9aa5b1"));
+  pal.setColor(QPalette::Disabled, QPalette::ButtonText, QColor("#9aa5b1"));
   setPalette(pal);
+  QIcon::setThemeName("light");
 
   QFile qss(":/branding/style.qss");
   if (qss.open(QIODevice::ReadOnly))
@@ -99,7 +123,7 @@ Application::setupLook() {
 
 Application::Application(int &argc, char *argv[])
   : QApplication(argc, argv), _config(nullptr), _mainWindow(nullptr), _translator(nullptr),
-    _repeater(nullptr), _satellites(nullptr), _lastDevice()
+    _users(nullptr), _talkgroups(nullptr), _repeater(nullptr), _satellites(nullptr), _lastDevice()
 {
   // qRTX: fork of qdmr for radios running OpenRTX. Own name, so it can be installed next to qdmr.
   setApplicationName("qrtx");
@@ -110,6 +134,7 @@ Application::Application(int &argc, char *argv[])
   setDesktopFileName("qrtx");
   migrateFromQdmr();
   setupLook();
+  installEventFilter(this);
 
   // open logfile
   QString logdir = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
@@ -141,18 +166,21 @@ Application::Application(int &argc, char *argv[])
   Settings settings;
   // load databases
   _repeater   = new RepeaterDatabase(this);
-  if (settings.repeaterBookSourceEnabled() && !settings.repeaterBookAPIToken().isEmpty())
-    _repeater->addSource(new RepeaterBookSource());
-  if (settings.repeaterMapSourceEnabled() && !settings.repeaterMapAPIToken().isEmpty())
-    _repeater->addSource(new RepeaterMapSource(settings.repeaterMapAPIToken(),
-      settings.position(), settings.repeaterSearchRadius()));
-  if (settings.hearhamSourceEnabled())
-    _repeater->addSource(new HearhamRepeaterSource());
-  if (settings.radioIdRepeaterSourceEnabled())
-    _repeater->addSource(new RadioidRepeaterSource());
-  _users      = new UserDatabase(true, 30, this);
-  _talkgroups = new TalkGroupDatabase(30, this);
-  _satellites = new SatelliteDatabase(7, this);
+  // The online repeater lists (RepeaterBook, radioid.net, ...) are only used in the DMR view,
+  // the M17/FM view does not query them at start.
+  if (settings.showDMRFeatures()) {
+    if (settings.repeaterBookSourceEnabled() && !settings.repeaterBookAPIToken().isEmpty())
+      _repeater->addSource(new RepeaterBookSource());
+    if (settings.repeaterMapSourceEnabled() && !settings.repeaterMapAPIToken().isEmpty())
+      _repeater->addSource(new RepeaterMapSource(settings.repeaterMapAPIToken(),
+        settings.position(), settings.repeaterSearchRadius()));
+    if (settings.hearhamSourceEnabled())
+      _repeater->addSource(new HearhamRepeaterSource());
+    if (settings.radioIdRepeaterSourceEnabled())
+      _repeater->addSource(new RadioidRepeaterSource());
+  }
+  // The DMR databases (callsigns, talk groups) and the satellite database are created on first
+  // use: OpenRTX on the MD-UV3x0 uses neither, so they are not loaded or downloaded at start.
 
   // create empty codeplug
   _config     = new Config(this);
@@ -221,11 +249,15 @@ Application::setDocumentTitle(const QString &title) {
 
 UserDatabase *
 Application::user() const {
+  if (nullptr == _users)
+    _users = new UserDatabase(true, 30, const_cast<Application *>(this));
   return _users;
 }
 
 TalkGroupDatabase *
 Application::talkgroup() const {
+  if (nullptr == _talkgroups)
+    _talkgroups = new TalkGroupDatabase(30, const_cast<Application *>(this));
   return _talkgroups;
 }
 
@@ -236,6 +268,8 @@ Application::repeater() const{
 
 SatelliteDatabase *
 Application::satellite() const {
+  if (nullptr == _satellites)
+    _satellites = new SatelliteDatabase(7, const_cast<Application *>(this));
   return _satellites;
 }
 
@@ -787,14 +821,14 @@ Application::uploadCallsignDB() {
     // Sort w.r.t users DMR ID
     unsigned id = _config->settings()->defaultId()->number();
     logDebug() << "Sort callsigns closest to ID=" << id << ".";
-    _users->sortUsers(id);
+    user()->sortUsers(id);
   } else {
     // sort w.r.t. chosen prefixes
     QSet<unsigned> ids=settings.callSignDBPrefixes(); QStringList prefs;
     foreach (unsigned pref, ids)
       prefs.append(QString::number(pref));
     logDebug() << "Sort callsigns closest to IDs={" << prefs.join(", ") << "}.";
-    _users->sortUsers(ids);
+    user()->sortUsers(ids);
   }
 
   // Assemble flags for callsign DB encoding
@@ -810,7 +844,7 @@ Application::uploadCallsignDB() {
 
   ErrorStack err;
   css.setBlocking(false);
-  if (radio->startUploadCallsignDB(_users, css, err)) {
+  if (radio->startUploadCallsignDB(user(), css, err)) {
     logDebug() << "Start callsign DB write...";
     _mainWindow->setEnabled(false);
     auto progress = _mainWindow->findChild<TaskProgressListView *>("progress");
@@ -859,7 +893,7 @@ Application::uploadSatellites() {
 
   ErrorStack err;  
   flags.setBlocking(false);
-  if (radio->startUploadSatelliteConfig(_satellites, flags, err)) {
+  if (radio->startUploadSatelliteConfig(satellite(), flags, err)) {
     logDebug() << "Start satellite config write...";
     _mainWindow->setEnabled(false);
     auto progress = _mainWindow->findChild<TaskProgressListView *>("progress");
@@ -1056,7 +1090,7 @@ Application::showHelp() {
 
 void
 Application::editSatellites() {
-  SatelliteDatabaseDialog dialog(_satellites);
+  SatelliteDatabaseDialog dialog(satellite());
   if (QDialog::Accepted == dialog.exec()) {
     _satellites->save();
   } else {
@@ -1100,16 +1134,35 @@ Application::setSearchRadius(const QGeoCoordinate &position, unsigned int radius
   }
 }
 
+bool
+Application::eventFilter(QObject *obj, QEvent *event) {
+  // Many dialogs are created without a parent: on some desktops (Wayland) they then open small,
+  // in a corner of the screen. Centre each dialog over the main window when it is first shown,
+  // tie it to the main window and give small editor dialogs room.
+  if ((QEvent::Show == event->type()) && _mainWindow && obj->isWidgetType()) {
+    QDialog *dialog = qobject_cast<QDialog *>(obj);
+    if (dialog && dialog->isWindow() && (static_cast<QWidget *>(dialog) != static_cast<QWidget *>(_mainWindow))
+        && (! dialog->property("qrtxPlaced").toBool())) {
+      dialog->setProperty("qrtxPlaced", true);
+      if (dialog->windowHandle() && _mainWindow->windowHandle()
+          && (nullptr == dialog->windowHandle()->transientParent()))
+        dialog->windowHandle()->setTransientParent(_mainWindow->windowHandle());
+      bool simple = qobject_cast<QMessageBox *>(dialog) || qobject_cast<QFileDialog *>(dialog)
+          || qobject_cast<QProgressDialog *>(dialog) || dialog->inherits("QInputDialog");
+      if ((! simple) && (dialog->width() < 460))
+        dialog->resize(460, dialog->height());
+      QRect main = _mainWindow->frameGeometry();
+      dialog->move(main.center() - QPoint(dialog->width()/2, dialog->height()/2));
+    }
+  }
+  return QApplication::eventFilter(obj, event);
+}
+
 void
 Application::onPaletteChanged(const QPalette &palette) {
-  // Set theme based on UI mode (light vs. dark).
-  if (isDarkMode(palette)) {
-    QIcon::setThemeName("dark");
-    logDebug() << "Set icon theme to 'dark'.";
-  } else {
-    QIcon::setThemeName("light");
-    logDebug() << "Set icon theme to 'light'.";
-  }
+  // qRTX uses a fixed light palette (see setupLook()), so the light icon theme always fits.
+  Q_UNUSED(palette);
+  QIcon::setThemeName("light");
 }
 
 

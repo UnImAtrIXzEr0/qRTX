@@ -16,6 +16,27 @@
         <file alias="about-banner@2x.png">branding/about-banner@2x.png</file>
         <file alias="style.qss">branding/style.qss</file>
     </qresource>
+    <qresource prefix="/qrtx/icons">
+        <file alias="backup.png">branding/icons/backup.png</file>
+        <file alias="banks.png">branding/icons/banks.png</file>
+        <file alias="check.png">branding/icons/check.png</file>
+        <file alias="chev-up.png">branding/icons/chev-up.png</file>
+        <file alias="chev-down.png">branding/icons/chev-down.png</file>
+        <file alias="channels.png">branding/icons/channels.png</file>
+        <file alias="device.png">branding/icons/device.png</file>
+        <file alias="firmware.png">branding/icons/firmware.png</file>
+        <file alias="globe.png">branding/icons/globe.png</file>
+        <file alias="grid.png">branding/icons/grid.png</file>
+        <file alias="new.png">branding/icons/new.png</file>
+        <file alias="open.png">branding/icons/open.png</file>
+        <file alias="plus.png">branding/icons/plus.png</file>
+        <file alias="read.png">branding/icons/read.png</file>
+        <file alias="reflectors.png">branding/icons/reflectors.png</file>
+        <file alias="save.png">branding/icons/save.png</file>
+        <file alias="search.png">branding/icons/search.png</file>
+        <file alias="settings.png">branding/icons/settings.png</file>
+        <file alias="write.png">branding/icons/write.png</file>
+    </qresource>
     <qresource prefix="/ui">
         <file alias="aboutdialog.ui">ui/aboutdialog.ui</file>
     </qresource>

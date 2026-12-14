@@ -1,3 +1,5 @@
+#include "qrtxui.hh"
+#include "reflectordirectory.hh"
 #include "contactlistview.hh"
 #include "ui_contactlistview.h"
 #include "dmrcontactdialog.hh"
@@ -31,6 +33,7 @@ ContactListView::ContactListView(Config *config, QWidget *parent)
           this, SLOT(storeHeaderState()));
 
   ui->contactTableView->setModel(new ContactListWrapper(_config->contacts(), ui->contactTableView));
+  ui->contactTableView->setColumnDelegate(0, new ChipDelegate(this));
 
   _addReflector = new QAction(tr("Add M17 Reflector..."), this);
   _addReflector->setToolTip(tr("Adds an M17 reflector module (M17-XXX M) to the list the radio "
@@ -152,6 +155,7 @@ void
 ContactListView::loadHeaderState() {
   Settings settings;
   ui->contactTableView->header()->restoreState(settings.headerState("contactList"));
+  ui->contactTableView->header()->setStretchLastSection(true);
   updateFeatureVisibility();
 }
 
@@ -162,6 +166,7 @@ ContactListView::updateFeatureVisibility() {
   ui->actionAdd_DTMF_Contact->setVisible(dmr);
   ui->actionAdd_M17_Contact->setText(dmr ? tr("Add M17 Contact") : tr("Add M17 Callsign..."));
   ui->addContact->setText(dmr ? tr("Add Contact") : tr("Add Reflector or Callsign"));
+  ui->remContact->setText(dmr ? tr("Delete Contact") : tr("Delete Entry"));
   // M17/FM view: the radio stores only the address (the name is not kept), no ring tone.
   QHeaderView *header = ui->contactTableView->header();
   for (int col: {1, 3, 4})
@@ -171,61 +176,10 @@ ContactListView::updateFeatureVisibility() {
 
 void
 ContactListView::onAddReflector() {
-  QDialog dialog(this);
-  dialog.setWindowTitle(tr("Add M17 Reflector"));
-  auto layout = new QVBoxLayout(&dialog);
-  auto info = new QLabel(tr("The radio offers every reflector of this list as destination (F1 held "
-                            "+ channel knob). Transmitting to it links the hotspot or repeater."));
-  info->setWordWrap(true);
-  layout->addWidget(info);
-  auto form = new QFormLayout();
-  auto designator = new QLineEdit();
-  designator->setPlaceholderText("DEU");
-  designator->setMaxLength(3);
-  designator->setValidator(new QRegularExpressionValidator(QRegularExpression("[A-Za-z0-9]{0,3}"), designator));
-  auto module = new QComboBox();
-  for (char c='A'; c<='Z'; c++)
-    module->addItem(QString(QChar(c)));
-  auto address = new QLabel();
-  form->addRow(tr("Reflector  M17-"), designator);
-  form->addRow(tr("Module"), module);
-  form->addRow(tr("Destination"), address);
-  layout->addLayout(form);
-  auto box = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
-  layout->addWidget(box);
-  auto update = [=]() {
-    QString d = designator->text().toUpper();
-    address->setText((3 == d.size()) ? QString("<b>M17-%1 %2</b>").arg(d, module->currentText())
-                                     : tr("<i>three letters or digits</i>"));
-    box->button(QDialogButtonBox::Ok)->setEnabled(3 == d.size());
-  };
-  connect(designator, &QLineEdit::textEdited, designator, [designator](const QString &text) {
-    int pos = designator->cursorPosition();
-    designator->setText(text.toUpper());
-    designator->setCursorPosition(pos);
-  });
-  connect(designator, &QLineEdit::textChanged, &dialog, update);
-  connect(module, &QComboBox::currentIndexChanged, &dialog, update);
-  connect(box, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
-  connect(box, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
-  update();
-  if (QDialog::Accepted != dialog.exec())
-    return;
-
-  QString call = QString("M17-%1 %2").arg(designator->text().toUpper(), module->currentText());
-  for (int i=0; i<_config->contacts()->count(); i++) {
-    M17Contact *c = _config->contacts()->contact(i)->as<M17Contact>();
-    if (c && (call == c->call())) {
-      QMessageBox::information(this, tr("Already in the List"),
-                               tr("%1 is already in the list.").arg(call));
-      return;
-    }
-  }
-  int row=-1;
-  if (ui->contactTableView->hasSelection())
-    row = ui->contactTableView->selection().second+1;
-  _config->contacts()->add(new M17Contact(call, false, call), row);
+  ReflectorDirectoryDialog dialog(_config, this);
+  dialog.exec();
 }
+
 void
 ContactListView::storeHeaderState() {
   Settings settings;

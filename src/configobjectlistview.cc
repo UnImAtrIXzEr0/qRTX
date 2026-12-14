@@ -23,6 +23,10 @@ ConfigObjectListView::ConfigObjectListView(QWidget *parent)
   : QWidget(parent), ui(new Ui::ConfigObjectListView)
 {
   ui->setupUi(this);
+  // Move buttons as a compact column at the top, next to the list.
+  ui->verticalLayout->setSpacing(6);
+  ui->verticalLayout->addStretch(1);
+  ui->listView->setAlternatingRowColors(true);
 
   connect(ui->itemTop, SIGNAL(clicked(bool)), this, SLOT(onMoveItemTop()));
   connect(ui->itemTenUp, SIGNAL(clicked(bool)), this, SLOT(onMoveItemTenUp()));

@@ -23,6 +23,8 @@ qt6_add_executable(qdmr WIN32
   firmwarelibrary.cc firmwarelibrary.hh firmwaredialog.cc firmwaredialog.hh
   firmwaredownload.cc firmwaredownload.hh jobrunner.cc jobrunner.hh
   legacycleanupdialog.cc legacycleanupdialog.hh
+  qrtxui.cc qrtxui.hh devicesettingsview.cc devicesettingsview.hh
+  reflectordirectory.cc reflectordirectory.hh channelgeneratordialog.cc channelgeneratordialog.hh
   settings.cc settings.hh settingsdialog.ui
   dmrcontactdialog.cc dmrcontactdialog.hh dmrcontactdialog.ui
   dtmfcontactdialog.cc dtmfcontactdialog.hh dtmfcontactdialog.ui

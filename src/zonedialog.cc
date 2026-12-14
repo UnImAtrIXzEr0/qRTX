@@ -7,6 +7,7 @@
 #include "channelselectiondialog.hh"
 #include "settings.hh"
 #include <QMessageBox>
+#include <QTabBar>
 
 
 /* ********************************************************************************************* *
@@ -52,7 +53,20 @@ ZoneDialog::construct() {
   connect(buttonBox, SIGNAL(rejected()), this, SLOT(reject()));
   connect(zoneHint, SIGNAL(linkActivated(QString)), this, SLOT(onHideZoneHint()));
 
+  // OpenRTX: a memory bank is one list of channels (lists A and B are written one after the
+  // other), so the M17/FM view shows a single list unless B already holds channels.
+  if (! settings.showDMRFeatures()) {
+    setWindowTitle(_zone ? tr("Edit Memory Bank") : tr("Create Memory Bank"));
+    zoneHint->setVisible(false);
+    groupBox->setTitle(tr("Channels"));
+    groupBox_2->setVisible(_myZone->B()->count() > 0);
+    tabWidget->tabBar()->hide();
+    addChannelA->setText(tr("Add Channels..."));
+  }
+
   restoreGeometry(Settings().windowState(objectName()));
+  if (width() < 520)
+    resize(520, qMax(height(), 480));
 }
 
 ZoneDialog::~ZoneDialog() {

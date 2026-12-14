@@ -75,7 +75,6 @@
     <addaction name="actionSaveCodeplug"/>
     <addaction name="separator"/>
     <addaction name="actionImport"/>
-    <addaction name="actionExportToCHIRP"/>
     <addaction name="separator"/>
     <addaction name="actionSettings"/>
     <addaction name="separator"/>

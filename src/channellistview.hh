@@ -32,13 +32,15 @@ protected slots:
   void storeChannelListSectionState();
 
 public slots:
+  /** Creates many channels at once (ChannelGeneratorDialog). */
+  void onCreateMultiple();
   /** Shows or hides DMR columns and channel types according to the settings. */
   void updateFeatureVisibility();
 
 private:
   Ui::ChannelListView *ui;
   Config *_config;
-  QAction *_addM17;
+  QAction *_addM17, *_createMultiple;
 };
 
 #endif // CHANNELLISTVIEW_HH
