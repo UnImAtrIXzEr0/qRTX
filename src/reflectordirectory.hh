@@ -45,6 +45,10 @@ public:
   bool parseHostFile(const QByteArray &data);
 
   static QString fileName();
+  /** Default URL of the DVRef reflector directory. */
+  static QString defaultDVRefUrl();
+  /** Default URL of the M17Hosts.txt fallback. */
+  static QString defaultHostFileUrl();
 
 protected:
   void finish(const QString &source);

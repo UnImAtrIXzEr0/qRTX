@@ -2,6 +2,8 @@
 #include <QProgressDialog>
 #include <QFileDialog>
 #include <QMessageBox>
+#include <QDialogButtonBox>
+#include <QAbstractButton>
 #include <QWindow>
 #include <QDialog>
 #include <QtUiTools>
@@ -1144,6 +1146,10 @@ Application::eventFilter(QObject *obj, QEvent *event) {
     if (dialog && dialog->isWindow() && (static_cast<QWidget *>(dialog) != static_cast<QWidget *>(_mainWindow))
         && (! dialog->property("qrtxPlaced").toBool())) {
       dialog->setProperty("qrtxPlaced", true);
+      // Plain text buttons: the old icon theme's OK/Cancel icons do not fit the flat look.
+      for (auto box: dialog->findChildren<QDialogButtonBox *>())
+        for (auto button: box->buttons())
+          button->setIcon(QIcon());
       if (dialog->windowHandle() && _mainWindow->windowHandle()
           && (nullptr == dialog->windowHandle()->transientParent()))
         dialog->windowHandle()->setTransientParent(_mainWindow->windowHandle());

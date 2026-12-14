@@ -37,6 +37,16 @@ static const char *HostFileUrl =
     "https://raw.githubusercontent.com/M17-Project/WPSD_CustomBinaries-Source/HEAD/M17Gateway/M17Hosts.txt";
 static const int TimeoutMs = 20000;
 
+QString
+M17ReflectorList::defaultDVRefUrl() {
+  return DVRefUrl;
+}
+
+QString
+M17ReflectorList::defaultHostFileUrl() {
+  return HostFileUrl;
+}
+
 
 /* ********************************************************************************************* *
  * M17ReflectorList

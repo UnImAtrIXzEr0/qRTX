@@ -152,9 +152,13 @@ protected slots:
   void onIgnoreFrequencyLimitsSet(bool enabled);
   void onDBLimitToggled(bool enable);
   void onUseUserDMRIdToggled(bool enable);
+  void updateDMRVisibility(bool dmr);
 
 protected:
   QGeoPositionInfoSource *_source;
+  QGroupBox *_reflectorBox;
+  QLineEdit *_dvrefUrl;
+  QLineEdit *_hostFileUrl;
 };
 
 #endif // SETTINGS_HH

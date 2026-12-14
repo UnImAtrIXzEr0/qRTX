@@ -4,6 +4,10 @@
 #include "utils.hh"
 #include <QStandardPaths>
 #include <QDir>
+#include <QFormLayout>
+#include <QPushButton>
+#include <QTabBar>
+#include "reflectordirectory.hh"
 
 
 /* ********************************************************************************************* *
@@ -485,12 +489,45 @@ SettingsDialog::SettingsDialog(QWidget *parent)
   connect(Ui::SettingsDialog::dbLimitEnable, SIGNAL(toggled(bool)), this, SLOT(onDBLimitToggled(bool)));
   connect(Ui::SettingsDialog::useUserId, SIGNAL(toggled(bool)), this, SLOT(onUseUserDMRIdToggled(bool)));
 
-  restoreGeometry(Settings().windowState(objectName()));
+  // qRTX: program preferences only. The radio's own settings are on the Device Settings page.
+  setWindowTitle(tr("qRTX Preferences"));
+  tabWidget->setTabText(tabWidget->indexOf(programmingTab), tr("General"));
+  radioProgrammingBox->setTitle(tr("Codeplug"));
+  radioInterfaceBox->setTitle(tr("Connection"));
+  label_14->setText(tr("Disable auto-detect"));
+
+  // Sources of the M17 reflector list (used by the reflector directory).
+  _reflectorBox = new QGroupBox(tr("M17 Reflector List"));
+  auto reflectorForm = new QFormLayout(_reflectorBox);
+  _dvrefUrl = new QLineEdit(settings.value("m17Reflectors/dvrefUrl",
+                                           M17ReflectorList::defaultDVRefUrl()).toString());
+  _dvrefUrl->setToolTip(tr("Reflector directory the list is downloaded from (DVRef API)."));
+  _hostFileUrl = new QLineEdit(settings.value("m17Reflectors/hostFileUrl",
+                                              M17ReflectorList::defaultHostFileUrl()).toString());
+  _hostFileUrl->setToolTip(tr("Fallback if the directory is not reachable (M17Hosts.txt format)."));
+  auto resetUrls = new QPushButton(tr("Restore Defaults"));
+  connect(resetUrls, &QPushButton::clicked, this, [this]() {
+    _dvrefUrl->setText(M17ReflectorList::defaultDVRefUrl());
+    _hostFileUrl->setText(M17ReflectorList::defaultHostFileUrl());
+  });
+  reflectorForm->addRow(tr("Directory"), _dvrefUrl);
+  reflectorForm->addRow(tr("Fallback host file"), _hostFileUrl);
+  reflectorForm->addRow(QString(), resetUrls);
+  verticalLayout_2->insertWidget(verticalLayout_2->indexOf(radioProgrammingBox)+1, _reflectorBox);
+
+  connect(Ui::SettingsDialog::showDMRFeatures, &QCheckBox::toggled,
+          this, &SettingsDialog::updateDMRVisibility);
+  // Keep the boxes compact, the free space goes below them.
+  for (auto box: QList<QGroupBox *>{radioInterfaceBox, radioProgrammingBox, callSignDBBox, _reflectorBox})
+    box->setSizePolicy(QSizePolicy::MinimumExpanding, QSizePolicy::Maximum);
+  verticalLayout_2->addStretch(1);
+  updateDMRVisibility(Ui::SettingsDialog::showDMRFeatures->isChecked());
+
+  resize(620, minimumSizeHint().height());
 }
 
 
 SettingsDialog::~SettingsDialog() {
-  Settings().setWindowState(objectName(), saveGeometry());
 }
 
 
@@ -528,6 +565,23 @@ SettingsDialog::positionUpdated(const QGeoPositionInfo &info) {
   if (info.isValid() && queryLocation->isChecked()) {
     locatorEntry->setText(deg2loc(info.coordinate()));
   }
+}
+
+void
+SettingsDialog::updateDMRVisibility(bool dmr) {
+  // Everything below only matters for DMR codeplugs and the DMR databases.
+  tabWidget->setTabVisible(tabWidget->indexOf(dataSourcesTab), dmr);
+  callSignDBBox->setVisible(dmr);
+  QList<QWidget *> dmrRows = {label_4, autoEnableGPS, label_5, autoEnableRoaming,
+                              label_19, updateDeviceClock};
+  for (auto w: dmrRows)
+    w->setVisible(dmr);
+  tabWidget->tabBar()->setVisible(dmr);
+  // A hidden tab still counts for the size of the tab widget, unless its size is ignored.
+  dataSourcesTab->setSizePolicy(dmr ? QSizePolicy::Preferred : QSizePolicy::Ignored,
+                                dmr ? QSizePolicy::Preferred : QSizePolicy::Ignored);
+  if (isVisible())
+    resize(width(), minimumSizeHint().height());
 }
 
 void
@@ -580,6 +634,16 @@ SettingsDialog::accept() {
       prefs.insert(prefix);
   }
   settings.setCallSignDBPrefixes(prefs);
+
+  QString dvref = _dvrefUrl->text().trimmed(), hosts = _hostFileUrl->text().trimmed();
+  if (dvref.isEmpty() || (dvref == M17ReflectorList::defaultDVRefUrl()))
+    settings.remove("m17Reflectors/dvrefUrl");
+  else
+    settings.setValue("m17Reflectors/dvrefUrl", dvref);
+  if (hosts.isEmpty() || (hosts == M17ReflectorList::defaultHostFileUrl()))
+    settings.remove("m17Reflectors/hostFileUrl");
+  else
+    settings.setValue("m17Reflectors/hostFileUrl", hosts);
 
   QDialog::accept();
 }

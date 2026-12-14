@@ -146,8 +146,6 @@
    <addaction name="actionDownload"/>
    <addaction name="actionUpload"/>
    <addaction name="actionVerifyCodeplug"/>
-   <addaction name="separator"/>
-   <addaction name="actionSettings"/>
   </widget>
   <action name="actionNewCodeplug">
    <property name="icon">
@@ -314,10 +312,10 @@
     <iconset theme="application-settings"/>
    </property>
    <property name="text">
-    <string>Se&amp;ttings...</string>
+    <string>Pre&amp;ferences...</string>
    </property>
    <property name="toolTip">
-    <string>Open the qRTX settings.</string>
+    <string>Program preferences of qRTX (not the radio settings).</string>
    </property>
   </action>
   <action name="actionUploadCallsignDB">

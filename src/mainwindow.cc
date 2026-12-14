@@ -64,7 +64,8 @@ MainWindow::MainWindow(Config *config, QWidget *parent)
   ui->actionNewCodeplug->setIconText(tr("New"));
   ui->actionOpenCodeplug->setIconText(tr("Open"));
   ui->actionSaveCodeplug->setIconText(tr("Save"));
-  ui->actionSettings->setIconText(tr("Settings"));
+  ui->actionSettings->setIconText(tr("Preferences"));
+  ui->actionSettings->setShortcut(QKeySequence::Preferences);
   ui->toolBar->clear();
   ui->toolBar->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
   ui->toolBar->setIconSize(QSize(20, 20));
@@ -94,13 +95,6 @@ MainWindow::MainWindow(Config *config, QWidget *parent)
   ui->toolBar->addAction(ui->actionNewCodeplug);
   ui->toolBar->addAction(ui->actionOpenCodeplug);
   ui->toolBar->addAction(ui->actionSaveCodeplug);
-  {
-    auto spacer = new QWidget();
-    spacer->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
-    spacer->setStyleSheet("background: transparent;");
-    ui->toolBar->addWidget(spacer);
-  }
-  ui->toolBar->addAction(ui->actionSettings);
 
   ui->actionImport->setIcon(QIcon::fromTheme("document-import"));
   ui->actionRefreshCallsignDB->setIcon(QIcon::fromTheme("document-download"));
