@@ -76,4 +76,32 @@ OpenRTXUV390Test::testM17RoundTrip() {
   QCOMPARE(m17->contact()->call(), QString("M17-DEU B"));
 }
 
+void
+OpenRTXUV390Test::testSkipUnsupportedChannelMode() {
+  ErrorStack err;
+  Config original;
+  if (! original.readYAML(":/data/openrtx_uv390_m17.yaml", err)) {
+    QFAIL(QString("Cannot read config: %1").arg(err.format()).toStdString().c_str());
+  }
+  OpenRTXUV390Codeplug codeplug;
+  Config *intermediate = codeplug.preprocess(&original, err);
+  QVERIFY(nullptr != intermediate);
+  QVERIFY(codeplug.encode(intermediate, Codeplug::Flags(), err));
+  delete intermediate;
+
+  // Set the mode of the third channel to 0 (OPMODE_NONE in OpenRTX), as found on a real radio.
+  DFUFile::Element &el = codeplug.image(0).element(1);
+  QCOMPARE(el.address(), 0x110000U);
+  uint8_t *ch = (uint8_t *)el.data().data() + 2*0x40;
+  ch[0] &= ~0x03;
+
+  Config config;
+  if (! codeplug.decode(&config, err)) {
+    QFAIL(QString("Cannot decode codeplug: %1").arg(err.format()).toStdString().c_str());
+  }
+  QCOMPARE(config.channelList()->count(), 2);
+  QVERIFY(config.channelList()->channel(0)->is<FMChannel>());
+  QVERIFY(config.channelList()->channel(1)->is<M17Channel>());
+}
+
 QTEST_GUILESS_MAIN(OpenRTXUV390Test)
