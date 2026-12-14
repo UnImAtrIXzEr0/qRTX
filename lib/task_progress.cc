@@ -45,13 +45,13 @@ TaskProgress::finish(bool succ, const QString &message) {
  * ********************************************************************************************** */
 DownloadTaskProgress::DownloadTaskProgress(const QString &label, QNetworkReply *reply, QObject *parent)
   : TaskProgress{label, parent} {
-  connect(reply, &QNetworkReply::downloadProgress, [this](qint64 loaded, qint64 total) {
+  connect(reply, &QNetworkReply::downloadProgress, this, [this](qint64 loaded, qint64 total) {
     if (total > 0)
       this->progress((100*loaded)/total);
     else
       this->progress(0);
   });
-  connect(reply, &QNetworkReply::finished, [this, reply]() {
+  connect(reply, &QNetworkReply::finished, this, [this, reply]() {
     if (reply->error() != QNetworkReply::NoError)
       this->finish(false, tr("Download failed."));
     else
@@ -67,20 +67,20 @@ DownloadTaskProgress::DownloadTaskProgress(const QString &label, QNetworkReply *
 RadioTransferTaskProgress::RadioTransferTaskProgress(const QString &label, Radio *radio, QObject *parent)
   : TaskProgress{label, parent} {
   connect(radio, &Radio::downloadProgress, this, &TaskProgress::progress);
-  connect(radio, &Radio::downloadError, [this](Radio *radio) {
+  connect(radio, &Radio::downloadError, this, [this](Radio *radio) {
     Q_UNUSED(radio);
     finish(false, tr("Read failed."));
   });
-  connect(radio, &Radio::downloadFinished, [this](Radio *radio) {
+  connect(radio, &Radio::downloadFinished, this, [this](Radio *radio) {
     Q_UNUSED(radio);
     finish(true, tr("Read complete."));
   });
   connect(radio, &Radio::uploadProgress, this, &TaskProgress::progress);
-  connect(radio, &Radio::uploadError, [this](Radio *radio) {
+  connect(radio, &Radio::uploadError, this, [this](Radio *radio) {
     Q_UNUSED(radio);
     finish(false, tr("Write failed."));
   });
-  connect(radio, &Radio::uploadComplete, [this](Radio *radio) {
+  connect(radio, &Radio::uploadComplete, this, [this](Radio *radio) {
     Q_UNUSED(radio);
     finish(true, tr("Write complete."));
   });
