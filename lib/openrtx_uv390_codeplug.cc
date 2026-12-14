@@ -48,8 +48,15 @@ OpenRTXUV390Codeplug::decode(Config *config, const ErrorStack &err) {
 
 bool
 OpenRTXUV390Codeplug::encode(Config *config, const Flags &flags, const ErrorStack &err) {
-  if (! _rtxc)
+  if (! _rtxc) {
+    // The TyT codeplug format stores a DMR ID. The RTXC format does not need one.
+    if (config->settings()->defaultIdRef()->isNull()) {
+      errMsg(err) << "The firmware on the radio uses the TyT codeplug format, which needs a "
+                     "radio ID. Add one under 'Radio IDs' or update the firmware.";
+      return false;
+    }
     return UV390Codeplug::encode(config, flags, err);
+  }
 
   QByteArray container;
   if (! OpenRTXRTXC::encode(config, container, OpenRTXRTXC::FlashSize, err))

@@ -274,6 +274,15 @@ Settings::setIgnoreFrequencyLimits(bool ignore) {
 }
 
 bool
+Settings::showDMRFeatures() const {
+  return value("showDMRFeatures", false).toBool();
+}
+void
+Settings::setShowDMRFeatures(bool show) {
+  setValue("showDMRFeatures", show);
+}
+
+bool
 Settings::hideChannelNote() const {
   return value("hideChannelNote", false).toBool();
 }
@@ -457,6 +466,7 @@ SettingsDialog::SettingsDialog(QWidget *parent)
   Ui::SettingsDialog::autoEnableRoaming->setChecked(settings.autoEnableRoaming());
   Ui::SettingsDialog::ignoreVerificationWarnings->setChecked(settings.ignoreVerificationWarning());
   Ui::SettingsDialog::ignoreFrequencyLimits->setChecked(settings.ignoreFrequencyLimits());
+  Ui::SettingsDialog::showDMRFeatures->setChecked(settings.showDMRFeatures());
 
   Ui::SettingsDialog::dbLimitEnable->setChecked(settings.limitCallSignDBEntries());
   if (! settings.limitCallSignDBEntries())
@@ -557,6 +567,7 @@ SettingsDialog::accept() {
   settings.setAutoEnableRoaming(autoEnableRoaming->isChecked());
   settings.setIgnoreVerificationWarning(ignoreVerificationWarnings->isChecked());
   settings.setIgnoreFrequencyLimits(ignoreFrequencyLimits->isChecked());
+  settings.setShowDMRFeatures(showDMRFeatures->isChecked());
   settings.setLimitCallSignDBEnties(dbLimitEnable->isChecked());
   settings.setMaxCallSignDBEntries(dbLimit->value());
   settings.setSelectUsingUserDMRID(useUserId->isChecked());

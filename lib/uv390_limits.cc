@@ -43,7 +43,8 @@ UV390Limits::UV390Limits(bool openRTX, QObject *parent)
 
   /* Define limits for radio IDs. */
   add("radioIDs", new RadioLimitList{
-        { DMRRadioID::staticMetaObject, 1, 1, new RadioLimitObject {
+        // OpenRTX (M17/FM) does not need a DMR ID, its callsign is set on the radio.
+        { DMRRadioID::staticMetaObject, openRTX ? 0 : 1, 1, new RadioLimitObject {
             {"name", new RadioLimitString(1, 16, RadioLimitString::Unicode) },
             {"number", new RadioLimitDMRId(RadioLimitIssue::Severity::Critical)}
           } }
@@ -51,7 +52,7 @@ UV390Limits::UV390Limits(bool openRTX, QObject *parent)
 
   /* Define limits for contacts. */
   add("contacts", new RadioLimitList{
-        { DMRContact::staticMetaObject, 1, 10000, new RadioLimitObject {
+        { DMRContact::staticMetaObject, openRTX ? 0 : 1, 10000, new RadioLimitObject {
             { "name", new RadioLimitString(1, 16, RadioLimitString::Unicode) },
             { "ring", new RadioLimitBool() },
             { "type", new RadioLimitEnum {
@@ -72,7 +73,7 @@ UV390Limits::UV390Limits(bool openRTX, QObject *parent)
 
   /* Define limits for group lists. */
   add("groupLists", new RadioLimitList(
-        RXGroupList::staticMetaObject, 1, 250, new RadioLimitObject {
+        RXGroupList::staticMetaObject, openRTX ? 0 : 1, 250, new RadioLimitObject {
           { "name", new RadioLimitString(1, 16, RadioLimitString::Unicode) },
           { "contacts", new RadioLimitGroupCallRefList(1, 32) }
         }) );
@@ -169,7 +170,7 @@ UV390Limits::UV390Limits(bool openRTX, QObject *parent)
 
   /* Define limits for zone list. */
   add("zones", new RadioLimitList(
-        Zone::staticMetaObject, 1, 250, new RadioLimitObject {
+        Zone::staticMetaObject, openRTX ? 0 : 1, 250, new RadioLimitObject {
           { "name", new RadioLimitString(1, 16, RadioLimitString::Unicode) }, // 16 ASCII chars in name
           { "A", new RadioLimitRefList(0, 64, Channel::staticMetaObject) },
           { "B", new RadioLimitRefList(0, 64, Channel::staticMetaObject) },

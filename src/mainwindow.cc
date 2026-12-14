@@ -111,34 +111,59 @@ MainWindow::MainWindow(Config *config, QWidget *parent)
   connect(ui->actionUpload, SIGNAL(triggered()), app, SLOT(uploadCodeplug()));
   connect(ui->actionWriteSatellites, SIGNAL(triggered()), app, SLOT(uploadSatellites()));
 
-  /* Tab order follows the menu logic of the OpenRTX firmware (DB2OE edition): frequently used
-   * items first (channels, zones = banks on the radio, contacts), then positioning, radio IDs and
-   * settings. Items OpenRTX does not use (group lists, scan lists, roaming) and the raw extension
-   * editor come last. */
+  /* Tab order follows the menu logic of the OpenRTX firmware (DB2OE edition): channels, banks,
+   * contacts. Everything else is DMR or TyT specific and only shown with "Show DMR features"
+   * (Settings > Programming): OpenRTX on the MD-UV3x0 uses M17 and FM only, and the native
+   * codeplug (RTXC) holds channels, banks and contacts. */
   ui->tabs->addTab(new ChannelListView(config), tr("Channels"));
-  ui->tabs->addTab(new ZoneListView(config), tr("Zones"));
-  ui->tabs->setTabToolTip(ui->tabs->count()-1,
-                          tr("Zones are written as banks to radios running OpenRTX."));
+  _zoneTab = new ZoneListView(config);
+  ui->tabs->addTab(_zoneTab, tr("Banks"));
   ui->tabs->addTab(new ContactListView(config), tr("Contacts"));
-  ui->tabs->addTab(new PositioningSystemListView(config), tr("GPS/APRS"));
+  QWidget *positioning = new PositioningSystemListView(config);
+  ui->tabs->addTab(positioning, tr("GPS/APRS"));
   _radioIdTab = new RadioIDListView(config);
   ui->tabs->addTab(_radioIdTab, tr("Radio IDs"));
   _generalSettings = new GeneralSettingsView(config);
   ui->tabs->addTab(_generalSettings, tr("Settings"));
-  ui->tabs->addTab(new GroupListsView(config), tr("Group Lists"));
-  ui->tabs->addTab(new ScanListsView(config), tr("Scan Lists"));
-  ui->tabs->addTab(new RoamingChannelListView(config), tr("Roaming Channels"));
+  QWidget *groupLists = new GroupListsView(config), *scanLists = new ScanListsView(config),
+      *roamingChannels = new RoamingChannelListView(config);
+  ui->tabs->addTab(groupLists, tr("Group Lists"));
+  ui->tabs->addTab(scanLists, tr("Scan Lists"));
+  ui->tabs->addTab(roamingChannels, tr("Roaming Channels"));
   _roamingZoneList = new RoamingZoneListView(config);
   ui->tabs->addTab(_roamingZoneList, tr("Roaming Zones"));
   _extensionView = new ExtensionView();
   _extensionView->setObject(config, config);
   ui->tabs->addTab(_extensionView, tr("Extensions"));
+  _dmrTabs = { positioning, _radioIdTab, _generalSettings, groupLists, scanLists,
+               roamingChannels, _roamingZoneList, _extensionView };
+  updateFeatureVisibility();
+  ui->tabs->setCurrentIndex(0);
 
   restoreGeometry(settings.windowState(objectName()));
 
   connect(config, &ConfigItem::modified, [this, config]() {
     this->setWindowModified(config->isModified());
   });
+}
+
+
+void
+MainWindow::updateFeatureVisibility() {
+  bool dmr = Settings().showDMRFeatures();
+  foreach (QWidget *tab, _dmrTabs)
+    ui->tabs->setTabVisible(ui->tabs->indexOf(tab), dmr);
+  // OpenRTX calls zones banks; with DMR features shown, they are zones for all radios.
+  int zones = ui->tabs->indexOf(_zoneTab);
+  ui->tabs->setTabText(zones, dmr ? tr("Zones") : tr("Banks"));
+  ui->tabs->setTabToolTip(zones, dmr ? tr("Zones are written as banks to radios running OpenRTX.")
+                                     : tr("Channel banks of the radio (zones in other CPS)."));
+  // Callsign/talk group databases and satellites are written to DMR radios only.
+  ui->menuDatabases->menuAction()->setVisible(dmr);
+  ui->actionUploadCallsignDB->setVisible(dmr);
+  ui->actionWriteSatellites->setVisible(dmr);
+  if (! ui->tabs->isTabVisible(ui->tabs->currentIndex()))
+    ui->tabs->setCurrentIndex(0);
 }
 
 

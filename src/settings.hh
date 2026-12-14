@@ -88,6 +88,11 @@ public:
   bool ignoreFrequencyLimits() const;
   void setIgnoreFrequencyLimits(bool ignore);
 
+  /** Shows the DMR parts of the codeplug (radio IDs, group lists, scan lists, roaming,
+   * TyT settings, extensions). Off by default: OpenRTX on the MD-UV3x0 uses M17 and FM only. */
+  bool showDMRFeatures() const;
+  void setShowDMRFeatures(bool show);
+
   bool hideChannelNote() const;
   void setHideChannelNote(bool hide);
 

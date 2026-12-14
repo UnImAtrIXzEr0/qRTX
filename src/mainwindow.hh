@@ -20,6 +20,10 @@ class MainWindow: public QMainWindow
 public:
   explicit MainWindow(Config *config, QWidget *parent=nullptr);
 
+public slots:
+  /** Shows or hides the DMR tabs according to the settings. */
+  void updateFeatureVisibility();
+
 protected:
   void closeEvent(QCloseEvent *event);
 
@@ -29,6 +33,9 @@ private:
   RadioIDListView *_radioIdTab;
   RoamingZoneListView *_roamingZoneList;
   ExtensionView *_extensionView;
+  /** Tabs only shown with "Show DMR features". */
+  QList<QWidget *> _dmrTabs;
+  QWidget *_zoneTab;
 };
 
 #endif // MAINWINDOW_HH

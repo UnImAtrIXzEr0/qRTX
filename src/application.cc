@@ -898,6 +898,9 @@ Application::showSettings() {
   if (QDialog::Accepted != dialog.exec())
     return;
 
+  if (_mainWindow)
+    _mainWindow->updateFeatureVisibility();
+
 
   Settings settings;
   // Handle positioning
