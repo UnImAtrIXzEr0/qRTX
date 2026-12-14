@@ -173,9 +173,9 @@ bool
 OpenRTXUV390::download() {
   emit downloadStarted();
 
-  QByteArray image;
+  QByteArray image, secRegs;
   if (! _dev->readFlash(image, ReadSize, [this](int p) { emit downloadProgress(p); },
-                        120000, _errorStack)) {
+                        120000, _errorStack, &secRegs)) {
     errMsg(_errorStack) << "Cannot read flash of the radio.";
     return false;
   }
@@ -193,6 +193,20 @@ OpenRTXUV390::download() {
       QFile::copy(filename, dir.filePath("latest.bin"));
     } else {
       logWarn() << "Cannot save flash backup to " << filename << ".";
+    }
+    // Calibration data and hardware info, never edited, only kept for a later restore.
+    if (! secRegs.isEmpty()) {
+      QString calName = filename;
+      calName.replace("flash-", "calibration-");
+      QFile cal(calName);
+      if (cal.open(QIODevice::WriteOnly) && (secRegs.size() == cal.write(secRegs))) {
+        logInfo() << "Saved calibration backup to " << calName << ".";
+        cal.close();
+        if (! QFile::exists(dir.filePath("calibration-first.bin")))
+          QFile::copy(calName, dir.filePath("calibration-first.bin"));
+      } else {
+        logWarn() << "Cannot save calibration backup to " << calName << ".";
+      }
     }
   }
 

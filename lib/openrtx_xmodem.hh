@@ -48,10 +48,19 @@ public:
   /** Finds the serial ports of connected radios (USB 0483:5740). */
   static QList<USBDeviceDescriptor> detect(bool saveOnly=true);
 
+  /** Size of the SPI flash security register block (calibration + hardware info) sent by
+   * "ORTX-READ-FULL". */
+  static constexpr qint64 SecRegBlockSize = 1024;
+  /** Bytes of that block holding the three 256 byte security registers. */
+  static constexpr qint64 SecRegSize = 768;
+
   /** Receives the first @c size bytes of the flash. Waits up to @c startTimeout ms for the user to
-   * start the backup on the radio. */
+   * start the backup on the radio. If @c secRegs is given and the firmware supports it ("FULL" in
+   * the identification), the security registers (calibration data, hardware info) are read as well
+   * and stored there; otherwise @c secRegs is left empty. */
   bool readFlash(QByteArray &image, qint64 size, const Progress &progress=nullptr,
-                 int startTimeout=120000, const ErrorStack &err=ErrorStack());
+                 int startTimeout=120000, const ErrorStack &err=ErrorStack(),
+                 QByteArray *secRegs=nullptr);
 
   /** Writes the given segments to the flash. Start addresses and sizes must be multiples of 4kB.
    * Waits up to @c startTimeout ms for the user to start the restore on the radio. */
