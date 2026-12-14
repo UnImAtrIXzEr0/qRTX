@@ -35,6 +35,10 @@ class LogMessage: public QTextStream
 {
 public:
   /** Possible log-levels. */
+#ifdef ERROR
+  // Defined by wingdi.h on Windows.
+#undef ERROR
+#endif
   typedef enum {
     TRACE,    ///< Level for very verbose trace messages (e.g. raw IO dumps). Not shown unless requested.
     DEBUG,    ///< Level for debug messages. Will not be shown to the user unless requested.

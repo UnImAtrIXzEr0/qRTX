@@ -37,6 +37,12 @@ qt6_standard_project_setup()
 
 find_package(LIBUSB_1 REQUIRED)
 find_package(YAMLCPP REQUIRED)
+
+if (WIN32)
+  # windows.h (pulled in by libusb.h) defines macros such as ERROR (wingdi.h), min and max that
+  # clash with qdmr names, e.g. LogMessage::ERROR.
+  add_compile_definitions(NOGDI NOMINMAX WIN32_LEAN_AND_MEAN)
+endif()
 find_program(CONVERT_CMD rsvg-convert DOC "SVG conversion tool (librsvg)." REQUIRED)
 
 set(CMAKE_AUTOMOC ON)
