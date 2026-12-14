@@ -104,4 +104,49 @@ OpenRTXUV390Test::testSkipUnsupportedChannelMode() {
   QVERIFY(config.channelList()->channel(1)->is<M17Channel>());
 }
 
+void
+OpenRTXUV390Test::testIgnoreStaleReferences() {
+  ErrorStack err;
+  Config original;
+  if (! original.readYAML(":/data/openrtx_uv390_m17.yaml", err)) {
+    QFAIL(QString("Cannot read config: %1").arg(err.format()).toStdString().c_str());
+  }
+  OpenRTXUV390Codeplug codeplug;
+  Config *intermediate = codeplug.preprocess(&original, err);
+  QVERIFY(nullptr != intermediate);
+  QVERIFY(codeplug.encode(intermediate, Codeplug::Flags(), err));
+  delete intermediate;
+
+  // Leftovers from an old TyT codeplug, as found on a real radio: the DMR channel refers to a
+  // basic encryption key that does not exist, and a scan list refers to an unknown channel.
+  DFUFile::Element &chEl = codeplug.image(0).element(1);
+  QCOMPARE(chEl.address(), 0x110000U);
+  TyTCodeplug::ChannelElement dmr((uint8_t *)chEl.data().data() + 2*0x40);
+  QCOMPARE(dmr.mode(), (unsigned int)TyTCodeplug::ChannelElement::MODE_DIGITAL);
+  dmr.setPrivacyType(TyTCodeplug::ChannelElement::PRIV_BASIC);
+  dmr.setPrivacyIndex(0);
+
+  DFUFile::Element &mainEl = codeplug.image(0).element(0);
+  QCOMPARE(mainEl.address(), 0x2000U);
+  TyTCodeplug::ScanListElement scan((uint8_t *)mainEl.data().data() + (0x018860 - 0x2000));
+  scan.clear();
+  scan.setName("Old scan");
+  scan.setPriorityChannel1Index(0xffff);
+  scan.setPriorityChannel2Index(0xffff);
+  scan.setTXChannelIndex(0xffff);
+  scan.setMemberIndex(0, 1);
+  scan.setMemberIndex(1, 77);
+
+  Config config;
+  if (! codeplug.decode(&config, err)) {
+    QFAIL(QString("Cannot decode codeplug: %1").arg(err.format()).toStdString().c_str());
+  }
+  QCOMPARE(config.channelList()->count(), 3);
+  DMRChannel *dc = config.channelList()->channel(2)->as<DMRChannel>();
+  QVERIFY(nullptr != dc);
+  QVERIFY(nullptr != dc->contact());
+  QCOMPARE(config.scanlists()->count(), 1);
+  QCOMPARE(config.scanlists()->scanlist(0)->count(), 1);
+}
+
 QTEST_GUILESS_MAIN(OpenRTXUV390Test)

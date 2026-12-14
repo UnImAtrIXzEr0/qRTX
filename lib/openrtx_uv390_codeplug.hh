@@ -45,6 +45,7 @@ public:
   bool encodeChannels(const Flags &flags, Context &ctx, const ErrorStack &err=ErrorStack()) override;
   bool createChannels(Context &ctx, const ErrorStack &err=ErrorStack()) override;
   bool linkChannels(Context &ctx, const ErrorStack &err=ErrorStack()) override;
+  bool linkScanLists(Context &ctx, const ErrorStack &err=ErrorStack()) override;
 
   /** Returns @c true if the contact element at the given address is an M17 contact. */
   bool isM17Contact(unsigned int idx) const;
