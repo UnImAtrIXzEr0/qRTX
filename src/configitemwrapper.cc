@@ -1,6 +1,7 @@
 #include "configitemwrapper.hh"
 #include <cmath>
 #include "logger.hh"
+#include "settings.hh"
 #include <QColor>
 #include <QPalette>
 #include <QWidget>
@@ -255,7 +256,10 @@ ChannelListWrapper::data(const QModelIndex &index, int role) const {
     switch(index.column()) {
     case 0: case 1: case 2: case 3: case 4: case 5: case 6: case 7: case 8: case 9:
       return active;
-    case 11: case 12: case 13: case 14:
+    case 13:
+      return ((isDigital || dynamic_cast<ChannelList *>(_list)->channel(index.row())->is<M17Channel>())
+              ? active : inactive);
+    case 11: case 12: case 14:
       return (isDigital ? active : inactive);
     case 15:
       return active;
@@ -373,6 +377,11 @@ ChannelListWrapper::data(const QModelIndex &index, int role) const {
         return digi->contact()->name();
       else
         return QString("-");
+    } else if (M17Channel *m17 = channel->as<M17Channel>()) {
+      if (m17->contact())
+        return m17->contact()->name();
+      else
+        return QString("-");
     } else {
       return tr("[None]");
     }
@@ -472,6 +481,9 @@ QVariant
 ChannelListWrapper::headerData(int section, Qt::Orientation orientation, int role) const {
   if ((Qt::DisplayRole!=role) || (Qt::Horizontal!=orientation))
     return QVariant();
+  // Without DMR features (M17/FM view) zones are banks, the color code column shows the M17
+  // channel access number and the contact column the M17 destination.
+  bool dmr = Settings().showDMRFeatures();
   switch (section) {
   case 0: return tr("Type");
   case 1: return tr("Name");
@@ -482,11 +494,11 @@ ChannelListWrapper::headerData(int section, Qt::Orientation orientation, int rol
   case 6: return tr("RX Only");
   case 7: return tr("Admit");
   case 8: return tr("Scan List");
-  case 9: return tr("Zones");
-  case 10: return tr("CC");
+  case 9: return dmr ? tr("Zones") : tr("Banks");
+  case 10: return dmr ? tr("CC / CAN") : tr("CAN");
   case 11: return tr("TS");
   case 12: return tr("RX Group List");
-  case 13: return tr("TX Contact");
+  case 13: return dmr ? tr("TX Contact") : tr("Destination");
   case 14: return tr("DMR ID");
   case 15: return tr("GPS/APRS");
   case 16: return tr("Roaming");

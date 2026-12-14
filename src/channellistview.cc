@@ -26,11 +26,15 @@ ChannelListView::ChannelListView(Config *config, QWidget *parent)
 
   ui->channelTableView->setModel(new ChannelListWrapper(_config->channelList(), ui->channelTableView));
 
+  _addM17 = new QAction(tr("Add M17 Channel"), this);
+  _addM17->setToolTip(tr("Adds a new M17 channel."));
   auto menu = new QMenu();
-  menu->addAction(ui->actionAddDMRChannel);
+  menu->addAction(_addM17);
   menu->addAction(ui->actionAddFMChannel);
+  menu->addAction(ui->actionAddDMRChannel);
   menu->addAction(ui->actionAddAMChannel);
   ui->addChannel->setMenu(menu);
+  connect(_addM17, &QAction::triggered, this, &ChannelListView::onAddM17Channel);
 
   connect(ui->actionAddFMChannel, &QAction::triggered, this, &ChannelListView::onAddFMChannel);
   connect(ui->actionAddAMChannel, &QAction::triggered, this, &ChannelListView::onAddAMChannel);
@@ -44,6 +48,22 @@ ChannelListView::~ChannelListView() {
   delete ui;
 }
 
+
+void
+ChannelListView::onAddM17Channel() {
+  M17ChannelDialog dialog(_config, parentWidget());
+  auto newCh = new M17Channel();
+  dialog.setChannel(newCh);
+  if (QDialog::Accepted != dialog.exec()) {
+    delete newCh;
+    return;
+  }
+
+  int row=-1;
+  if (ui->channelTableView->hasSelection())
+    row = ui->channelTableView->selection().second+1;
+  _config->channelList()->add(newCh, row);
+}
 
 void
 ChannelListView::onAddFMChannel() {
@@ -137,6 +157,15 @@ ChannelListView::onCloneChannel() {
     }
     // add to list (below selected one)
     _config->channelList()->add(clone, row+1);
+  } else if (channel->is<M17Channel>()) {
+    auto clone = channel->clone()->as<M17Channel>();
+    M17ChannelDialog dialog(_config);
+    dialog.setChannel(clone);
+    if (QDialog::Accepted != dialog.exec()) {
+      clone->deleteLater();
+      return;
+    }
+    _config->channelList()->add(clone, row+1);
   } else if (channel->is<DMRChannel>()) {
     // clone channel
     DMRChannel *clone = channel->clone()->as<DMRChannel>();
@@ -217,6 +246,22 @@ void
 ChannelListView::loadChannelListSectionState() {
   Settings settings;
   ui->channelTableView->header()->restoreState(settings.headerState("channelList"));
+  updateFeatureVisibility();
+}
+
+void
+ChannelListView::updateFeatureVisibility() {
+  bool dmr = Settings().showDMRFeatures();
+  // OpenRTX on the MD-UV3x0 has no AM and no DMR.
+  ui->actionAddDMRChannel->setVisible(dmr);
+  ui->actionAddAMChannel->setVisible(dmr);
+  // Columns OpenRTX does not use: timeout, admit, scan list, time slot, group list, DMR ID,
+  // GPS/APRS system, roaming, extensions.
+  static const int dmrColumns[] = { 5, 7, 8, 11, 12, 14, 15, 16, 21 };
+  QHeaderView *header = ui->channelTableView->header();
+  for (int col: dmrColumns)
+    header->setSectionHidden(col, ! dmr);
+  header->headerDataChanged(Qt::Horizontal, 0, header->count()-1);
 }
 void
 ChannelListView::storeChannelListSectionState() {

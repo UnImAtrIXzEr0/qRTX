@@ -49,10 +49,10 @@ M17ChannelDialog::M17ChannelDialog(Config *config, QWidget *parent)
 
   ui->rightForm->addRow(tr("Channel mode"),
                         _mode = new M17ChannelModeSelect());
-  ui->rightForm->addRow(tr("Access number"),
+  ui->rightForm->addRow(tr("Access number (CAN)"),
                         _access = new QSpinBox());
   _access->setRange(0,15);
-  ui->rightForm->addRow(tr("TX Contact"),
+  ui->rightForm->addRow(tr("Destination"),
                         _contact = new M17ContactSelect(config));
   ui->rightForm->addRow(tr("Send position"),
                         _aprs = new QCheckBox(""));

@@ -10,6 +10,8 @@ namespace Ui {
   class ChannelListView;
 }
 
+class QAction;
+
 class ChannelListView : public QWidget
 {
   Q_OBJECT
@@ -19,9 +21,9 @@ public:
   ~ChannelListView();
 
 protected slots:
+  void onAddM17Channel();
   void onAddFMChannel();
   void onAddAMChannel();
-  //void onAddM17Channel();
   void onAddDMRChannel();
   void onCloneChannel();
   void onRemChannel();
@@ -29,9 +31,14 @@ protected slots:
   void loadChannelListSectionState();
   void storeChannelListSectionState();
 
+public slots:
+  /** Shows or hides DMR columns and channel types according to the settings. */
+  void updateFeatureVisibility();
+
 private:
   Ui::ChannelListView *ui;
   Config *_config;
+  QAction *_addM17;
 };
 
 #endif // CHANNELLISTVIEW_HH

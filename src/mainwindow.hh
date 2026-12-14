@@ -36,6 +36,7 @@ private:
   /** Tabs only shown with "Show DMR features". */
   QList<QWidget *> _dmrTabs;
   QWidget *_zoneTab;
+  class ChannelListView *_channelList;
 };
 
 #endif // MAINWINDOW_HH

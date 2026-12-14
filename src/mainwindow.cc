@@ -115,7 +115,8 @@ MainWindow::MainWindow(Config *config, QWidget *parent)
    * contacts. Everything else is DMR or TyT specific and only shown with "Show DMR features"
    * (Settings > Programming): OpenRTX on the MD-UV3x0 uses M17 and FM only, and the native
    * codeplug (RTXC) holds channels, banks and contacts. */
-  ui->tabs->addTab(new ChannelListView(config), tr("Channels"));
+  _channelList = new ChannelListView(config);
+  ui->tabs->addTab(_channelList, tr("Channels"));
   _zoneTab = new ZoneListView(config);
   ui->tabs->addTab(_zoneTab, tr("Banks"));
   ui->tabs->addTab(new ContactListView(config), tr("Contacts"));
@@ -151,6 +152,7 @@ MainWindow::MainWindow(Config *config, QWidget *parent)
 void
 MainWindow::updateFeatureVisibility() {
   bool dmr = Settings().showDMRFeatures();
+  _channelList->updateFeatureVisibility();
   foreach (QWidget *tab, _dmrTabs)
     ui->tabs->setTabVisible(ui->tabs->indexOf(tab), dmr);
   // OpenRTX calls zones banks; with DMR features shown, they are zones for all radios.
