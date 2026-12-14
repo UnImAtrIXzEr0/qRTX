@@ -491,6 +491,9 @@ ChannelListWrapper::data(const QModelIndex &index, int role) const {
 
 QVariant
 ChannelListWrapper::headerData(int section, Qt::Orientation orientation, int role) const {
+  if ((Qt::ToolTipRole == role) && (Qt::Horizontal == orientation) && (2 == section)
+      && (! Settings().showDMRFeatures()))
+    return tr("Receive frequency. The radio transmits on Frequency + Offset.");
   if ((Qt::DisplayRole!=role) || (Qt::Horizontal!=orientation))
     return QVariant();
   // Without DMR features (M17/FM view) zones are banks, the color code column shows the M17
@@ -499,7 +502,8 @@ ChannelListWrapper::headerData(int section, Qt::Orientation orientation, int rol
   switch (section) {
   case 0: return tr("Type");
   case 1: return tr("Name");
-  case 2: return tr("RX Frequency");
+  // M17/FM view: "Frequency" and a signed "Offset", as in CHIRP and the Icom CPS.
+  case 2: return dmr ? tr("RX Frequency") : tr("Frequency");
   case 3: return tr("TX Frequency");
   case 4: return tr("Power");
   case 5: return tr("Timeout");

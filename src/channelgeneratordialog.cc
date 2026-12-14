@@ -79,7 +79,7 @@ ChannelGeneratorDialog::ChannelGeneratorDialog(Config *config, QWidget *parent)
       _offset->setValue(v.toDouble());
   });
   freq->form()->addRow(tr("Mode"), _mode);
-  freq->form()->addRow(tr("First RX frequency"), _first);
+  freq->form()->addRow(tr("First frequency"), _first);
   freq->form()->addRow(tr("Step"), _step);
   freq->form()->addRow(tr("Number of channels"), _count);
   freq->form()->addRow(tr("Offset (TX - RX)"), _offsetPreset);
@@ -109,7 +109,7 @@ ChannelGeneratorDialog::ChannelGeneratorDialog(Config *config, QWidget *parent)
 
   // Names and bank
   auto names = new Card(tr("Names and Memory Bank"),
-                        tr("{freq} is the RX frequency, {n} a running number."));
+                        tr("{freq} is the frequency, {n} a running number."));
   _name = new QLineEdit("{freq}");
   _startNumber = new QSpinBox(); _startNumber->setRange(0, 9999); _startNumber->setValue(1);
   _bank = new QComboBox();
@@ -132,7 +132,7 @@ ChannelGeneratorDialog::ChannelGeneratorDialog(Config *config, QWidget *parent)
   auto right = new QVBoxLayout(); right->setSpacing(16);
   right->addWidget(names);
   _preview = new QTableWidget(0, 3);
-  _preview->setHorizontalHeaderLabels({tr("Name"), tr("RX"), tr("TX")});
+  _preview->setHorizontalHeaderLabels({tr("Name"), tr("Frequency"), tr("TX")});
   _preview->verticalHeader()->hide();
   _preview->setEditTriggers(QAbstractItemView::NoEditTriggers);
   _preview->setSelectionMode(QAbstractItemView::NoSelection);

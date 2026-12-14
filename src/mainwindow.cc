@@ -176,7 +176,7 @@ MainWindow::MainWindow(Config *config, QWidget *parent)
 
   _channelList = new ChannelListView(config);
   _channelPage = new PageFrame(tr("Channels"),
-      tr("Memory channels of the radio: receive frequency, repeater offset and mode. "
+      tr("Memory channels of the radio: frequency, repeater offset and mode. "
          "Double-click a channel to edit it."), _channelList);
   {
     auto multi = new QPushButton(qrtxIcon("channels", QColor("#3c4853")), tr("Create Multiple..."));

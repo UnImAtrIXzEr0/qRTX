@@ -63,6 +63,8 @@ ChannelDialog::ChannelDialog(Config *config, QWidget *parent)
   if (! settings.showDMRFeatures()) {
     ui->leftForm->setRowVisible(ui->txFrequency, false);
     ui->offsetLabel->setText(tr("Offset"));
+    ui->rxFrequencyLabel->setText(tr("Frequency"));
+    ui->rxFrequency->setToolTip(tr("Receive frequency. The radio transmits on Frequency + Offset."));
     ui->leftForm->setRowVisible(ui->totLayout, false);
     ui->leftForm->setRowVisible(ui->voxLayout, false);
     ui->leftForm->setRowVisible(ui->scanList, false);
