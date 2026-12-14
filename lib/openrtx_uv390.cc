@@ -1,4 +1,5 @@
 #include "openrtx_uv390.hh"
+#include "openrtx_rtxc.hh"
 #include <QtEndian>
 #include "uv390_limits.hh"
 #include "config.hh"
@@ -297,8 +298,23 @@ bool
 OpenRTXUV390::upload() {
   emit uploadStarted();
 
-  // Keep settings unknown to qdmr: start from the latest read, if requested.
-  if (_codeplugFlags.updateCodeplug()) {
+  // Firmware with an RTXC reader gets the native OpenRTX codeplug in the former TyT channel
+  // area. Older firmware keeps reading the TyT codeplug.
+  QStringList caps = _dev->identify().split(' ', Qt::SkipEmptyParts);
+  bool rtxc = caps.contains("RTXC");
+  _codeplug.setRTXC(rtxc);
+
+  if (rtxc) {
+    // Replacing the TyT codeplug needs a backup of it first (any read creates one).
+    if (! QFile::exists(QDir(backupDirectory()).filePath("latest.bin"))) {
+      errMsg(_errorStack) << "Read the codeplug from the radio first: writing an OpenRTX "
+                             "codeplug replaces the TyT channels, a backup is needed.";
+      return false;
+    }
+    logInfo() << "Firmware reads OpenRTX codeplugs (RTXC), write it to "
+              << Qt::hex << OpenRTXRTXC::FlashAddress << "h.";
+  } else if (_codeplugFlags.updateCodeplug()) {
+    // Keep settings unknown to qdmr: start from the latest read, if requested.
     if (loadLatestBackup())
       logInfo() << "Update codeplug from latest flash backup in " << backupDirectory() << ".";
     else
@@ -314,6 +330,9 @@ OpenRTXUV390::upload() {
   QList<OpenRTXXModemInterface::Segment> segments;
   for (int n=0; n<_codeplug.image(0).numElements(); n++) {
     const DFUFile::Element &el = _codeplug.image(0).element(n);
+    // RTXC: only the channel area changes, the rest stays as it is.
+    if (rtxc && (OpenRTXRTXC::FlashAddress != el.address()))
+      continue;
     segments.append({el.address(), el.data()});
   }
 

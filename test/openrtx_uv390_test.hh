@@ -15,6 +15,8 @@ private slots:
   void testM17RoundTrip();
   void testSkipUnsupportedChannelMode();
   void testIgnoreStaleReferences();
+  void testRTXCRoundTrip();
+  void testRTXCInvalidFallsBackToTyT();
 };
 
 #endif // OPENRTXUV390TEST_HH
