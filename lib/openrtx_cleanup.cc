@@ -6,7 +6,9 @@
  * backup.c) and what the TyT firmware kept there. */
 static const uint32_t TyTCodeplugStart = 0x002000, TyTCodeplugEnd = 0x040000;
 static const uint32_t TyTChannelStart  = 0x110000, TyTChannelEnd  = 0x1a0000;
-static const uint32_t TyTDatabaseStart = 0x200000, TyTDatabaseEnd = 0xfb0000;
+// The last 64 kB of the database area (0xFA0000-0xFAFFFF) hold the channels saved on the radio
+// (device memory) of newer firmware: never part of the clean-up.
+static const uint32_t TyTDatabaseStart = 0x200000, TyTDatabaseEnd = 0xfa0000;
 static const uint32_t FlashSize = 0x1000000, SectorSize = 0x1000;
 
 bool

@@ -14,8 +14,9 @@
  * The plan is made from a complete image of the 16 MB flash (full device backup). Only areas the
  * firmware accepts for writing are touched, and only the parts that still hold data: the areas
  * are split into 64 kB chunks and every chunk that is not erased (all 0xFF) is overwritten with
- * 0xFF. The RTXC codeplug, the OpenRTX settings (from 0xFFB000), the calibration and the firmware
- * are never part of the plan.
+ * 0xFF. The RTXC codeplug, the channels saved on the radio (device memory, 0xFA0000-0xFAFFFF),
+ * the OpenRTX settings (from 0xFFB000), the calibration and the firmware are never part of the
+ * plan.
  *
  * @ingroup ortx */
 class OpenRTXCleanup
@@ -28,6 +29,11 @@ public:
     uint32_t end;       ///< End address (exclusive).
     uint32_t used;      ///< Bytes in chunks that still hold data.
   };
+
+  /** Start of the device memory (channels saved on the radio), never cleaned. */
+  static constexpr uint32_t DeviceMemoryStart = 0xfa0000;
+  /** End of the device memory (exclusive). */
+  static constexpr uint32_t DeviceMemoryEnd   = 0xfb0000;
 
   /** A flash range to overwrite with 0xFF: address and length, 4 kB aligned. */
   typedef QPair<uint32_t, uint32_t> Range;

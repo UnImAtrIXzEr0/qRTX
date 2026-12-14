@@ -276,6 +276,7 @@ OpenRTXUV390Test::testLegacyCleanupPlan() {
   flash[0x200000] = 0x01; flash[0x2abcde] = 0x02;
   flash[0x0100] = 0x55;
   flash[0xffb000] = 0x66;
+  flash[0xfa0000] = 0x77; flash[0xfaffff] = 0x78;   // device memory
 
   QVERIFY(cleanup.plan(flash, err));
   QCOMPARE(cleanup.ranges().size(), 4);
@@ -290,6 +291,10 @@ OpenRTXUV390Test::testLegacyCleanupPlan() {
   QCOMPARE(after.mid(0x110000, rtxcLen), flash.mid(0x110000, rtxcLen));
   QCOMPARE(uint8_t(after.at(0x0100)), uint8_t(0x55));
   QCOMPARE(uint8_t(after.at(0xffb000)), uint8_t(0x66));
+  QCOMPARE(uint8_t(after.at(0xfa0000)), uint8_t(0x77));
+  QCOMPARE(uint8_t(after.at(0xfaffff)), uint8_t(0x78));
+  foreach (const OpenRTXCleanup::Range &r, cleanup.ranges())
+    QVERIFY((r.first + r.second) <= OpenRTXCleanup::DeviceMemoryStart);
   QCOMPARE(uint8_t(after.at(0x2040)), uint8_t(0xff));
   QCOMPARE(uint8_t(after.at(0x150000)), uint8_t(0xff));
   QCOMPARE(uint8_t(after.at(0x2abcde)), uint8_t(0xff));
@@ -304,14 +309,17 @@ OpenRTXUV390Test::testLegacyCleanupPlan() {
 
   // Many scattered pieces are joined to at most 64 ranges.
   QByteArray scattered = flash;
-  for (uint32_t a=0x200000; a<0xfb0000; a+=0x20000)
+  for (uint32_t a=0x200000; a<0xfa0000; a+=0x20000)
     scattered[a] = 0x00;
   QVERIFY(cleanup.plan(scattered, err));
   QVERIFY(cleanup.ranges().size() <= OpenRTXCleanup::MaxRanges);
   QByteArray cleaned = scattered;
   cleanup.apply(cleaned);
-  for (uint32_t a=0x200000; a<0xfb0000; a+=0x20000)
+  for (uint32_t a=0x200000; a<0xfa0000; a+=0x20000)
     QCOMPARE(uint8_t(cleaned.at(a)), uint8_t(0xff));
+  QCOMPARE(uint8_t(cleaned.at(0xfa0000)), uint8_t(0x77));
+  foreach (const OpenRTXCleanup::Range &r, cleanup.ranges())
+    QVERIFY((r.first + r.second) <= OpenRTXCleanup::DeviceMemoryStart);
 }
 
 QTEST_GUILESS_MAIN(OpenRTXUV390Test)

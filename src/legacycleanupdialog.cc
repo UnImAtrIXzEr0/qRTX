@@ -66,8 +66,8 @@ LegacyCleanupDialog::run(QWidget *parent) {
            "minutes.\n"
            "2. You see what will be removed and confirm by typing %1.\n"
            "3. qRTX overwrites these areas, the radio restarts.\n\n"
-           "The OpenRTX codeplug, the OpenRTX settings, the calibration and the firmware are not "
-           "touched. Switch the radio on normally, connect it over USB and do not transmit.")
+           "The OpenRTX codeplug, the channels saved on the radio, the OpenRTX settings, the "
+           "calibration and the firmware are not touched. Switch the radio on normally, connect it over USB and do not transmit.")
         .arg(ConfirmWord), QMessageBox::Ok | QMessageBox::Cancel))
     return;
 
@@ -203,7 +203,8 @@ LegacyCleanupDialog::LegacyCleanupDialog(const OpenRTXCleanup &plan, const QStri
   }
   layout->addWidget(list, 1);
 
-  auto keep = new QLabel(tr("Not touched: the OpenRTX codeplug, the OpenRTX settings, the "
+  auto keep = new QLabel(tr("Not touched: the OpenRTX codeplug, the channels saved on the radio "
+                            "(device memory, FA0000h - FAFFFFh), the OpenRTX settings, the "
                             "calibration and the firmware. %1 in %2 ranges are written.")
                          .arg(formatSize(plan.total())).arg(plan.ranges().size()));
   keep->setWordWrap(true);
