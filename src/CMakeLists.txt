@@ -145,6 +145,8 @@ endif(UNIX AND APPLE AND INSTALL_BUNDLE)
 target_link_libraries(qdmr PRIVATE Qt6::Core Qt6::Widgets Qt6::Network Qt6::Positioning Qt6::UiTools
   Qt6::Concurrent Qt6::Multimedia ${LIBUSB_1_LIBS} libdmrconf)
 target_include_directories(qdmr PUBLIC "${CMAKE_CURRENT_BINARY_DIR}")
+# The GUI is installed as "qrtx" (qRTX, qdmr for OpenRTX), so it can live next to qdmr.
+set_target_properties(qdmr PROPERTIES OUTPUT_NAME qrtx)
 
 # Install binary only if not a bundle under MacOS X
 if (UNIX AND APPLE AND INSTALL_BUNDLE)

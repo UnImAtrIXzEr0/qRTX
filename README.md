@@ -85,19 +85,16 @@ qdmr or dmrconf.
 ## Install
 There are several ways to install qdmr on your system ranging from simple app-package downloads to building qdmr from its sources. For a detailed list of instructions for your system, read the [install instructions](https://dm3mat.de/software/qdmr/install). Some distributions (see badge above) already added qdmr, thus easing the install using the system package manager.
 
-### Install this fork on Ubuntu 24.04
+### Install qRTX (this fork) on Ubuntu 24.04
 
-This fork adds the TYT MD-UV380/390 and Retevis RT3S running OpenRTX (with M17 contacts and channels)
-and fixes reading OpenGD77 radios on Linux. Distribution packages and the upstream PPA do not contain
-these changes, so build and install it from source. The following block removes a packaged qdmr,
-installs the build dependencies, builds qdmr and dmrconf, installs them to `/usr/local` together with
-the udev rules, and gives your user access to serial ports. Paste it into a terminal as a whole:
+This fork is installed as **qRTX** (`qrtx`, "qdmr for OpenRTX"). It adds the TYT MD-UV380/390 and
+Retevis RT3S running OpenRTX (M17 contacts and channels, automatic detection, codeplug transfer
+without using the radio menu) and fixes reading OpenGD77 radios on Linux. Because of its own name it
+can be installed next to a packaged qdmr. The following block installs the build dependencies, builds
+qRTX and dmrconf, installs them to `/usr/local` together with the udev rules, and gives your user
+access to serial ports. Paste it into a terminal as a whole:
 
 ```sh
-# Remove a packaged qdmr, if there is one
-sudo apt remove -y qdmr 2>/dev/null || true
-command -v flatpak >/dev/null && flatpak uninstall -y de.darc.dm3mat.qdmr 2>/dev/null || true
-
 # Build dependencies
 sudo apt update
 sudo apt install -y build-essential cmake git \
@@ -118,33 +115,37 @@ cmake -S ~/src/qdmr -B ~/src/qdmr/build -DCMAKE_BUILD_TYPE=Release \
 cmake --build ~/src/qdmr/build -j"$(nproc)"
 sudo cmake --install ~/src/qdmr/build && sudo ldconfig
 
+# Remove an earlier install of this fork under the old name
+sudo rm -f /usr/local/bin/qdmr /usr/local/share/applications/qdmr.desktop
+
 # Activate the udev rules and allow your user to open serial ports
 sudo udevadm control --reload-rules && sudo udevadm trigger
 sudo usermod -aG dialout "$USER"
 hash -r
-which -a qdmr dmrconf
+which -a qrtx dmrconf
 ```
 
-Log out and in again (or reboot) once, so the `dialout` group membership takes effect. Do not run qdmr
-with `sudo`. `which -a qdmr` must list `/usr/local/bin/qdmr` first; if `/usr/bin/qdmr` is still listed,
-the packaged version was installed from another source and should be removed.
+Log out and in again (or reboot) once, so the `dialout` group membership takes effect. Start it with
+`qrtx` or from the application menu (qRTX); do not run it with `sudo`. On the first start, qRTX takes
+over the settings and OpenRTX flash backups of an earlier install as qdmr.
 
 To update later, run the same block again; it pulls the latest sources and reinstalls.
 
 ### MD-UV380/390 and RT3S running OpenRTX
 
-OpenRTX has no programming protocol on these radios; qdmr transfers the codeplug through the radio's
-flash backup and restore (XMODEM over the USB serial port). It needs OpenRTX with working
-Backup & Restore (UnImAtrIXzEr0/OpenRTX). Stock OpenRTX and upstream qdmr cannot do this.
+qRTX transfers the codeplug through the radio's flash backup and restore (XMODEM over the USB serial
+port). It needs the OpenRTX fork UnImAtrIXzEr0/OpenRTX; stock OpenRTX and upstream qdmr cannot do this.
 
- * **Read:** connect the radio, start *Read codeplug* in qdmr (radio *MD-UV390 (OpenRTX)*). Within two
-   minutes, select *Menu > Backup & Restore > Backup* on the radio and press PTT. The transfer takes
-   a minute or two; the radio restarts afterwards.
- * **Write:** read the codeplug once first; qdmr keeps the flash image under
-   `~/.local/share/DM3MAT/qdmr/openrtx-uv390-backups/` and only changes the codeplug areas of it.
-   Start *Write codeplug*, then select *Menu > Backup & Restore > Restore* on the radio and press PTT.
+ * **Read:** connect the radio and click *Read codeplug*. qRTX detects the radio and starts the
+   backup itself; the radio restarts afterwards. With older firmware of the fork, qRTX asks you to
+   select *Menu > Backup & Restore > Backup* on the radio and press PTT instead.
+ * **Write:** read the codeplug once first; qRTX keeps the flash image under
+   `~/.local/share/DM3MAT/qrtx/openrtx-uv390-backups/` and only changes the codeplug areas of it.
+   Click *Write codeplug*; qRTX starts the restore itself (older firmware: *Restore* in the menu).
+ * The radio refuses to start a transfer while it is transmitting.
  * M17 contacts are named like the destination, for example `M17-DEU B`, `UNLINK`, `INFO` or `ECHO`.
-   On the radio, Moni+1 and Moni+3 step through them in M17 mode.
+   On the radio, in M17 mode, hold the function key and turn the channel knob (or use Moni+1 and
+   Moni+3) to step through them.
 
 ## License
 qdmr - A GUI application and command-line-tool to program DMR radios.

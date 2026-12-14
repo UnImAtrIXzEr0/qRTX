@@ -77,6 +77,10 @@ public slots:
 
   void editSatellites();
 
+private:
+  /** Takes over settings and OpenRTX flash backups of an earlier install as "qdmr". */
+  void migrateFromQdmr();
+
 private slots:
   void onCodeplugDownloadError(Radio *radio);
   void onCodeplugDownloaded(Radio *radio, Codeplug *codeplug);
