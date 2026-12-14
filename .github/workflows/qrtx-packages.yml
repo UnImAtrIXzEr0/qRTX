@@ -94,7 +94,9 @@ jobs:
         set -o pipefail
         exec > >(tee -a ci.log) 2>&1
         mkdir -p qRTX
-        cp build/src/qrtx.exe qRTX/
+        EXE=$(find build -iname 'qrtx.exe' | head -n 1)
+        echo "Executable: ${EXE:-not found}"; find build -maxdepth 3 -iname '*.exe' | head -n 20
+        cp "$EXE" qRTX/
         cp build/lib/*.dll qRTX/ 2>/dev/null || true
         WDQ=$(command -v windeployqt6 || command -v windeployqt-qt6 || command -v windeployqt)
         "$WDQ" --release --no-translations --compiler-runtime qRTX/qrtx.exe
