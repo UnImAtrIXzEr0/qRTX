@@ -14,6 +14,7 @@ private slots:
   void testBasicConfigEncoding();
   void testM17RoundTrip();
   void testSkipUnsupportedChannelMode();
+  void testIgnoreStaleReferences();
 };
 
 #endif // OPENRTXUV390TEST_HH

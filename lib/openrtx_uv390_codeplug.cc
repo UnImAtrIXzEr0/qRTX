@@ -229,9 +229,13 @@ OpenRTXUV390Codeplug::linkChannels(Context &ctx, const ErrorStack &err) {
       continue;
 
     if (M17ChannelMode != chan.mode()) {
-      if (! chan.linkChannelObj(ctx.get<Channel>(i+1), ctx, err)) {
-        errMsg(err) << "Cannot link channel at index " << i << ".";
-        return false;
+      // Old TyT codeplugs left in flash often carry stale references (e.g. encryption keys,
+      // which OpenRTX does not use at all). The element links scan list, contact, group list and
+      // GPS system before it checks the key, so a failure here only drops the broken reference.
+      ErrorStack linkErr;
+      if (! chan.linkChannelObj(ctx.get<Channel>(i+1), ctx, linkErr)) {
+        logWarn() << "Channel '" << chan.name() << "' at index " << i
+                  << ": ignored invalid reference: " << linkErr.format(" ");
       }
       continue;
     }
@@ -245,6 +249,50 @@ OpenRTXUV390Codeplug::linkChannels(Context &ctx, const ErrorStack &err) {
       m17->setScanList(ctx.get<ScanList>(chan.scanListIndex()));
     if (chan.contactIndex() && ctx.has<M17Contact>(chan.contactIndex()))
       m17->setContact(ctx.get<M17Contact>(chan.contactIndex()));
+  }
+  return true;
+}
+
+
+/* Scan list layout of the MD-UV3x0 codeplug (see uv390_codeplug.cc). */
+#define OPENRTX_UV390_NUM_SCANLISTS   250
+#define OPENRTX_UV390_ADDR_SCANLISTS  0x018860
+#define OPENRTX_UV390_SCANLIST_SIZE   0x000068
+
+static Channel *
+scanListChannelRef(unsigned int idx, Codeplug::Context &ctx, const QString &listName, const char *what) {
+  if (0 == idx)
+    return SelectedChannel::get();
+  if (0xffff == idx)
+    return nullptr;
+  if (ctx.has<Channel>(idx))
+    return ctx.get<Channel>(idx);
+  logWarn() << "Scan list '" << listName << "': ignored invalid " << what
+            << " channel index " << idx << ".";
+  return nullptr;
+}
+
+bool
+OpenRTXUV390Codeplug::linkScanLists(Context &ctx, const ErrorStack &err) {
+  Q_UNUSED(err)
+  // Same as UV390Codeplug::linkScanLists, but references to unknown channels (e.g. channels
+  // skipped because of an unsupported mode) are dropped with a warning instead of failing.
+  for (int i=0; i<OPENRTX_UV390_NUM_SCANLISTS; i++) {
+    ScanListElement scan(data(OPENRTX_UV390_ADDR_SCANLISTS + i*OPENRTX_UV390_SCANLIST_SIZE));
+    if ((! scan.isValid()) || (! ctx.has<ScanList>(i+1)))
+      continue;
+    ScanList *lst = ctx.get<ScanList>(i+1);
+    lst->setPrimaryChannel(scanListChannelRef(scan.priorityChannel1Index(), ctx, scan.name(), "priority"));
+    lst->setSecondaryChannel(scanListChannelRef(scan.priorityChannel2Index(), ctx, scan.name(), "secondary priority"));
+    lst->setRevertChannel(scanListChannelRef(scan.txChannelIndex(), ctx, scan.name(), "transmit"));
+    for (int j=0; ((j<31) && scan.memberIndex(j)); j++) {
+      if (! ctx.has<Channel>(scan.memberIndex(j))) {
+        logWarn() << "Scan list '" << scan.name() << "': ignored invalid member channel index "
+                  << scan.memberIndex(j) << ".";
+        continue;
+      }
+      lst->addChannel(ctx.get<Channel>(scan.memberIndex(j)));
+    }
   }
   return true;
 }
