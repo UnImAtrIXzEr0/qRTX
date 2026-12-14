@@ -90,6 +90,7 @@
     <addaction name="separator"/>
     <addaction name="actionDownload"/>
     <addaction name="actionUpload"/>
+    <addaction name="actionFullBackup"/>
     <addaction name="actionUploadCallsignDB"/>
     <addaction name="actionWriteSatellites"/>
    </widget>
@@ -237,6 +238,17 @@
    </property>
    <property name="toolTip">
     <string>Reads a codeplug from connected radios.</string>
+   </property>
+  </action>
+  <action name="actionFullBackup">
+   <property name="icon">
+    <iconset theme="document-save"/>
+   </property>
+   <property name="text">
+    <string>Full device backup</string>
+   </property>
+   <property name="toolTip">
+    <string>Saves the complete flash and the calibration data of a radio running OpenRTX. The backup can only be restored, not edited.</string>
    </property>
   </action>
   <action name="actionUpload">

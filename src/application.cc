@@ -532,6 +532,53 @@ Application::downloadCodeplug() {
 }
 
 void
+Application::fullDeviceBackup() {
+  if (! _mainWindow)
+    return;
+
+  if (_config->isModified()) {
+    if (QMessageBox::Ok != QMessageBox::question(nullptr, tr("Unsaved changes to codeplug."),
+                                                 tr("There are unsaved changes to the current codeplug. "
+                                                    "These changes are lost if you proceed."),
+                                                 QMessageBox::Cancel|QMessageBox::Ok))
+      return;
+  }
+
+  Radio *radio = autoDetect();
+  if (nullptr == radio) {
+    QMessageBox::warning(nullptr, tr("No radio found"),
+                         tr("No matching device was found."));
+    return;
+  }
+
+  // Only radios running OpenRTX (see OpenRTXUV390::setFullBackup()).
+  if (! radio->inherits("OpenRTXUV390")) {
+    QMessageBox::warning(nullptr, tr("Not supported"),
+                         tr("A full device backup is only available for radios running OpenRTX."));
+    radio->deleteLater();
+    return;
+  }
+
+  QMessageBox::information(
+        nullptr, tr("Full device backup"),
+        tr("The complete flash (16 MB) and, with current firmware, the calibration data are read "
+           "and saved in\n%1\n\nThis takes a few minutes. The codeplug is shown afterwards as "
+           "usual.").arg(QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation))
+                         .filePath("openrtx-uv390-backups")));
+
+  QMetaObject::invokeMethod(radio, "setFullBackup", Qt::DirectConnection, Q_ARG(bool, true));
+  TransferFlags flags; flags.setBlocking(false);
+  ErrorStack err;
+  if (radio->startDownload(flags, err)) {
+    _mainWindow->setEnabled(false);
+    auto progress = _mainWindow->findChild<TaskProgressListView *>("progress");
+    progress->addTask(new RadioTransferTaskProgress(tr("Full device backup"), radio));
+  } else {
+    ErrorMessageView(err).exec();
+  }
+}
+
+void
 Application::onCodeplugDownloadError(Radio *radio) {
   _mainWindow->statusBar()->showMessage(tr("Read error"));
   ErrorMessageView(radio->errorStack()).exec();
