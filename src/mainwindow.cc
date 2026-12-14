@@ -26,6 +26,7 @@
 #include "devicesettingsview.hh"
 #include "qrtxui.hh"
 #include "openrtx_xmodem.hh"
+#include "testreportdialog.hh"
 #include "config.hh"
 #include "contact.hh"
 #include "userdatabase.hh"
@@ -139,6 +140,13 @@ MainWindow::MainWindow(Config *config, QWidget *parent)
   connect(ui->actionDownload, SIGNAL(triggered()), app, SLOT(downloadCodeplug()));
   connect(ui->actionFullBackup, SIGNAL(triggered()), app, SLOT(fullDeviceBackup()));
   connect(ui->actionCleanUpLegacy, SIGNAL(triggered()), app, SLOT(cleanUpLegacyData()));
+  _testReportAction = new QAction(tr("Create Test Report..."), this);
+  _testReportAction->setToolTip(tr("Report how the firmware works on your radio."));
+  ui->menuDevice->addAction(_testReportAction);
+  connect(_testReportAction, &QAction::triggered, this, [this]() {
+    TestReportDialog dialog(this);
+    dialog.exec();
+  });
   connect(ui->actionUpdateFirmware, SIGNAL(triggered()), app, SLOT(updateFirmware()));
   connect(ui->actionFirmwareLibrary, SIGNAL(triggered()), app, SLOT(showFirmwareLibrary()));
   connect(ui->actionUpload, SIGNAL(triggered()), app, SLOT(uploadCodeplug()));
@@ -400,7 +408,10 @@ MainWindow::createToolsView() {
     { ui->actionFullBackup, "backup", tr("Full Device Backup"),
       tr("Save the complete flash memory and the calibration of the radio.") },
     { ui->actionCleanUpLegacy, "banks", tr("Clean Up Legacy Data"),
-      tr("Remove the old TyT codeplug and DMR database. A full backup is saved first.") } };
+      tr("Remove the old TyT codeplug and DMR database. A full backup is saved first.") },
+    { _testReportAction, "check", tr("Create Test Report"),
+      tr("Tell us how the firmware works on your radio: model, firmware, hardware info and "
+         "a short checklist, ready to paste.") } };
   int i = 0;
   foreach (Tool t, tools) {
     auto card = new QFrame(); card->setObjectName("card");
@@ -422,7 +433,7 @@ MainWindow::createToolsView() {
   }
   grid->setColumnStretch(0, 1);
   grid->setColumnStretch(1, 1);
-  grid->setRowStretch(2, 1);
+  grid->setRowStretch(3, 1);
   return w;
 }
 
