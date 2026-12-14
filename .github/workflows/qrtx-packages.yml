@@ -1,0 +1,108 @@
+name: qrtx-packages
+
+# Builds qRTX for users: an AppImage for Linux and a zip with qrtx.exe and all DLLs for
+# Windows. Runs on the qRTX branches and by hand (Actions > qrtx-packages > Run workflow).
+on:
+  push:
+    branches: [ "claude/**", "qrtx/**" ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  appimage:
+    runs-on: ubuntu-24.04
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Install dependencies
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y qt6-tools-dev qt6-base-dev qt6-base-dev-tools qt6-serialport-dev \
+          qt6-positioning-dev qt6-multimedia-dev qt6-l10n-tools \
+          libqt6svg6 qt6-image-formats-plugins qt6-wayland libusb-1.0-0-dev libyaml-cpp-dev librsvg2-bin \
+          libfuse2t64 file
+
+    - name: Build
+      run: |
+        cmake -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_INSTALL_LIBDIR=lib
+        cmake --build build -j4
+        DESTDIR=$PWD/AppDir cmake --install build
+        # Only the program goes into the AppImage (no udev rules, no qdmr metadata).
+        rm -rf AppDir/etc AppDir/lib AppDir/usr/share/metainfo AppDir/usr/include AppDir/usr/bin/dmrconf
+
+    - name: Package AppImage
+      run: |
+        wget -q https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage
+        wget -q https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-x86_64.AppImage
+        chmod +x linuxdeploy*.AppImage
+        export QMAKE=/usr/lib/qt6/bin/qmake6
+        export EXTRA_PLATFORM_PLUGINS=libqwayland-generic.so
+        export VERSION=$(git rev-parse --short HEAD)
+        ./linuxdeploy-x86_64.AppImage --appdir AppDir --plugin qt \
+          --desktop-file AppDir/usr/share/applications/qrtx.desktop \
+          --icon-file shared/branding/qrtx-256.png --icon-filename qrtx \
+          --output appimage
+        mv qRTX-*.AppImage qRTX-x86_64.AppImage
+
+    - uses: actions/upload-artifact@v4
+      with:
+        name: qrtx-linux-appimage
+        path: qRTX-x86_64.AppImage
+
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+    - uses: actions/checkout@v4
+
+    - uses: msys2/setup-msys2@v2
+      with:
+        msystem: UCRT64
+        update: true
+        install: >-
+          git zip
+          mingw-w64-ucrt-x86_64-toolchain
+          mingw-w64-ucrt-x86_64-cmake
+          mingw-w64-ucrt-x86_64-ninja
+          mingw-w64-ucrt-x86_64-qt6-base
+          mingw-w64-ucrt-x86_64-qt6-tools
+          mingw-w64-ucrt-x86_64-qt6-serialport
+          mingw-w64-ucrt-x86_64-qt6-positioning
+          mingw-w64-ucrt-x86_64-qt6-multimedia
+          mingw-w64-ucrt-x86_64-qt6-svg
+          mingw-w64-ucrt-x86_64-qt6-imageformats
+          mingw-w64-ucrt-x86_64-libusb
+          mingw-w64-ucrt-x86_64-yaml-cpp
+          mingw-w64-ucrt-x86_64-librsvg
+
+    - name: Build
+      run: |
+        cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+          -DLIBUSB_1_INCLUDE_DIR=/ucrt64/include/libusb-1.0 \
+          -DLIBUSB_1_LIBRARY=/ucrt64/lib/libusb-1.0.dll.a \
+          -DYAMLCPP_INCLUDE_DIR=/ucrt64/include \
+          -DYAMLCPP_LIBRARY=/ucrt64/lib/libyaml-cpp.dll.a
+        cmake --build build -j4
+
+    - name: Package
+      run: |
+        mkdir -p qRTX
+        cp build/src/qrtx.exe qRTX/
+        cp build/lib/*.dll qRTX/ 2>/dev/null || true
+        WDQ=$(command -v windeployqt6 || command -v windeployqt-qt6 || command -v windeployqt)
+        "$WDQ" --release --no-translations --compiler-runtime qRTX/qrtx.exe
+        # Every other DLL qrtx.exe and the Qt plugins need (libusb, yaml-cpp, ICU, ...)
+        for f in qRTX/*.exe qRTX/*.dll $(find qRTX -name '*.dll'); do
+          ldd "$f" | awk '/\/ucrt64\// {print $3}'
+        done | sort -u | xargs -r -I{} cp -n {} qRTX/
+        cp LICENSE qRTX/ 2>/dev/null || true
+        zip -r qRTX-windows-x64.zip qRTX
+
+    - uses: actions/upload-artifact@v4
+      with:
+        name: qrtx-windows-x64
+        path: qRTX-windows-x64.zip
