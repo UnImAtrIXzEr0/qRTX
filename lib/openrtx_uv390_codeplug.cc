@@ -1,4 +1,5 @@
 #include "openrtx_uv390_codeplug.hh"
+#include "openrtx_rtxc.hh"
 #include "config.hh"
 #include "channel.hh"
 #include "contact.hh"
@@ -14,9 +15,47 @@
 
 
 OpenRTXUV390Codeplug::OpenRTXUV390Codeplug(QObject *parent)
-  : UV390Codeplug(parent)
+  : UV390Codeplug(parent), _rtxc(false)
 {
   // pass...
+}
+
+bool
+OpenRTXUV390Codeplug::hasRTXC() const {
+  const uint8_t *ptr = const_cast<OpenRTXUV390Codeplug *>(this)->data(OpenRTXRTXC::FlashAddress);
+  return OpenRTXRTXC::isContainer(ptr, OpenRTXRTXC::FlashSize);
+}
+
+void
+OpenRTXUV390Codeplug::setRTXC(bool enable) {
+  _rtxc = enable;
+}
+
+bool
+OpenRTXUV390Codeplug::rtxcEnabled() const {
+  return _rtxc;
+}
+
+bool
+OpenRTXUV390Codeplug::decode(Config *config, const ErrorStack &err) {
+  if (hasRTXC()) {
+    logInfo() << "Found native OpenRTX codeplug at "
+              << Qt::hex << OpenRTXRTXC::FlashAddress << "h.";
+    return OpenRTXRTXC::decode(data(OpenRTXRTXC::FlashAddress), OpenRTXRTXC::FlashSize, config, err);
+  }
+  return UV390Codeplug::decode(config, err);
+}
+
+bool
+OpenRTXUV390Codeplug::encode(Config *config, const Flags &flags, const ErrorStack &err) {
+  if (! _rtxc)
+    return UV390Codeplug::encode(config, flags, err);
+
+  QByteArray container;
+  if (! OpenRTXRTXC::encode(config, container, OpenRTXRTXC::FlashSize, err))
+    return false;
+  memcpy(data(OpenRTXRTXC::FlashAddress), container.constData(), container.size());
+  return true;
 }
 
 Config *

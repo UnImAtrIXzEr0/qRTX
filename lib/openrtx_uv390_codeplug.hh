@@ -21,6 +21,10 @@ class M17Contact;
  *
  * M17 contacts are stored after all DMR contacts.
  *
+ * If the firmware supports it, the channel area at 0x110000 holds a native OpenRTX codeplug
+ * instead (see @c OpenRTXRTXC). Decoding detects it, encoding writes it if enabled with
+ * @c setRTXC().
+ *
  * @ingroup uv390 */
 class OpenRTXUV390Codeplug : public UV390Codeplug
 {
@@ -37,6 +41,18 @@ public:
   explicit OpenRTXUV390Codeplug(QObject *parent = nullptr);
 
   Config *preprocess(Config *config, const ErrorStack &err=ErrorStack()) const override;
+
+  /** Decodes the native OpenRTX codeplug if present, otherwise the TyT codeplug. */
+  bool decode(Config *config, const ErrorStack &err=ErrorStack()) override;
+  /** Encodes the native OpenRTX codeplug if enabled, otherwise the TyT codeplug. */
+  bool encode(Config *config, const Flags &flags = Flags(), const ErrorStack &err=ErrorStack()) override;
+
+  /** Returns @c true if the channel area holds a valid native OpenRTX codeplug. */
+  bool hasRTXC() const;
+  /** If enabled, @c encode() writes a native OpenRTX codeplug into the channel area. */
+  void setRTXC(bool enable);
+  /** Returns @c true if @c encode() writes a native OpenRTX codeplug. */
+  bool rtxcEnabled() const;
   bool index(Config *config, Context &ctx, const ErrorStack &err=ErrorStack()) const override;
 
   bool encodeContacts(const Flags &flags, Context &ctx, const ErrorStack &err=ErrorStack()) override;
@@ -57,6 +73,10 @@ protected:
   void encodeM17Channel(ChannelElement &el, const M17Channel *chan, Context &ctx) const;
   /** Decodes an M17 channel from the given channel element. */
   M17Channel *decodeM17Channel(const ChannelElement &el) const;
+
+protected:
+  /** If @c true, encode a native OpenRTX codeplug. */
+  bool _rtxc;
 };
 
 #endif // OPENRTX_UV390_CODEPLUG_HH

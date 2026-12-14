@@ -4,6 +4,9 @@
 #include "channel.hh"
 #include "openrtx_uv390_codeplug.hh"
 #include "errorstack.hh"
+#include "openrtx_rtxc.hh"
+#include "zone.hh"
+#include <QFile>
 #include <QTest>
 
 OpenRTXUV390Test::OpenRTXUV390Test(QObject *parent)
@@ -147,6 +150,104 @@ OpenRTXUV390Test::testIgnoreStaleReferences() {
   QVERIFY(nullptr != dc->contact());
   QCOMPARE(config.scanlists()->count(), 1);
   QCOMPARE(config.scanlists()->scanlist(0)->count(), 1);
+}
+
+void
+OpenRTXUV390Test::testRTXCRoundTrip() {
+  ErrorStack err;
+  Config original;
+  if (! original.readYAML(":/data/openrtx_uv390_m17.yaml", err)) {
+    QFAIL(QString("Cannot read config: %1").arg(err.format()).toStdString().c_str());
+  }
+  FMChannel *fmOrig = original.channelList()->channel(0)->as<FMChannel>();
+  fmOrig->setRXTone(SelectiveCall(88.5));
+  fmOrig->setTXTone(SelectiveCall(123.0));
+  fmOrig->setBandwidth(FMChannel::Bandwidth::Wide);
+
+  OpenRTXUV390Codeplug codeplug;
+  codeplug.setRTXC(true);
+  Config *intermediate = codeplug.preprocess(&original, err);
+  QVERIFY(nullptr != intermediate);
+  if (! codeplug.encode(intermediate, Codeplug::Flags(), err)) {
+    QFAIL(QString("Cannot encode codeplug: %1").arg(err.format()).toStdString().c_str());
+  }
+  delete intermediate;
+  QVERIFY(codeplug.hasRTXC());
+
+  // Optionally keep the image for a check with the firmware reader
+  if (qEnvironmentVariableIsSet("RTXC_DUMP")) {
+    QFile f(qEnvironmentVariable("RTXC_DUMP"));
+    QVERIFY(f.open(QIODevice::WriteOnly));
+    f.write(codeplug.image(0).element(1).data());
+  }
+
+  Config config;
+  if (! codeplug.decode(&config, err)) {
+    QFAIL(QString("Cannot decode codeplug: %1").arg(err.format()).toStdString().c_str());
+  }
+
+  // Broadcast-free M17 contacts keep their order, the name of an M17 contact is its address
+  QCOMPARE(config.contacts()->count(), 4);
+  QVERIFY(config.contacts()->contact(0)->is<DMRContact>());
+  QCOMPARE(config.contacts()->contact(0)->as<DMRContact>()->number(), 262U);
+  QCOMPARE(config.contacts()->contact(1)->as<M17Contact>()->call(), QString("M17-DEU B"));
+  QCOMPARE(config.contacts()->contact(2)->as<M17Contact>()->call(), QString("M17-M17 C"));
+  QCOMPARE(config.contacts()->contact(3)->as<M17Contact>()->call(), QString("UNLINK"));
+
+  QCOMPARE(config.channelList()->count(), 3);
+  FMChannel *fm = config.channelList()->channel(0)->as<FMChannel>();
+  QVERIFY(nullptr != fm);
+  QCOMPARE(fm->name(), QString("FM Test"));
+  QCOMPARE(fm->rxFrequency(), Frequency::fromMHz(145.5));
+  QCOMPARE(fm->power(), Channel::Power::High);
+  QCOMPARE(fm->bandwidth(), FMChannel::Bandwidth::Wide);
+  QCOMPARE(fm->rxTone(), SelectiveCall(88.5));
+  QCOMPARE(fm->txTone(), SelectiveCall(123.0));
+
+  M17Channel *m17 = config.channelList()->channel(1)->as<M17Channel>();
+  QVERIFY(nullptr != m17);
+  QCOMPARE(m17->accessNumber(), 5U);
+  QCOMPARE(m17->power(), Channel::Power::Low);
+  QVERIFY(nullptr != m17->contact());
+  QCOMPARE(m17->contact()->call(), QString("M17-DEU B"));
+
+  DMRChannel *dmr = config.channelList()->channel(2)->as<DMRChannel>();
+  QVERIFY(nullptr != dmr);
+  QCOMPARE(dmr->txFrequency(), Frequency::fromMHz(431.9625));
+  QCOMPARE(dmr->colorCode(), 1U);
+  QCOMPARE(dmr->timeSlot(), DMRChannel::TimeSlot::TS1);
+  QVERIFY(nullptr != dmr->contact());
+
+  QCOMPARE(config.zones()->count(), 1);
+  QCOMPARE(config.zones()->zone(0)->name(), QString("Zone 1"));
+  QCOMPARE(config.zones()->zone(0)->A()->count(), 3);
+  QCOMPARE(config.zones()->zone(0)->A()->get(1)->as<Channel>(), (Channel *)m17);
+}
+
+void
+OpenRTXUV390Test::testRTXCInvalidFallsBackToTyT() {
+  ErrorStack err;
+  Config original;
+  QVERIFY(original.readYAML(":/data/openrtx_uv390_m17.yaml", err));
+  OpenRTXUV390Codeplug codeplug;
+  codeplug.setRTXC(true);
+  Config *intermediate = codeplug.preprocess(&original, err);
+  QVERIFY(codeplug.encode(intermediate, Codeplug::Flags(), err));
+  delete intermediate;
+  QVERIFY(codeplug.hasRTXC());
+
+  // A single flipped bit invalidates the CRC, the firmware then reads the TyT codeplug.
+  uint8_t *data = (uint8_t *)codeplug.image(0).element(1).data().data();
+  data[OpenRTXRTXC::ContainerHeaderSize + 100] ^= 0x01;
+  QVERIFY(! codeplug.hasRTXC());
+
+  // M17 address encoding
+  uint8_t addr[6];
+  QVERIFY(OpenRTXRTXC::encodeM17Address("DB2OE", addr));
+  QCOMPARE(OpenRTXRTXC::decodeM17Address(addr), QString("DB2OE"));
+  QVERIFY(OpenRTXRTXC::encodeM17Address("M17-DEU B", addr));
+  QCOMPARE(OpenRTXRTXC::decodeM17Address(addr), QString("M17-DEU B"));
+  QVERIFY(! OpenRTXRTXC::encodeM17Address("TOOLONGCALL", addr));
 }
 
 QTEST_GUILESS_MAIN(OpenRTXUV390Test)
