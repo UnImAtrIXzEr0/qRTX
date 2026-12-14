@@ -221,7 +221,7 @@ class M17Contact: public DigitalContact
 
 public:
   /** Empty constructor. */
-  explicit M17Contact(QObject *parent=nullptr);
+  Q_INVOKABLE explicit M17Contact(QObject *parent=nullptr);
   /** Constructor.
    * @param name Specifies the name of the contact. Can be descriptive.
    * @param ring Specifies if a call from this contact rings a bell.

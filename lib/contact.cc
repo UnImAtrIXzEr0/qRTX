@@ -319,9 +319,11 @@ M17Contact::serialize(const Context &context, const ErrorStack &err) {
 
 QString
 M17Contact::normalizeCall(const QString call) {
+  // Spaces are part of the M17 alphabet. They are needed for reflector modules, e.g.,
+  // "M17-DEU B" (module letter at the 9th position), but not at either end.
   QString tmp = call.toUpper();
-  tmp.remove(QRegularExpression("[^A-Z0-9/\\.\\-]"));
-  return tmp.mid(0, 9);
+  tmp.remove(QRegularExpression("[^A-Z0-9/\\.\\- ]"));
+  return tmp.trimmed().mid(0, 9).trimmed();
 }
 
 

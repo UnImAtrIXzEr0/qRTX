@@ -18,3 +18,6 @@ ATTRS{idVendor}=="067b" ATTRS{idProduct}=="23a3", ENV{ID_MM_DEVICE_IGNORE}="1"
 # OpenGD77 / OpenMDUV380 firmware (USB serial): keep ModemManager from probing the port, its
 # probe commands disturb the codeplug transfer.
 ATTRS{idVendor}=="1fc9" ATTRS{idProduct}=="0094", ENV{ID_MM_DEVICE_IGNORE}="1"
+
+# TYT MD-UV380/390, Retevis RT3S running OpenRTX (USB serial, flash backup & restore)
+ATTRS{idVendor}=="0483" ATTRS{idProduct}=="5740", ENV{ID_MM_DEVICE_IGNORE}="1"

@@ -16,6 +16,7 @@
 #include "openrtx_codeplug.hh"
 #include "md390_codeplug.hh"
 #include "uv390_codeplug.hh"
+#include "openrtx_uv390_codeplug.hh"
 #include "md2017_codeplug.hh"
 #include "d868uv_codeplug.hh"
 #include "d878uv_codeplug.hh"
@@ -122,6 +123,10 @@ int encodeCodeplug(QCommandLineParser &parser, QCoreApplication &app) {
     break;
   case RadioInfo::UV390:
     if (! encode<UV390Codeplug>(config, flags, parser))
+      return -1;
+    break;
+  case RadioInfo::OpenRTXUV390:
+    if (! encode<OpenRTXUV390Codeplug>(config, flags, parser))
       return -1;
     break;
   case RadioInfo::MD2017:

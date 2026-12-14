@@ -1,0 +1,335 @@
+#include "openrtx_xmodem.hh"
+#include "logger.hh"
+#include <QSerialPortInfo>
+#include <QElapsedTimer>
+#include <QtEndian>
+
+#define USB_VID 0x0483
+#define USB_PID 0x5740
+
+#define SOH 0x01
+#define STX 0x02
+#define EOT 0x04
+#define ACK 0x06
+#define NAK 0x15
+#define CAN 0x18
+#define CRC 0x43
+
+#define SECTOR_SIZE 4096
+#define BLOCK_SIZE  1024
+#define MAX_SEGMENTS 64
+/** Time to wait for the rest of a packet or a reply. */
+#define PACKET_TIMEOUT 5000
+/** Time to wait for the radio to write a block (may include a sector erase). */
+#define WRITE_TIMEOUT 15000
+#define MAX_RETRIES 10
+
+
+OpenRTXXModemInterface::OpenRTXXModemInterface(const USBDeviceDescriptor &descriptor,
+                                               const ErrorStack &err, QObject *parent)
+  : QSerialPort(parent)
+{
+  if (USBDeviceInfo::Class::Serial != descriptor.interfaceClass()) {
+    errMsg(err) << "Cannot open serial port for a non-serial descriptor: "
+                << descriptor.description();
+    return;
+  }
+  openPort(descriptor.device().toString(), err);
+}
+
+OpenRTXXModemInterface::OpenRTXXModemInterface(const QString &portName, const ErrorStack &err,
+                                               QObject *parent)
+  : QSerialPort(parent)
+{
+  openPort(portName, err);
+}
+
+USBDeviceInfo
+OpenRTXXModemInterface::interfaceInfo() {
+  return USBDeviceInfo(USBDeviceInfo::Class::Serial, USB_VID, USB_PID, false);
+}
+
+bool
+OpenRTXXModemInterface::openPort(const QString &portName, const ErrorStack &err) {
+  logDebug() << "Open serial port " << portName << ".";
+  QSerialPortInfo info(portName);
+  if (info.isNull())
+    setPortName(portName);
+  else
+    setPort(info);
+
+  if (! open(QIODevice::ReadWrite)) {
+    errMsg(err) << "Cannot open serial port " << portName << ": " << errorString() << ".";
+#ifdef Q_OS_LINUX
+    if (QSerialPort::PermissionError == error())
+      errMsg(err) << "Check the udev rules for the radio (USB 0483:5740) or add your user to the "
+                     "'dialout' group.";
+    if (QSerialPort::DeviceNotFoundError != error())
+      errMsg(err) << "If the port is busy, ModemManager may be probing it. Add a udev rule "
+                     "with ENV{ID_MM_DEVICE_IGNORE}=\"1\" for USB 0483:5740.";
+#endif
+    return false;
+  }
+
+  setBaudRate(QSerialPort::Baud115200);
+  setDataBits(QSerialPort::Data8);
+  setParity(QSerialPort::NoParity);
+  setStopBits(QSerialPort::OneStop);
+  setFlowControl(QSerialPort::NoFlowControl);
+  clear();
+  return true;
+}
+
+
+uint16_t
+OpenRTXXModemInterface::crc16(const char *data, qint64 len) {
+  uint16_t crc = 0;
+  for (qint64 i=0; i<len; i++) {
+    crc ^= uint16_t(uint8_t(data[i])) << 8;
+    for (int b=0; b<8; b++)
+      crc = (crc & 0x8000) ? ((crc << 1) ^ 0x1021) : (crc << 1);
+  }
+  return crc;
+}
+
+
+bool
+OpenRTXXModemInterface::readExact(char *data, qint64 len, int timeout, const ErrorStack &err) {
+  qint64 received = 0;
+  while (received < len) {
+    if ((0 == bytesAvailable()) && (! waitForReadyRead(timeout))) {
+      errMsg(err) << "Timeout: received " << received << " of " << len << " bytes from the radio.";
+      return false;
+    }
+    qint64 ret = read(data+received, len-received);
+    if (0 > ret) {
+      errMsg(err) << "Cannot read from serial port: " << errorString() << ".";
+      return false;
+    }
+    received += ret;
+  }
+  return true;
+}
+
+int
+OpenRTXXModemInterface::readByte(int timeout) {
+  char c;
+  if ((0 == bytesAvailable()) && (! waitForReadyRead(timeout)))
+    return -1;
+  if (1 != read(&c, 1))
+    return -1;
+  return uint8_t(c);
+}
+
+bool
+OpenRTXXModemInterface::writeAll(const QByteArray &data, const ErrorStack &err) {
+  if (data.size() != write(data)) {
+    errMsg(err) << "Cannot write to serial port: " << errorString() << ".";
+    return false;
+  }
+  while (bytesToWrite() > 0) {
+    if (! waitForBytesWritten(PACKET_TIMEOUT)) {
+      errMsg(err) << "Cannot write to serial port: Timeout.";
+      return false;
+    }
+  }
+  return true;
+}
+
+void
+OpenRTXXModemInterface::drain(int timeout) {
+  while (waitForReadyRead(timeout))
+    readAll();
+  readAll();
+}
+
+
+bool
+OpenRTXXModemInterface::readFlash(QByteArray &image, qint64 size, const Progress &progress,
+                                  int startTimeout, const ErrorStack &err)
+{
+  image.clear();
+  image.reserve(size);
+  clear();
+
+  logInfo() << "Waiting for the radio: start 'Menu > Backup & Restore > Backup' and press PTT.";
+
+  // Request the transfer (CRC mode) every second until the radio starts sending.
+  QElapsedTimer timer; timer.start();
+  int header = -1;
+  while ((SOH != header) && (STX != header)) {
+    if (timer.elapsed() > startTimeout) {
+      errMsg(err) << "The radio did not start sending. Start 'Menu > Backup & Restore > Backup' "
+                     "on the radio and press PTT.";
+      return false;
+    }
+    if (! writeAll(QByteArray(1, char(CRC)), err))
+      return false;
+    QElapsedTimer wait; wait.start();
+    while ((wait.elapsed() < 1000) && (SOH != header) && (STX != header))
+      header = readByte(1000 - wait.elapsed());
+  }
+
+  uint8_t expected = 1;
+  QByteArray block(BLOCK_SIZE, 0);
+  while (true) {
+    if (EOT == header) {
+      writeAll(QByteArray(1, char(ACK)), err);
+      break;
+    } else if (CAN == header) {
+      errMsg(err) << "The radio cancelled the transfer.";
+      return false;
+    } else if ((SOH != header) && (STX != header)) {
+      // Not a packet start: skip
+      header = readByte(PACKET_TIMEOUT);
+      if (0 > header) {
+        errMsg(err) << "Timeout while waiting for the next block from the radio.";
+        return false;
+      }
+      continue;
+    }
+
+    qint64 blockSize = (STX == header) ? 1024 : 128;
+    char seq[2], crc[2];
+    if (! readExact(seq, 2, PACKET_TIMEOUT, err))
+      return false;
+    if (! readExact(block.data(), blockSize, PACKET_TIMEOUT, err))
+      return false;
+    if (! readExact(crc, 2, PACKET_TIMEOUT, err))
+      return false;
+
+    uint16_t crcValue = (uint16_t(uint8_t(crc[0])) << 8) | uint8_t(crc[1]);
+    bool valid = (uint8_t(seq[0]) == uint8_t(~uint8_t(seq[1])))
+        && (crcValue == crc16(block.constData(), blockSize));
+
+    if (valid && (uint8_t(seq[0]) == expected)) {
+      image.append(block.constData(), blockSize);
+      expected++;
+      if (progress)
+        progress(int(qMin(image.size(), size)*100/size));
+      if (image.size() >= size) {
+        // Got everything needed: cancel the rest of the transfer.
+        writeAll(QByteArray(2, char(CAN)), err);
+        drain(500);
+        break;
+      }
+      if (! writeAll(QByteArray(1, char(ACK)), err))
+        return false;
+    } else if (valid && (uint8_t(seq[0]) == uint8_t(expected-1))) {
+      // Repeated block, our ACK got lost
+      if (! writeAll(QByteArray(1, char(ACK)), err))
+        return false;
+    } else {
+      if (! writeAll(QByteArray(1, char(NAK)), err))
+        return false;
+    }
+
+    header = readByte(PACKET_TIMEOUT);
+    if (0 > header) {
+      errMsg(err) << "Timeout while waiting for the next block from the radio.";
+      return false;
+    }
+  }
+
+  if (image.size() < size) {
+    errMsg(err) << "The radio sent only " << image.size() << " of " << size << " bytes.";
+    return false;
+  }
+  image.truncate(size);
+  return true;
+}
+
+
+bool
+OpenRTXXModemInterface::writeFlash(const QList<Segment> &segments, const Progress &progress,
+                                   int startTimeout, const ErrorStack &err)
+{
+  if (segments.isEmpty() || (segments.size() > MAX_SEGMENTS)) {
+    errMsg(err) << "Cannot write " << segments.size() << " flash segments (1-" << MAX_SEGMENTS
+                << " supported).";
+    return false;
+  }
+
+  // Assemble header block and payload
+  QByteArray header(BLOCK_SIZE, 0);
+  memcpy(header.data(), "ORTXSEG1", 8);
+  qToLittleEndian<uint32_t>(segments.size(), header.data()+8);
+  QByteArray payload;
+  for (int i=0; i<segments.size(); i++) {
+    const Segment &seg = segments.at(i);
+    if ((0 != (seg.first % SECTOR_SIZE)) || (0 != (seg.second.size() % SECTOR_SIZE))) {
+      errMsg(err) << "Flash segment at " << Qt::hex << seg.first << "h of size "
+                  << seg.second.size() << "h is not aligned to 4kB sectors.";
+      return false;
+    }
+    qToLittleEndian<uint32_t>(seg.first, header.data()+12+8*i);
+    qToLittleEndian<uint32_t>(seg.second.size(), header.data()+16+8*i);
+    payload.append(seg.second);
+  }
+  QByteArray stream = header + payload;
+  qint64 numBlocks = stream.size()/BLOCK_SIZE;
+
+  clear();
+  logInfo() << "Waiting for the radio: start 'Menu > Backup & Restore > Restore' and press PTT.";
+
+  // Wait for the radio to request the transfer
+  QElapsedTimer timer; timer.start();
+  int c = -1;
+  while (CRC != c) {
+    if (timer.elapsed() > startTimeout) {
+      errMsg(err) << "The radio did not request the data. Start 'Menu > Backup & Restore > "
+                     "Restore' on the radio and press PTT.";
+      return false;
+    }
+    c = readByte(1000);
+  }
+
+  for (qint64 b=0; b<numBlocks; b++) {
+    uint8_t seq = uint8_t(b+1);
+    QByteArray packet;
+    packet.append(char(STX));
+    packet.append(char(seq));
+    packet.append(char(~seq));
+    packet.append(stream.mid(b*BLOCK_SIZE, BLOCK_SIZE));
+    uint16_t crc = crc16(stream.constData()+b*BLOCK_SIZE, BLOCK_SIZE);
+    packet.append(char(crc >> 8));
+    packet.append(char(crc & 0xff));
+
+    bool acked = false;
+    for (int retry=0; (retry<MAX_RETRIES) && (! acked); retry++) {
+      if (! writeAll(packet, err))
+        return false;
+      // Wait for the reply, ignore repeated transfer requests
+      int reply = -1;
+      do {
+        reply = readByte(WRITE_TIMEOUT);
+      } while (CRC == reply);
+      if (ACK == reply) {
+        acked = true;
+      } else if (CAN == reply) {
+        errMsg(err) << "The radio cancelled the transfer.";
+        return false;
+      } else if (0 > reply) {
+        errMsg(err) << "Timeout while waiting for the radio to confirm block " << b << ".";
+        return false;
+      }
+    }
+    if (! acked) {
+      errMsg(err) << "The radio rejected block " << b << " " << MAX_RETRIES << " times.";
+      return false;
+    }
+    if (progress)
+      progress(int((b+1)*100/numBlocks));
+  }
+
+  // End of transmission
+  for (int retry=0; retry<MAX_RETRIES; retry++) {
+    if (! writeAll(QByteArray(1, char(EOT)), err))
+      return false;
+    if (ACK == readByte(PACKET_TIMEOUT))
+      return true;
+  }
+
+  errMsg(err) << "The radio did not confirm the end of the transfer.";
+  return false;
+}

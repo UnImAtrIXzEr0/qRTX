@@ -1,0 +1,42 @@
+radioIDs:
+  - dmr: {id: id1, name: DB2OE, number: 2621370}
+
+contacts:
+  - dmr: {id: cont1, name: DE Bundesweit, ring: false, type: GroupCall, number: 262}
+  - m17: {id: m17ref1, name: DEU B, ring: false, call: "M17-DEU B"}
+  - m17: {id: m17ref2, name: M17 C, ring: false, call: "m17-m17 c"}
+  - m17: {id: m17unlink, name: Unlink, ring: false, call: UNLINK}
+
+groupLists:
+  - {id: grp1, name: DE, contacts: [cont1]}
+
+channels:
+  - fm:
+      id: ch1
+      name: "FM Test"
+      rxFrequency: 145.500 MHz
+      txFrequency: 145.500 MHz
+      power: High
+  - m17:
+      id: ch2
+      name: "Hotspot M17"
+      rxFrequency: 430.3750 MHz
+      txFrequency: 430.3750 MHz
+      power: Low
+      accessNumber: 5
+      contact: m17ref1
+  - dmr:
+      id: ch3
+      name: "DMR Test"
+      rxFrequency: 439.5625 MHz
+      txFrequency: 431.9625 MHz
+      power: High
+      colorCode: 1
+      timeSlot: TS1
+      contact: cont1
+      groupList: grp1
+
+zones:
+  - id: zone1
+    name: Zone 1
+    A: [ch1, ch2, ch3]

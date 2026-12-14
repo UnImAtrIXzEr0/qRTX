@@ -10,8 +10,10 @@ class UV390Limits : public RadioLimits
   Q_OBJECT
 
 public:
-  /** Constructor. */
-  explicit UV390Limits(QObject *parent=nullptr);
+  /** Constructor.
+   * @param openRTX If @c true, the limits for a radio running OpenRTX are returned. That is, M17
+   *        contacts and channels are allowed in addition. */
+  explicit UV390Limits(bool openRTX=false, QObject *parent=nullptr);
 };
 
 #endif // UV390LIMITS_HH
