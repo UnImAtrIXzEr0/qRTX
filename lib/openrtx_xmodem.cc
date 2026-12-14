@@ -208,13 +208,25 @@ OpenRTXXModemInterface::drain(int timeout) {
 
 bool
 OpenRTXXModemInterface::readFlash(QByteArray &image, qint64 size, const Progress &progress,
-                                  int startTimeout, const ErrorStack &err)
+                                  int startTimeout, const ErrorStack &err, QByteArray *secRegs)
 {
   image.clear();
-  image.reserve(size);
+  if (secRegs)
+    secRegs->clear();
   clear();
 
-  int started = requestTransfer("ORTX-READ", err);
+  // Firmware listing "FULL" sends the security registers in front of the flash.
+  bool full = false;
+  if (secRegs) {
+    QStringList ident = identify().split(' ', Qt::SkipEmptyParts);
+    full = ident.contains("FULL");
+  }
+  qint64 imageSize = size;
+  if (full)
+    size += SecRegBlockSize;
+  image.reserve(size);
+
+  int started = requestTransfer(full ? "ORTX-READ-FULL" : "ORTX-READ", err);
   if (0 > started)
     return false;
   if (0 == started)
@@ -304,6 +316,12 @@ OpenRTXXModemInterface::readFlash(QByteArray &image, qint64 size, const Progress
     return false;
   }
   image.truncate(size);
+  if (full) {
+    secRegs->append(image.constData(), SecRegSize);
+    image.remove(0, SecRegBlockSize);
+    logInfo() << "Read calibration and hardware info registers (" << SecRegSize << " bytes).";
+  }
+  Q_ASSERT(image.size() == imageSize); Q_UNUSED(imageSize)
   return true;
 }
 
