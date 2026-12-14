@@ -23,7 +23,7 @@
       <string notr="true">padding:10px;border: 2px solid black; border-radius: 10px;</string>
      </property>
      <property name="text">
-      <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;&lt;span style=&quot; font-weight:600;&quot;&gt;Note:&lt;/span&gt; qdmr provides some auto-completion for channels. That is, start typing the call-sign of a repeater. After three chars are entered, a request is sent to repeaterbook.com to retrieve matching repeaters. These requests may take some time. The results are stored locally in a cache.&lt;/p&gt;&lt;p&gt;A drop-down list will appear, allowing to select a repeater. Once one repeater is selected, the RX/TX frequencies and CTCSS tones are filled in (if applicable).&lt;/p&gt;&lt;p align=&quot;right&quot;&gt;&lt;a href=&quot;#hide&quot;&gt;&lt;span style=&quot; text-decoration: underline; color:#0000ff;&quot;&gt;hide&lt;/span&gt;&lt;/a&gt;&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
+      <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;&lt;span style=&quot; font-weight:600;&quot;&gt;Note:&lt;/span&gt; qRTX provides some auto-completion for channels. That is, start typing the callsign of a repeater. After three chars are entered, a request is sent to repeaterbook.com to retrieve matching repeaters. These requests may take some time. The results are stored locally in a cache.&lt;/p&gt;&lt;p&gt;A drop-down list will appear, allowing to select a repeater. Once one repeater is selected, the RX/TX frequencies and CTCSS tones are filled in (if applicable).&lt;/p&gt;&lt;p align=&quot;right&quot;&gt;&lt;a href=&quot;#hide&quot;&gt;&lt;span style=&quot; text-decoration: underline;&quot;&gt;Hide&lt;/span&gt;&lt;/a&gt;&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
      </property>
      <property name="textFormat">
       <enum>Qt::TextFormat::RichText</enum>
@@ -73,14 +73,14 @@
             </size>
            </property>
            <property name="toolTip">
-            <string>Enter a repeater call-sign.</string>
+            <string>Enter a repeater callsign.</string>
            </property>
           </widget>
          </item>
          <item row="1" column="0">
           <widget class="QLabel" name="rxFrequencyLabel">
            <property name="text">
-            <string>Rx Frequency</string>
+            <string>RX Frequency</string>
            </property>
           </widget>
          </item>
@@ -97,7 +97,7 @@
          <item row="2" column="0">
           <widget class="QLabel" name="txFrequencyLabel">
            <property name="text">
-            <string>Tx Frequency</string>
+            <string>TX Frequency</string>
            </property>
           </widget>
          </item>
@@ -114,7 +114,7 @@
          <item row="3" column="0">
           <widget class="QLabel" name="offsetLabel">
            <property name="text">
-            <string>Tx Offset</string>
+            <string>TX Offset</string>
            </property>
           </widget>
          </item>
@@ -231,7 +231,7 @@
          <item row="5" column="0">
           <widget class="QLabel" name="txTimeoutLabel">
            <property name="text">
-            <string>Tx Timeout</string>
+            <string>TX Timeout</string>
            </property>
           </widget>
          </item>
@@ -314,7 +314,7 @@
          <item row="7" column="0">
           <widget class="QLabel" name="rxOnlyLabel">
            <property name="text">
-            <string>Rx Only</string>
+            <string>RX Only</string>
            </property>
           </widget>
          </item>

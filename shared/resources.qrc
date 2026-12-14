@@ -1,6 +1,20 @@
 <RCC>
     <qresource prefix="/icons">
-        <file alias="splash.png">logo256.png</file>
+        <file alias="splash.png">branding/splash.png</file>
+        <file alias="splash@2x.png">branding/splash@2x.png</file>
+    </qresource>
+    <qresource prefix="/branding">
+        <file alias="qrtx.svg">branding/qrtx.svg</file>
+        <file alias="qrtx-16.png">branding/qrtx-16.png</file>
+        <file alias="qrtx-24.png">branding/qrtx-24.png</file>
+        <file alias="qrtx-32.png">branding/qrtx-32.png</file>
+        <file alias="qrtx-48.png">branding/qrtx-48.png</file>
+        <file alias="qrtx-64.png">branding/qrtx-64.png</file>
+        <file alias="qrtx-128.png">branding/qrtx-128.png</file>
+        <file alias="qrtx-256.png">branding/qrtx-256.png</file>
+        <file alias="about-banner.png">branding/about-banner.png</file>
+        <file alias="about-banner@2x.png">branding/about-banner@2x.png</file>
+        <file alias="style.qss">branding/style.qss</file>
     </qresource>
     <qresource prefix="/ui">
         <file alias="aboutdialog.ui">ui/aboutdialog.ui</file>

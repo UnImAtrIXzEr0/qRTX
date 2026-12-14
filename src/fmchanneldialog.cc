@@ -33,11 +33,11 @@ FMChannelDialog::FMChannelDialog(Config *config, QWidget *parent)
 
   ui->rightForm->addRow(tr("Squelch"),
                         _squelch = new ChannelSquelchEdit(config->settings()->audio()->squelch()));
-  ui->rightForm->addRow(tr("Tx Admit"),
+  ui->rightForm->addRow(tr("TX Admit"),
                         _admit = new FMAdmitSelect());
-  ui->rightForm->addRow(tr("Rx Tone"),
+  ui->rightForm->addRow(tr("RX Tone"),
                         _rxTone = new SelectiveCallBox());
-  ui->rightForm->addRow(tr("Tx Tone"),
+  ui->rightForm->addRow(tr("TX Tone"),
                         _txTone = new SelectiveCallBox());
   ui->rightForm->addRow(tr("Bandwidth"),
                         _bandwidth = new BandwidthSelect());

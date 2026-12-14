@@ -6,6 +6,9 @@
 #include "logger.hh"
 #include "settings.hh"
 #include <QSplashScreen>
+#include <QElapsedTimer>
+#include <QTimer>
+#include <QScreen>
 
 #include <QCommandLineParser>
 
@@ -16,6 +19,15 @@ int main(int argc, char *argv[])
   Logger::get().addHandler(handler);
 
   Application app(argc, argv);
+
+  // Start-up screen, shown while the main window is created. Kept for at least a short moment,
+  // so it does not just flicker.
+  QPixmap splashImage(":/icons/splash@2x.png");
+  splashImage.setDevicePixelRatio(2);
+  auto splash = new QSplashScreen(splashImage);
+  splash->show();
+  app.processEvents();
+  QElapsedTimer splashTime; splashTime.start();
 
 
   // Parse options
@@ -50,14 +62,19 @@ int main(int argc, char *argv[])
     }
   }
 
+  // The main window is created behind the start-up screen and shown when it closes.
   auto mainWindow = app.mainWindow();
-  mainWindow->show();
-
-  Settings settings;
-  if (settings.showDisclaimer()) {
-    app.showAbout();
-    settings.setShowDisclaimer(false);
-  }
+  QTimer::singleShot(qMax(qint64(0), 1200 - splashTime.elapsed()), &app,
+                     [&app, splash, mainWindow]() {
+    mainWindow->show();
+    splash->finish(mainWindow);
+    splash->deleteLater();
+    Settings settings;
+    if (settings.showDisclaimer()) {
+      app.showAbout();
+      settings.setShowDisclaimer(false);
+    }
+  });
 
   app.exec();
 

@@ -81,6 +81,10 @@ public slots:
 private:
   /** Takes over settings and OpenRTX flash backups of an earlier install as "qdmr". */
   void migrateFromQdmr();
+  /** Sets application icon, widget style, accent colour and style sheet of qRTX. */
+  void setupLook();
+  /** Sets the document part of the main window title (file name, radio or "Untitled codeplug"). */
+  void setDocumentTitle(const QString &title);
 
 private slots:
   void onCodeplugDownloadError(Radio *radio);
@@ -96,6 +100,8 @@ private slots:
   void onPaletteChanged(const QPalette &palette);
 
 protected:
+  /** Document part of the main window title. */
+  QString _documentTitle;
   Config *_config;
   MainWindow *_mainWindow;
   QTranslator *_translator;

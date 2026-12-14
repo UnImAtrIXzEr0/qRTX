@@ -166,7 +166,7 @@ Radio::detect(const USBDeviceDescriptor &descr, const RadioInfo &force, const Er
         // The rtxlink based OpenRTX device is not implemented yet. Release the port, otherwise its
         // lock file blocks every later access from this process.
         errMsg(err) << "OpenRTX via rtxlink is not supported. For an MD-UV380/390 or RT3S running "
-                       "OpenRTX, select the radio 'MD-UV390 (OpenRTX)'.";
+                       "OpenRTX, select the radio 'MD-UV3x0 / RT3S (OpenRTX)'.";
         rtxIf->close();
         rtxIf->deleteLater();
         return nullptr; //new OpenRTX(rtxIf);

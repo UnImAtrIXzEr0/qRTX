@@ -29,7 +29,7 @@
      <item>
       <widget class="QPushButton" name="addChannel">
        <property name="text">
-        <string>Add Channel ...</string>
+        <string>Add Channel...</string>
        </property>
        <property name="shortcut">
         <string>Alt+A</string>

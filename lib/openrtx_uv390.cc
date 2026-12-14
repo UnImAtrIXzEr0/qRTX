@@ -13,7 +13,7 @@ RadioLimits *OpenRTXUV390::_limits = nullptr;
 
 
 OpenRTXUV390::OpenRTXUV390(OpenRTXXModemInterface *device, QObject *parent)
-  : Radio(parent), _name("MD-UV390 (OpenRTX)"), _dev(device), _codeplug(), _codeplugFlags(),
+  : Radio(parent), _name("MD-UV3x0 / RT3S (OpenRTX)"), _dev(device), _codeplug(), _codeplugFlags(),
     _config(nullptr), _fullBackup(false)
 {
   if (_dev)
@@ -54,12 +54,14 @@ OpenRTXUV390::codeplug() {
 RadioInfo
 OpenRTXUV390::defaultRadioInfo() {
   return RadioInfo(
-        RadioInfo::OpenRTXUV390, "openrtx-uv390", "MD-UV390 (OpenRTX)", "OpenRTX",
+        RadioInfo::OpenRTXUV390, "openrtx-uv390", "MD-UV3x0 / RT3S (OpenRTX)", "OpenRTX",
         {OpenRTXXModemInterface::interfaceInfo()},
         QList<RadioInfo>{
-          RadioInfo(RadioInfo::OpenRTXUV390, "MD-UV380 (OpenRTX)", "OpenRTX",
+          RadioInfo(RadioInfo::OpenRTXUV390, "MD-UV380", "OpenRTX",
                     {OpenRTXXModemInterface::interfaceInfo()}),
-          RadioInfo(RadioInfo::OpenRTXUV390, "RT3S (OpenRTX)", "OpenRTX",
+          RadioInfo(RadioInfo::OpenRTXUV390, "MD-UV390", "OpenRTX",
+                    {OpenRTXXModemInterface::interfaceInfo()}),
+          RadioInfo(RadioInfo::OpenRTXUV390, "RT3S", "OpenRTX",
                     {OpenRTXXModemInterface::interfaceInfo()})
         });
 }

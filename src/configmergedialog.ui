@@ -14,7 +14,7 @@
    </rect>
   </property>
   <property name="windowTitle">
-   <string>Merging codeplugs ...</string>
+   <string>Merge Codeplugs</string>
   </property>
   <property name="modal">
    <bool>true</bool>

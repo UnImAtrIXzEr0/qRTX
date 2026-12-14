@@ -332,7 +332,7 @@
           <item row="0" column="1">
            <widget class="QCheckBox" name="updateCodeplug">
             <property name="toolTip">
-             <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Update the codeplug on the radio. If not selected, the codeplug on the radio gets overridden with possibly incomplete default values.&lt;/p&gt;&lt;p&gt;&lt;br/&gt;&lt;/p&gt;&lt;p&gt;If selected, QDMR downloads the codeplug from the radio and updates only those settings specified. The remaining settings within the radio are not touched (recommended).&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
+             <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Update the codeplug on the radio. If not selected, the codeplug on the radio gets overridden with possibly incomplete default values.&lt;/p&gt;&lt;p&gt;&lt;br/&gt;&lt;/p&gt;&lt;p&gt;If selected, qRTX reads the codeplug from the radio and updates only those settings specified. The remaining settings within the radio are not touched (recommended).&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
             </property>
             <property name="text">
              <string/>
@@ -383,7 +383,7 @@
           <item row="4" column="1">
            <widget class="QCheckBox" name="ignoreVerificationWarnings">
             <property name="toolTip">
-             <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;As the communication interface to the radio is kept open after verification, time-outs may occur and the code-plug upload may fail when the verification dialog pops up. To prevent this, verification warnings can be ignored, eliminating the time-gap between verification and upload. Verification errors still prevent the upload.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
+             <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;As the communication interface to the radio is kept open after verification, time-outs may occur and the codeplug upload may fail when the verification dialog pops up. To prevent this, verification warnings can be ignored, eliminating the time-gap between verification and upload. Verification errors still prevent the upload.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
             </property>
             <property name="text">
              <string/>
@@ -433,7 +433,7 @@
           </sizepolicy>
          </property>
          <property name="title">
-          <string>Call-Sign DB</string>
+          <string>Callsign DB</string>
          </property>
          <layout class="QFormLayout" name="formLayout_4">
           <item row="0" column="0">
@@ -506,7 +506,7 @@
           <item row="3" column="1">
            <widget class="QLineEdit" name="prefixes">
             <property name="toolTip">
-             <string>If enabled, these comma separated DMR ID prefixes are used to select the call-sign DB entries.</string>
+             <string>If enabled, these comma separated DMR ID prefixes are used to select the callsign DB entries.</string>
             </property>
            </widget>
           </item>

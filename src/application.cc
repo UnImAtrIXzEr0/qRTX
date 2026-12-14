@@ -3,10 +3,14 @@
 #include <QDesktopServices>
 #include <QTranslator>
 #include <QStandardPaths>
+#include <QStyleFactory>
+#include <QTextBrowser>
+#include <QLabel>
 
 #include "chirpformat.hh"
 #include "codeplug.hh"
 #include "config.h"
+#include "build_info.h"
 #include "configmergedialog.hh"
 #include "configmergevisitor.hh"
 #include "deviceselectiondialog.hh"
@@ -65,6 +69,32 @@ Application::migrateFromQdmr() {
   }
 }
 
+void
+Application::setupLook() {
+  // Application icon from the embedded resources, so it is the same on Linux (AppImage) and
+  // Windows, independent of installed icon themes.
+  QIcon icon;
+  foreach (int size, QList<int>({16, 24, 32, 48, 64, 128, 256}))
+    icon.addFile(QString(":/branding/qrtx-%1.png").arg(size), QSize(size, size));
+  setWindowIcon(icon);
+
+  // Fusion looks the same on all platforms and follows the light/dark palette.
+  if (QStyle *style = QStyleFactory::create("Fusion"))
+    setStyle(style);
+
+  QPalette pal = palette();
+  // Selections in a calm blue-grey, the logo red is only used as a small accent (current tab).
+  pal.setColor(QPalette::Highlight, isDarkMode(pal) ? QColor(0x4f, 0x63, 0x78)
+                                                    : QColor(0x3d, 0x55, 0x6e));
+  pal.setColor(QPalette::HighlightedText, Qt::white);
+  setPalette(pal);
+
+  QFile qss(":/branding/style.qss");
+  if (qss.open(QIODevice::ReadOnly))
+    setStyleSheet(QString::fromUtf8(qss.readAll()));
+}
+
+
 Application::Application(int &argc, char *argv[])
   : QApplication(argc, argv), _config(nullptr), _mainWindow(nullptr), _translator(nullptr),
     _repeater(nullptr), _satellites(nullptr), _lastDevice()
@@ -77,6 +107,7 @@ Application::Application(int &argc, char *argv[])
   setApplicationVersion(VERSION_STRING);
   setDesktopFileName("qrtx");
   migrateFromQdmr();
+  setupLook();
 
   // open logfile
   QString logdir = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
@@ -90,13 +121,17 @@ Application::Application(int &argc, char *argv[])
   onPaletteChanged(palette());
 
   // handle translations
+  // qRTX is English only: the qdmr translations do not cover the qRTX texts and would give a
+  // mixed-language UI. Set QRTX_TRANSLATE=1 to load them anyway.
   _translator = new QTranslator(this);
-  foreach (QString language, getLanguages()) {
-    logDebug() << "Search for translation in ':/i18n/" << language << ".qm'.";
-    if (_translator->load(language, ":/i18n/", "", ".qm")) {
-      this->installTranslator(_translator);
-      logDebug() << "Installed translator for locale '" << QLocale::system().name() << "'.";
-      break;
+  if (qEnvironmentVariableIntValue("QRTX_TRANSLATE")) {
+    foreach (QString language, getLanguages()) {
+      logDebug() << "Search for translation in ':/i18n/" << language << ".qm'.";
+      if (_translator->load(language, ":/i18n/", "", ".qm")) {
+        this->installTranslator(_translator);
+        logDebug() << "Installed translator for locale '" << QLocale::system().name() << "'.";
+        break;
+      }
     }
   }
 
@@ -167,7 +202,19 @@ MainWindow *
 Application::mainWindow() {
   if (_mainWindow)
     return _mainWindow;
-  return (_mainWindow = new MainWindow(_config));
+  _mainWindow = new MainWindow(_config);
+  if (_documentTitle.isEmpty())
+    _documentTitle = tr("Untitled codeplug");
+  setDocumentTitle(_documentTitle);
+  return _mainWindow;
+}
+
+void
+Application::setDocumentTitle(const QString &title) {
+  _documentTitle = title;
+  // The application display name is appended by Qt ("<title> - qRTX").
+  if (_mainWindow)
+    _mainWindow->setWindowTitle(title + "[*]");
 }
 
 UserDatabase *
@@ -194,7 +241,7 @@ Application::satellite() const {
 void
 Application::newCodeplug() {
   if (_config->isModified()) {
-    if (QMessageBox::Ok != QMessageBox::question(0, tr("Unsaved changes to codeplug."),
+    if (QMessageBox::Ok != QMessageBox::question(0, tr("Unsaved changes to codeplug"),
                                                  tr("There are unsaved changes to the current codeplug. "
                                                     "These changes are lost if you proceed."),
                                                  QMessageBox::Cancel|QMessageBox::Ok))
@@ -203,6 +250,7 @@ Application::newCodeplug() {
 
   _config->clear();
   _config->setModified(false);
+  setDocumentTitle(tr("Untitled codeplug"));
 }
 
 
@@ -212,7 +260,7 @@ Application::loadCodeplug() {
     return;
 
   if (_config->isModified()) {
-    if (QMessageBox::Ok != QMessageBox::question(nullptr, tr("Unsaved changes to codeplug."),
+    if (QMessageBox::Ok != QMessageBox::question(nullptr, tr("Unsaved changes to codeplug"),
                                                  tr("There are unsaved changes to the current codeplug. "
                                                     "These changes are lost if you proceed."),
                                                  QMessageBox::Cancel|QMessageBox::Ok))
@@ -230,7 +278,7 @@ Application::loadCodeplug() {
 
   ErrorStack err;
   if (! loadCodeplug(filename, err)) {
-    QMessageBox::critical(nullptr, tr("Cannot read codeplug."),
+    QMessageBox::critical(nullptr, tr("Cannot read codeplug"),
                           tr("Cannot read codeplug from file '%1': %2")
                               .arg(filename).arg(err.format()));
     return;
@@ -270,6 +318,7 @@ Application::loadCodeplug(const QString &filename, const ErrorStack &err) {
     }
   }
 
+  setDocumentTitle(info.fileName());
   return true;
 }
 
@@ -288,7 +337,7 @@ Application::saveCodeplug() {
     return;
 
   if (filename.endsWith(".conf") || filename.endsWith("csv")){
-    QMessageBox::critical(nullptr, tr("Please use new YAML format."),
+    QMessageBox::critical(nullptr, tr("Please use new YAML format"),
                           tr("Saving in the old table-based conf format was disabled with 0.9.0. "
                              "Reading these files still works."));
     return;
@@ -309,6 +358,7 @@ Application::saveCodeplug() {
   QFileInfo info(filename);
   if (_config->toYAML(stream)) {
     _config->setModified(false);
+    setDocumentTitle(info.fileName());
   } else {
     QMessageBox::critical(nullptr, tr("Cannot save codeplug"),
                           tr("Cannot save codeplug to file '%1'.").arg(filename));
@@ -398,7 +448,7 @@ Application::importCodeplug() {
     }
   } else {
     QMessageBox::critical(nullptr, tr("Cannot import codeplug"),
-                          tr("Do not know, how to handle file '%1'.")
+                          tr("Unknown file type of '%1'.")
                           .arg(filename));
     return;
   }
@@ -534,7 +584,7 @@ Application::downloadCodeplug() {
     return;
 
   if (_config->isModified()) {
-    if (QMessageBox::Ok != QMessageBox::question(nullptr, tr("Unsaved changes to codeplug."),
+    if (QMessageBox::Ok != QMessageBox::question(nullptr, tr("Unsaved changes to codeplug"),
                                                  tr("There are unsaved changes to the current codeplug. "
                                                     "These changes are lost if you proceed."),
                                                  QMessageBox::Cancel|QMessageBox::Ok))
@@ -571,7 +621,7 @@ Application::fullDeviceBackup() {
     return;
 
   if (_config->isModified()) {
-    if (QMessageBox::Ok != QMessageBox::question(nullptr, tr("Unsaved changes to codeplug."),
+    if (QMessageBox::Ok != QMessageBox::question(nullptr, tr("Unsaved changes to codeplug"),
                                                  tr("There are unsaved changes to the current codeplug. "
                                                     "These changes are lost if you proceed."),
                                                  QMessageBox::Cancel|QMessageBox::Ok))
@@ -634,6 +684,7 @@ Application::onCodeplugDownloaded(Radio *radio, Codeplug *codeplug) {
   if (codeplug->decode(_config, err)) {
     _mainWindow->statusBar()->showMessage(tr("Read complete"));
     _config->setModified(false);
+    setDocumentTitle(tr("Read from %1").arg(radio->name()));
   } else {
     ErrorMessageView(err).exec();
     _config->clear();
@@ -702,45 +753,45 @@ Application::uploadCallsignDB() {
   }
 
   if (! radio->limits().hasCallSignDB()) {
-    logDebug() << "Radio " << radio->name() << " does not support call-sign DB.";
-    QMessageBox::information(nullptr, tr("Cannot write call-sign DB."),
+    logDebug() << "Radio " << radio->name() << " does not support callsign DB.";
+    QMessageBox::information(nullptr, tr("Cannot write callsign DB"),
                              tr("The detected radio '%1' does not support "
-                                "a call-sign DB.")
+                                "a callsign DB.")
                              .arg(radio->name()));
     radio->deleteLater();
     return;
   }
   if (! radio->limits().callSignDBImplemented()) {
     logDebug() << "Radio " << radio->name()
-               << " does support call-sign DB but it is not implemented yet.";
-    QMessageBox::critical(nullptr, tr("Cannot write call-sign DB."),
-                          tr("The detected radio '%1' does support a call-sign DB. "
+               << " does support callsign DB but it is not implemented yet.";
+    QMessageBox::critical(nullptr, tr("Cannot write callsign DB"),
+                          tr("The detected radio '%1' does support a callsign DB. "
                              "This feature, however, is not implemented yet.").arg(radio->name()));
     radio->deleteLater();
     return;
   }
 
-  // Sort call-sign DB w.r.t. the current DMR ID in _config
+  // Sort callsign DB w.r.t. the current DMR ID in _config
   // this is part of the "auto-selection" of calls-signs for upload
   Settings settings;
   if (settings.selectUsingUserDMRID()) {
     if (nullptr == _config->settings()->defaultId()) {
-      QMessageBox::critical(nullptr, tr("Cannot write call-sign DB."),
-                            tr("QDMR selects the call-signs to be written based on the default DMR "
+      QMessageBox::critical(nullptr, tr("Cannot write callsign DB"),
+                            tr("qRTX selects the callsigns to be written based on the default DMR "
                                "ID of the radio. No default ID set."));
       radio->deleteLater();
       return;
     }
     // Sort w.r.t users DMR ID
     unsigned id = _config->settings()->defaultId()->number();
-    logDebug() << "Sort call-signs closest to ID=" << id << ".";
+    logDebug() << "Sort callsigns closest to ID=" << id << ".";
     _users->sortUsers(id);
   } else {
     // sort w.r.t. chosen prefixes
     QSet<unsigned> ids=settings.callSignDBPrefixes(); QStringList prefs;
     foreach (unsigned pref, ids)
       prefs.append(QString::number(pref));
-    logDebug() << "Sort call-signs closest to IDs={" << prefs.join(", ") << "}.";
+    logDebug() << "Sort callsigns closest to IDs={" << prefs.join(", ") << "}.";
     _users->sortUsers(ids);
   }
 
@@ -758,10 +809,10 @@ Application::uploadCallsignDB() {
   ErrorStack err;
   css.setBlocking(false);
   if (radio->startUploadCallsignDB(_users, css, err)) {
-    logDebug() << "Start call-sign DB write...";
+    logDebug() << "Start callsign DB write...";
     _mainWindow->setEnabled(false);
     auto progress = _mainWindow->findChild<TaskProgressListView *>("progress");
-    progress->addTask(new RadioTransferTaskProgress(tr("Write call-sign db"), radio));
+    progress->addTask(new RadioTransferTaskProgress(tr("Write callsign DB"), radio));
   } else {
     ErrorMessageView(err).exec();
   }
@@ -780,7 +831,7 @@ Application::uploadSatellites() {
 
   if (! radio->limits().hasSatelliteConfig()) {
     logDebug() << "Radio " << radio->name() << " does not support satellite tracking.";
-    QMessageBox::information(nullptr, tr("Cannot write satellite config."),
+    QMessageBox::information(nullptr, tr("Cannot write satellite config"),
                              tr("The detected radio '%1' does not support satellite tracking.")
                              .arg(radio->name()));
     radio->deleteLater();
@@ -790,7 +841,7 @@ Application::uploadSatellites() {
   if (! radio->limits().satelliteConfigImplemented()) {
     logDebug() << "Radio " << radio->name()
                << " does support satellite tracking but it is not implemented yet.";
-    QMessageBox::critical(nullptr, tr("Cannot write satellite config."),
+    QMessageBox::critical(nullptr, tr("Cannot write satellite config"),
                           tr("The detected radio '%1' does support satellite tracking. "
                              "This feature, however, is not implemented yet.").arg(radio->name()));
     radio->deleteLater();
@@ -863,7 +914,6 @@ Application::showSettings() {
 
 void
 Application::showAbout() {
-
   QUiLoader loader;
   QFile uiFile("://ui/aboutdialog.ui");
   uiFile.open(QIODevice::ReadOnly);
@@ -872,19 +922,78 @@ Application::showAbout() {
   QDialog *dialog = qobject_cast<QDialog *>(obj);
   if (nullptr == dialog) return;
 
-  QTextEdit *text = dialog->findChild<QTextEdit *>("textEdit");
-  text->setHtml(text->toHtml().arg(VERSION_STRING));
+  // Banner in the style of the start-up screen.
+  if (QLabel *banner = dialog->findChild<QLabel *>("banner")) {
+    QPixmap pix(":/branding/about-banner@2x.png");
+    pix.setDevicePixelRatio(2);
+    banner->setPixmap(pix);
+    banner->setStyleSheet("background-color: #262626;");
+  }
+
+  QString version = tr("Version %1 (build %2, %3)")
+      .arg(VERSION_STRING).arg(QRTX_BUILD_STRING).arg(QRTX_BUILD_DATE);
+
+  if (QTextBrowser *about = dialog->findChild<QTextBrowser *>("aboutText")) {
+    about->setHtml(tr(
+      "<p><b>qRTX</b> &ndash; codeplug programming and backup for radios running OpenRTX<br/>"
+      "%1</p>"
+      "<p>qRTX programs the TYT MD-UV380/MD-UV390 and the Retevis RT3S (MD-UV3x0 family) "
+      "running the OpenRTX firmware, DB2OE edition.</p>"
+      "<ul>"
+      "<li>Read and write the codeplug over USB.</li>"
+      "<li>Native OpenRTX codeplug format (RTXC): FM and M17 channels, M17 contacts and "
+      "zones, which the radio shows as banks.</li>"
+      "<li>Full device backup: complete flash memory and calibration data.</li>"
+      "<li>Edit, save and import codeplugs as YAML files.</li>"
+      "</ul>"
+      "<p>Before writing to a radio for the first time, create a full device backup "
+      "(<i>Radio &gt; Full Device Backup</i>).</p>"
+      "<p><b>DB2OE edition</b> maintained by Dennis, DB2OE<br/>"
+      "<a href=\"https://github.com/UnImAtrIXzEr0/qdmr\">github.com/UnImAtrIXzEr0/qdmr</a> "
+      "&middot; Firmware: "
+      "<a href=\"https://github.com/UnImAtrIXzEr0/OpenRTX\">github.com/UnImAtrIXzEr0/OpenRTX</a></p>")
+      .arg(version));
+  }
+
+  if (QTextBrowser *license = dialog->findChild<QTextBrowser *>("licenseText")) {
+    license->setHtml(tr(
+      "<p>qRTX is a fork of <b>qdmr</b>, the codeplug programming tool for DMR radios written by "
+      "<b>Hannes Matuschek, DM3MAT</b>. Almost all of qRTX is his work and the work of the qdmr "
+      "contributors; the DB2OE edition adds support for radios running OpenRTX.<br/>"
+      "qdmr: <a href=\"https://github.com/hmatuschek/qdmr\">github.com/hmatuschek/qdmr</a> "
+      "&middot; Manual: <a href=\"https://static.dm3mat.de/qdmr/manual/\">static.dm3mat.de/qdmr/manual</a></p>"
+      "<p>Copyright &copy; Hannes Matuschek, DM3MAT, and the qdmr contributors.<br/>"
+      "OpenRTX additions copyright &copy; 2026 Dennis, DB2OE.</p>"
+      "<p>qRTX is not an official qdmr or OpenRTX release and is not endorsed by their authors. "
+      "Please report problems with qRTX to the DB2OE edition, not to the qdmr project.</p>"
+      "<p>This program is free software: you can redistribute it and/or modify it under the "
+      "terms of the GNU General Public License as published by the Free Software Foundation, "
+      "either version 3 of the License, or (at your option) any later version.</p>"
+      "<p>This program is distributed in the hope that it will be useful, but WITHOUT ANY "
+      "WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A "
+      "PARTICULAR PURPOSE. See the GNU General Public License for more details.</p>"
+      "<p>You should have received a copy of the GNU General Public License along with this "
+      "program. If not, see <a href=\"https://www.gnu.org/licenses/\">www.gnu.org/licenses</a>.</p>"
+      "<p>The source code of this version is available at "
+      "<a href=\"https://github.com/UnImAtrIXzEr0/qdmr\">github.com/UnImAtrIXzEr0/qdmr</a>.</p>"));
+  }
 
   QTreeWidget *radioTab = dialog->findChild<QTreeWidget *>("radioTable");
   radioTab->setColumnCount(1);
 
   QHash<QString, QTreeWidgetItem*> items;
   foreach (RadioInfo radio, RadioInfo::allRadios(false)) {
+    // The rtxlink based OpenRTX device is not implemented (see Radio::detect), do not list it.
+    if (RadioInfo::OpenRTX == radio.id())
+      continue;
     if (! items.contains(radio.manufacturer()))
       items.insert(radio.manufacturer(),
                    new QTreeWidgetItem(QStringList(radio.manufacturer())));
     items[radio.manufacturer()]->addChild(
           new QTreeWidgetItem(QStringList(radio.name())));
+    // The name of the OpenRTX MD-UV3x0 already covers its variants, no alias entries needed.
+    if (RadioInfo::OpenRTXUV390 == radio.id())
+      continue;
     foreach (RadioInfo alias, radio.alias()) {
       if (! items.contains(alias.manufacturer()))
         items.insert(alias.manufacturer(),
@@ -896,6 +1005,13 @@ Application::showAbout() {
   }
   radioTab->insertTopLevelItems(0, items.values());
   radioTab->sortByColumn(0, Qt::AscendingOrder);
+  // Radios running OpenRTX are what qRTX is made for, show them first and expanded.
+  if (items.contains("OpenRTX")) {
+    QTreeWidgetItem *ortx = items["OpenRTX"];
+    radioTab->takeTopLevelItem(radioTab->indexOfTopLevelItem(ortx));
+    radioTab->insertTopLevelItem(0, ortx);
+    ortx->setExpanded(true);
+  }
 
   connect(dialog, &QDialog::finished, dialog, &QObject::deleteLater);
   dialog->open();

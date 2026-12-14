@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="620" height="150" viewBox="0 0 620 150">
+  <defs>
+    <radialGradient id="vig" cx="40%" cy="35%" r="90%">
+      <stop offset="0" stop-color="#a3a3a3"/>
+      <stop offset="0.45" stop-color="#787878"/>
+      <stop offset="1" stop-color="#262626"/>
+    </radialGradient>
+  </defs>
+  <rect width="620" height="150" fill="url(#vig)"/>
+  <image x="34" y="17" width="116" height="116" xlink:href="qrtx.svg"/>
+  <g font-family="DejaVu Sans">
+    <g font-size="76" font-weight="bold" font-style="oblique" letter-spacing="-2">
+      <text x="178" y="92" fill="#3a3a3a" opacity="0.6">qRTX</text>
+      <text x="174" y="88"><tspan fill="#000">q</tspan><tspan fill="#ff1a1a">RTX</tspan></text>
+    </g>
+    <text x="178" y="118" font-size="17" fill="#111">Codeplug programming for OpenRTX</text>
+  </g>
+</svg>

@@ -37,6 +37,18 @@ MainWindow::MainWindow(Config *config, QWidget *parent)
   progress->setObjectName("progress");
   ui->statusbar->addPermanentWidget(progress);
 
+  // Short labels for the toolbar, the menus show the full text.
+  ui->actionNewCodeplug->setIconText(tr("New"));
+  ui->actionOpenCodeplug->setIconText(tr("Open"));
+  ui->actionSaveCodeplug->setIconText(tr("Save"));
+  ui->actionDownload->setIconText(tr("Read"));
+  ui->actionUpload->setIconText(tr("Write"));
+  ui->actionVerifyCodeplug->setIconText(tr("Verify"));
+  ui->actionSettings->setIconText(tr("Settings"));
+  ui->toolBar->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
+  ui->toolBar->setIconSize(QSize(24, 24));
+  ui->toolBar->setMovable(false);
+
   ui->actionExportToCHIRP->setIcon(QIcon::fromTheme("document-export"));
   ui->actionImport->setIcon(QIcon::fromTheme("document-import"));
 
@@ -97,31 +109,25 @@ MainWindow::MainWindow(Config *config, QWidget *parent)
   connect(ui->actionUpload, SIGNAL(triggered()), app, SLOT(uploadCodeplug()));
   connect(ui->actionWriteSatellites, SIGNAL(triggered()), app, SLOT(uploadSatellites()));
 
-  // Wire-up "General Settings" view
-  _generalSettings = new GeneralSettingsView(config);
-  ui->tabs->addTab(_generalSettings, tr("Settings"));
-
-  // Wire-up "Radio IDs" view
+  /* Tab order follows the menu logic of the OpenRTX firmware (DB2OE edition): frequently used
+   * items first (channels, zones = banks on the radio, contacts), then positioning, radio IDs and
+   * settings. Items OpenRTX does not use (group lists, scan lists, roaming) and the raw extension
+   * editor come last. */
+  ui->tabs->addTab(new ChannelListView(config), tr("Channels"));
+  ui->tabs->addTab(new ZoneListView(config), tr("Zones"));
+  ui->tabs->setTabToolTip(ui->tabs->count()-1,
+                          tr("Zones are written as banks to radios running OpenRTX."));
+  ui->tabs->addTab(new ContactListView(config), tr("Contacts"));
+  ui->tabs->addTab(new PositioningSystemListView(config), tr("GPS/APRS"));
   _radioIdTab = new RadioIDListView(config);
   ui->tabs->addTab(_radioIdTab, tr("Radio IDs"));
-  // Wire-up "Contact List" view
-  ui->tabs->addTab(new ContactListView(config), tr("Contacts"));
-  // Wire-up "RX Group List" view
+  _generalSettings = new GeneralSettingsView(config);
+  ui->tabs->addTab(_generalSettings, tr("Settings"));
   ui->tabs->addTab(new GroupListsView(config), tr("Group Lists"));
-  // Wire-up "Channel List" view
-  ui->tabs->addTab(new ChannelListView(config), tr("Channels"));
-  // Wire-up "Zone List" view
-  ui->tabs->addTab(new ZoneListView(config), tr("Zones"));
-  // Wire-up "Scan List" view
   ui->tabs->addTab(new ScanListsView(config), tr("Scan Lists"));
-  // Wire-up "GPS System List" view
-  ui->tabs->addTab(new PositioningSystemListView(config), tr("GPS/APRS"));
-  // Wire-up "Roaming Zone List" view
   ui->tabs->addTab(new RoamingChannelListView(config), tr("Roaming Channels"));
-  // Wire-up "Roaming Zone List" view
   _roamingZoneList = new RoamingZoneListView(config);
   ui->tabs->addTab(_roamingZoneList, tr("Roaming Zones"));
-  // Wire-up "extension view" for direct editing
   _extensionView = new ExtensionView();
   _extensionView->setObject(config, config);
   ui->tabs->addTab(_extensionView, tr("Extensions"));

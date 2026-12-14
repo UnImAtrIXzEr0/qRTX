@@ -1,3 +1,19 @@
+# Build identification for the About dialog: git revision of the source tree (if available).
+set(QRTX_BUILD_STRING "unknown")
+find_package(Git QUIET)
+if (GIT_FOUND AND EXISTS "${PROJECT_SOURCE_DIR}/.git")
+  execute_process(COMMAND "${GIT_EXECUTABLE}" -c "safe.directory=${PROJECT_SOURCE_DIR}"
+                          describe --always --dirty --abbrev=7
+                  WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
+                  OUTPUT_VARIABLE QRTX_BUILD_STRING OUTPUT_STRIP_TRAILING_WHITESPACE
+                  ERROR_QUIET)
+  if (NOT QRTX_BUILD_STRING)
+    set(QRTX_BUILD_STRING "unknown")
+  endif()
+endif()
+string(TIMESTAMP QRTX_BUILD_DATE "%Y-%m-%d")
+configure_file(build_info.h.in "${CMAKE_CURRENT_BINARY_DIR}/build_info.h")
+
 qt6_add_resources(qdmr_RCC_SOURCES ../shared/resources.qrc)
 
 qt6_add_executable(qdmr WIN32
@@ -141,6 +157,13 @@ if (UNIX AND APPLE AND INSTALL_BUNDLE)
 		MACOSX_BUNDLE_SHORT_VERSION_STRING "${CMAKE_PROJECT_VERSION_MAJOR}.${CMAKE_PROJECT_VERSION_MINOR}"
     RESOURCE "${CMAKE_SOURCE_DIR}/dist/macosx/qdmr.icns" ${qdmr_QM_FILES})
 endif(UNIX AND APPLE AND INSTALL_BUNDLE)
+
+if (WIN32)
+  # Icon and version information of qrtx.exe
+  set(QRTX_ICO_FILE "${PROJECT_SOURCE_DIR}/shared/branding/qrtx.ico")
+  configure_file(qrtx.rc.in "${CMAKE_CURRENT_BINARY_DIR}/qrtx.rc")
+  target_sources(qdmr PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/qrtx.rc")
+endif()
 
 target_link_libraries(qdmr PRIVATE Qt6::Core Qt6::Widgets Qt6::Network Qt6::Positioning Qt6::UiTools
   Qt6::Concurrent Qt6::Multimedia ${LIBUSB_1_LIBS} libdmrconf)

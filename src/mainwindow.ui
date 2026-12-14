@@ -17,10 +17,7 @@
    </size>
   </property>
   <property name="windowTitle">
-   <string notr="true">qRTX [*]</string>
-  </property>
-  <property name="windowIcon">
-   <iconset theme="qrtx"/>
+   <string notr="true">Codeplug [*]</string>
   </property>
   <property name="documentMode">
    <bool>true</bool>
@@ -71,39 +68,44 @@
    </property>
    <widget class="QMenu" name="menuFile">
     <property name="title">
-     <string>File</string>
+     <string>&amp;File</string>
     </property>
     <addaction name="actionNewCodeplug"/>
     <addaction name="actionOpenCodeplug"/>
     <addaction name="actionSaveCodeplug"/>
-    <addaction name="actionExportToCHIRP"/>
+    <addaction name="separator"/>
     <addaction name="actionImport"/>
+    <addaction name="actionExportToCHIRP"/>
+    <addaction name="separator"/>
+    <addaction name="actionSettings"/>
     <addaction name="separator"/>
     <addaction name="actionQuit"/>
    </widget>
    <widget class="QMenu" name="menuDevice">
     <property name="title">
-     <string>Device</string>
+     <string>&amp;Radio</string>
     </property>
-    <addaction name="actionDetectDevice"/>
-    <addaction name="actionVerifyCodeplug"/>
-    <addaction name="separator"/>
     <addaction name="actionDownload"/>
     <addaction name="actionUpload"/>
+    <addaction name="actionVerifyCodeplug"/>
+    <addaction name="separator"/>
     <addaction name="actionFullBackup"/>
+    <addaction name="actionDetectDevice"/>
+    <addaction name="separator"/>
     <addaction name="actionUploadCallsignDB"/>
     <addaction name="actionWriteSatellites"/>
    </widget>
    <widget class="QMenu" name="menuHelp">
     <property name="title">
-     <string>Help</string>
+     <string>&amp;Help</string>
     </property>
-    <addaction name="actionAbout"/>
     <addaction name="actionHelp"/>
+    <addaction name="separator"/>
+    <addaction name="actionAbout"/>
    </widget>
    <widget class="QMenu" name="menuDatabases">
     <property name="title">
-     <string>Databases</string>
+     <string>&amp;Databases</string>
     </property>
     <addaction name="actionRefreshCallsignDB"/>
     <addaction name="actionRefreshTalkgroupDB"/>
@@ -137,26 +139,21 @@
    <addaction name="actionOpenCodeplug"/>
    <addaction name="actionSaveCodeplug"/>
    <addaction name="separator"/>
-   <addaction name="actionDetectDevice"/>
-   <addaction name="actionVerifyCodeplug"/>
    <addaction name="actionDownload"/>
    <addaction name="actionUpload"/>
-   <addaction name="actionUploadCallsignDB"/>
-   <addaction name="actionWriteSatellites"/>
+   <addaction name="actionVerifyCodeplug"/>
    <addaction name="separator"/>
    <addaction name="actionSettings"/>
-   <addaction name="actionAbout"/>
-   <addaction name="actionHelp"/>
   </widget>
   <action name="actionNewCodeplug">
    <property name="icon">
     <iconset theme="document-new"/>
    </property>
    <property name="text">
-    <string>New</string>
+    <string>&amp;New Codeplug</string>
    </property>
    <property name="toolTip">
-    <string>Creates a new Codeplug.</string>
+    <string>Create a new, empty codeplug.</string>
    </property>
    <property name="shortcut">
     <string>Ctrl+N</string>
@@ -167,10 +164,10 @@
     <iconset theme="document-open"/>
    </property>
    <property name="text">
-    <string>Open ...</string>
+    <string>&amp;Open...</string>
    </property>
    <property name="toolTip">
-    <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Imports a codeplug from &amp;quot;conf&amp;quot; files.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
+    <string>Open a codeplug file (YAML).</string>
    </property>
    <property name="shortcut">
     <string>Ctrl+O</string>
@@ -181,10 +178,10 @@
     <iconset theme="document-save-as"/>
    </property>
    <property name="text">
-    <string>Save ...</string>
+    <string>&amp;Save As...</string>
    </property>
    <property name="toolTip">
-    <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Saves the codeplug in a &amp;quot;conf&amp;quot; file.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
+    <string>Save the codeplug to a file (YAML).</string>
    </property>
    <property name="shortcut">
     <string>Ctrl+S</string>
@@ -195,10 +192,10 @@
     <iconset theme="application-exit"/>
    </property>
    <property name="text">
-    <string>Quit</string>
+    <string>&amp;Quit</string>
    </property>
    <property name="toolTip">
-    <string>Quits the application.</string>
+    <string>Quit qRTX.</string>
    </property>
    <property name="shortcut">
     <string>Ctrl+Q</string>
@@ -209,10 +206,10 @@
     <iconset theme="device-search"/>
    </property>
    <property name="text">
-    <string>Detect</string>
+    <string>&amp;Detect Radio</string>
    </property>
    <property name="toolTip">
-    <string>Detect connected radios.</string>
+    <string>Detect the connected radio.</string>
    </property>
   </action>
   <action name="actionVerifyCodeplug">
@@ -220,10 +217,10 @@
     <iconset theme="document-verify"/>
    </property>
    <property name="text">
-    <string>Verify</string>
+    <string>&amp;Verify</string>
    </property>
    <property name="toolTip">
-    <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Verifies the current codeplug with connected radios.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
+    <string>Compare the codeplug with the one on the radio.</string>
    </property>
    <property name="shortcut">
     <string>Ctrl+R</string>
@@ -234,10 +231,10 @@
     <iconset theme="device-read"/>
    </property>
    <property name="text">
-    <string>Read</string>
+    <string>&amp;Read from Radio</string>
    </property>
    <property name="toolTip">
-    <string>Reads a codeplug from connected radios.</string>
+    <string>Read the codeplug from the radio.</string>
    </property>
   </action>
   <action name="actionFullBackup">
@@ -245,10 +242,10 @@
     <iconset theme="document-save"/>
    </property>
    <property name="text">
-    <string>Full device backup</string>
+    <string>&amp;Full Device Backup...</string>
    </property>
    <property name="toolTip">
-    <string>Saves the complete flash and the calibration data of a radio running OpenRTX. The backup can only be restored, not edited.</string>
+    <string>Save the complete flash and the calibration data of a radio running OpenRTX. The backup can be restored, but not edited.</string>
    </property>
   </action>
   <action name="actionUpload">
@@ -256,10 +253,10 @@
     <iconset theme="device-write"/>
    </property>
    <property name="text">
-    <string>Write</string>
+    <string>&amp;Write to Radio</string>
    </property>
    <property name="toolTip">
-    <string>Writes the codeplug to the connected radio.</string>
+    <string>Write the codeplug to the radio.</string>
    </property>
   </action>
   <action name="actionAbout">
@@ -267,7 +264,7 @@
     <iconset theme="help-about"/>
    </property>
    <property name="text">
-    <string>About qRTX</string>
+    <string>&amp;About qRTX</string>
    </property>
   </action>
   <action name="actionHelp">
@@ -275,10 +272,10 @@
     <iconset theme="help-contents"/>
    </property>
    <property name="text">
-    <string>Help</string>
+    <string>qdmr &amp;Manual (Online)</string>
    </property>
    <property name="toolTip">
-    <string>Read the handbook.</string>
+    <string>Open the qdmr user manual in the web browser. Most of it also applies to qRTX.</string>
    </property>
    <property name="shortcut">
     <string>F1</string>
@@ -289,10 +286,10 @@
     <iconset theme="application-settings"/>
    </property>
    <property name="text">
-    <string>Settings</string>
+    <string>Se&amp;ttings...</string>
    </property>
    <property name="toolTip">
-    <string>Shows settings dialog</string>
+    <string>Open the qRTX settings.</string>
    </property>
   </action>
   <action name="actionUploadCallsignDB">
@@ -300,18 +297,18 @@
     <iconset theme="device-write-callsign"/>
    </property>
    <property name="text">
-    <string>Write Callsign DB</string>
+    <string>Write &amp;Callsign DB</string>
    </property>
    <property name="toolTip">
-    <string>Writes call-sign DB to radio.</string>
+    <string>Write the callsign database to the radio (DMR radios only).</string>
    </property>
   </action>
   <action name="actionRefreshCallsignDB">
    <property name="text">
-    <string>Refresh Callsign DB</string>
+    <string>Update &amp;Callsign DB</string>
    </property>
    <property name="toolTip">
-    <string>Refreshes the downloaded callsign DB</string>
+    <string>Download the current callsign database.</string>
    </property>
   </action>
   <action name="actionRefreshTalkgroupDB">
@@ -319,34 +316,34 @@
     <iconset theme="document-download"/>
    </property>
    <property name="text">
-    <string>Refresh Talkgroup DB</string>
+    <string>Update &amp;Talk Group DB</string>
    </property>
    <property name="toolTip">
-    <string>Refreshes the downloaded talkgroup DB</string>
+    <string>Download the current talk group database.</string>
    </property>
   </action>
   <action name="actionExportToCHIRP">
    <property name="text">
-    <string>Export to CHIRP ...</string>
+    <string>&amp;Export to CHIRP...</string>
    </property>
    <property name="toolTip">
-    <string>Exports all FM channels to CHIRP CSV.</string>
+    <string>Export all FM channels as a CHIRP CSV file.</string>
    </property>
   </action>
   <action name="actionImport">
    <property name="text">
-    <string>Import ...</string>
+    <string>&amp;Import...</string>
    </property>
    <property name="toolTip">
-    <string>Imports and merges a codeplug into the current one.</string>
+    <string>Import a codeplug and merge it into the current one.</string>
    </property>
   </action>
   <action name="actionRefreshOrbitalElements">
    <property name="text">
-    <string>Refresh Orbital Elements</string>
+    <string>Update &amp;Orbital Elements</string>
    </property>
    <property name="toolTip">
-    <string>Refreshes the orbital elements.</string>
+    <string>Download the current orbital elements.</string>
    </property>
    <property name="visible">
     <bool>true</bool>
@@ -354,10 +351,10 @@
   </action>
   <action name="actionEditSatellites">
    <property name="text">
-    <string>Edit Satellites ...</string>
+    <string>&amp;Edit Satellites...</string>
    </property>
    <property name="toolTip">
-    <string>Opens an editor to edit your satellite database.</string>
+    <string>Edit the satellite database.</string>
    </property>
    <property name="visible">
     <bool>true</bool>
@@ -365,10 +362,10 @@
   </action>
   <action name="actionWriteSatellites">
    <property name="text">
-    <string>Write satellites</string>
+    <string>Write &amp;Satellites</string>
    </property>
    <property name="toolTip">
-    <string>Writes the orbital elements and transponder information onto the connected device.</string>
+    <string>Write orbital elements and transponders to the radio (not supported by OpenRTX).</string>
    </property>
    <property name="visible">
     <bool>true</bool>

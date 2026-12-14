@@ -52,7 +52,7 @@ M17ChannelDialog::M17ChannelDialog(Config *config, QWidget *parent)
   ui->rightForm->addRow(tr("Access number"),
                         _access = new QSpinBox());
   _access->setRange(0,15);
-  ui->rightForm->addRow(tr("Tx contact"),
+  ui->rightForm->addRow(tr("TX Contact"),
                         _contact = new M17ContactSelect(config));
   ui->rightForm->addRow(tr("Send position"),
                         _aprs = new QCheckBox(""));

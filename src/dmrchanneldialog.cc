@@ -36,7 +36,7 @@ DMRChannelDialog::DMRChannelDialog(Config *config, QWidget *parent)
 
   ui->rightForm->addRow(tr("Radio Id"),
                         _dmrId = new DMRIdSelect(config));
-  ui->rightForm->addRow(tr("Tx Admit"),
+  ui->rightForm->addRow(tr("TX Admit"),
                         _admit = new DMRAdmitSelect());
   ui->rightForm->addRow(tr("Color-code"),
                         _colorcode = new QSpinBox());
@@ -45,7 +45,7 @@ DMRChannelDialog::DMRChannelDialog(Config *config, QWidget *parent)
                         _timeSlot = new TimeslotSelect());
   ui->rightForm->addRow(tr("Group list"),
                         _groupList = new RXGroupListBox(config->rxGroupLists()));
-  ui->rightForm->addRow(tr("Tx Contact"),
+  ui->rightForm->addRow(tr("TX Contact"),
                         _contact = new DMRContactSelect(config));
   ui->rightForm->addRow(tr("APRS"),
                         _aprs = new APRSSelect(config));

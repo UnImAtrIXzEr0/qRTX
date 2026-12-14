@@ -279,6 +279,8 @@ ChannelListWrapper::data(const QModelIndex &index, int role) const {
       return tr("FM");
     else if (channel->is<AMChannel>())
       return tr("AM");
+    else if (channel->is<M17Channel>())
+      return tr("M17");
     else
       return channel->metaObject()->className();
   case 1:
@@ -473,13 +475,13 @@ ChannelListWrapper::headerData(int section, Qt::Orientation orientation, int rol
   switch (section) {
   case 0: return tr("Type");
   case 1: return tr("Name");
-  case 2: return tr("Rx Frequency");
-  case 3: return tr("Tx Frequency");
+  case 2: return tr("RX Frequency");
+  case 3: return tr("TX Frequency");
   case 4: return tr("Power");
   case 5: return tr("Timeout");
-  case 6: return tr("Rx Only");
+  case 6: return tr("RX Only");
   case 7: return tr("Admit");
-  case 8: return tr("Scanlist");
+  case 8: return tr("Scan List");
   case 9: return tr("Zones");
   case 10: return tr("CC");
   case 11: return tr("TS");
@@ -489,8 +491,8 @@ ChannelListWrapper::headerData(int section, Qt::Orientation orientation, int rol
   case 15: return tr("GPS/APRS");
   case 16: return tr("Roaming");
   case 17: return tr("Squelch");
-  case 18: return tr("Rx Tone");
-  case 19: return tr("Tx Tone");
+  case 18: return tr("RX Tone");
+  case 19: return tr("TX Tone");
   case 20: return tr("Bandwidth");
   case 21: return tr("Extensions");
     default:

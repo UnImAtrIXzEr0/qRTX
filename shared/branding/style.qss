@@ -1,0 +1,47 @@
+/* qRTX look: Fusion style with a few restrained adjustments.
+ * Only palette() colours plus one accent, so light and dark mode both work. */
+
+QTabWidget::pane {
+  border: 1px solid palette(mid);
+  top: -1px;
+}
+
+QTabBar::tab {
+  padding: 6px 14px;
+  margin-right: 1px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+}
+
+QTabBar::tab:selected {
+  border-bottom: 2px solid #c8161d;
+}
+
+QTabBar::tab:hover:!selected {
+  background: palette(midlight);
+}
+
+QToolBar {
+  border: none;
+  border-bottom: 1px solid palette(mid);
+  padding: 2px 4px;
+  spacing: 2px;
+}
+
+QToolBar QToolButton {
+  padding: 3px 8px;
+  border-radius: 3px;
+}
+
+QToolBar QToolButton:hover {
+  background: palette(midlight);
+}
+
+QToolBar QToolButton:pressed {
+  background: palette(mid);
+}
+
+QStatusBar {
+  border-top: 1px solid palette(mid);
+}

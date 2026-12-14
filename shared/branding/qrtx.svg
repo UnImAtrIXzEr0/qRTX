@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <defs>
+    <radialGradient id="vig" cx="50%" cy="42%" r="72%">
+      <stop offset="0" stop-color="#a0a0a0"/>
+      <stop offset="0.5" stop-color="#737373"/>
+      <stop offset="1" stop-color="#2b2b2b"/>
+    </radialGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.45"/>
+      <stop offset="1" stop-color="#000000" stop-opacity="0.45"/>
+    </linearGradient>
+    <g id="glyph">
+      <!-- "q": bowl + stem -->
+      <path fill-rule="evenodd" d="M104 70 a50 50 0 1 0 0.01 0 z M104 98 a22 22 0 1 1 -0.01 0 z"/>
+      <rect x="132" y="70" width="28" height="150" rx="3"/>
+    </g>
+    <g id="bars">
+      <rect x="174" y="132" width="20" height="58" rx="2"/>
+      <rect x="202" y="96" width="20" height="94" rx="2"/>
+    </g>
+  </defs>
+  <rect x="8" y="8" width="240" height="240" rx="46" fill="url(#vig)"/>
+  <rect x="9.5" y="9.5" width="237" height="237" rx="44.5" fill="none" stroke="url(#rim)" stroke-width="3"/>
+  <g transform="translate(-6,0) skewX(-14) translate(30,0)">
+    <g transform="translate(5,5)" fill="#2a2a2a" opacity="0.5"><use href="#glyph"/><use href="#bars"/></g>
+    <use href="#glyph" fill="#000000"/>
+    <use href="#bars" fill="#ff1a1a"/>
+  </g>
+</svg>
