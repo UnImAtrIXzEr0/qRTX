@@ -11,6 +11,8 @@ public:
   explicit OpenRTXUV390Test(QObject *parent = nullptr);
 
 private slots:
+  void testRadioCompatibility();
+  void testWritableAreas();
   void testBasicConfigEncoding();
   void testM17RoundTrip();
   void testSkipUnsupportedChannelMode();

@@ -6,6 +6,8 @@
 #include "errorstack.hh"
 #include "openrtx_rtxc.hh"
 #include "openrtx_cleanup.hh"
+#include "openrtx_xmodem.hh"
+#include "tyt_firmware_flasher.hh"
 #include <QtEndian>
 #include "zone.hh"
 #include <QFile>
@@ -320,6 +322,38 @@ OpenRTXUV390Test::testLegacyCleanupPlan() {
   QCOMPARE(uint8_t(cleaned.at(0xfa0000)), uint8_t(0x77));
   foreach (const OpenRTXCleanup::Range &r, cleanup.ranges())
     QVERIFY((r.first + r.second) <= OpenRTXCleanup::DeviceMemoryStart);
+}
+
+void
+OpenRTXUV390Test::testRadioCompatibility() {
+  typedef OpenRTXXModemInterface::Compatibility C;
+  QCOMPARE(OpenRTXXModemInterface::compatibility(""), C::NoAnswer);
+  QCOMPARE(OpenRTXXModemInterface::compatibility("OpenRTX MD-UV3x0 c0a9c3ef ORTXSEG1 FULL WL RTXC FW SET"),
+           C::Supported);
+  QCOMPARE(OpenRTXXModemInterface::compatibility("OpenRTX MD-UV3x0 abc ORTXSEG1"), C::FirmwareTooOld);
+  QCOMPARE(OpenRTXXModemInterface::compatibility("OpenRTX MD-UV3x0 abc"), C::FirmwareTooOld);
+  QCOMPARE(OpenRTXXModemInterface::compatibility("OpenRTX DM-1701 abc ORTXSEG1 FULL WL"), C::OtherDevice);
+  QCOMPARE(OpenRTXXModemInterface::compatibility("OpenRTX MD-3x0 abc ORTXSEG1 FULL WL"), C::OtherDevice);
+  QCOMPARE(OpenRTXXModemInterface::compatibility("MMDVM 20240101"), C::OtherDevice);
+
+  QVERIFY(TyTFirmwareFlasher::isSupportedModel("MD-UV380"));
+  QVERIFY(TyTFirmwareFlasher::isSupportedModel("MD-UV390"));
+  QVERIFY(! TyTFirmwareFlasher::isSupportedModel("DM-1701"));
+  QVERIFY(! TyTFirmwareFlasher::isSupportedModel("MD9600"));
+  QVERIFY(! TyTFirmwareFlasher::isSupportedModel(""));
+}
+
+void
+OpenRTXUV390Test::testWritableAreas() {
+  QVERIFY(OpenRTXXModemInterface::isWritableArea(0x110000, 0x90000));
+  QVERIFY(OpenRTXXModemInterface::isWritableArea(0x2000, 0x3E000));
+  QVERIFY(OpenRTXXModemInterface::isWritableArea(0x200000, 0xDA0000));
+  QVERIFY(! OpenRTXXModemInterface::isWritableArea(0x0, 0x1000));          // TyT header
+  QVERIFY(! OpenRTXXModemInterface::isWritableArea(0x3F000, 0x2000));      // crosses 0x40000
+  QVERIFY(! OpenRTXXModemInterface::isWritableArea(0x19F000, 0x2000));     // crosses 0x1A0000
+  QVERIFY(! OpenRTXXModemInterface::isWritableArea(0xFA0000, 0x1000));     // device memory
+  QVERIFY(! OpenRTXXModemInterface::isWritableArea(0xFFB000, 0x1000));     // settings
+  QVERIFY(! OpenRTXXModemInterface::isWritableArea(0x110000, 0));
 }
 
 QTEST_GUILESS_MAIN(OpenRTXUV390Test)

@@ -89,6 +89,35 @@ public:
   /** Changes one radio setting ("ORTX-SET key=value", capability "SET"). */
   bool writeSetting(const QString &key, const QString &value, const ErrorStack &err=ErrorStack());
 
+  /** Result of checking the identification of a radio. */
+  enum class Compatibility {
+    Supported,         ///< OpenRTX on the MD-UV3x0 family with all capabilities qRTX needs.
+    NoAnswer,          ///< No identification (vendor firmware, old OpenRTX or another device).
+    OtherDevice,       ///< Answers, but is not OpenRTX on an MD-UV3x0 / RT3S.
+    FirmwareTooOld     ///< OpenRTX on an MD-UV3x0, but without the protected write areas.
+  };
+  /** Checks an identification line ("ORTX?" reply). qRTX only talks to OpenRTX on the MD-UV3x0
+   * family (MD-UV380/390, RT3S) whose firmware protects everything outside the codeplug areas
+   * ("ORTXSEG1" with "WL"). */
+  static Compatibility compatibility(const QString &ident);
+  /** A text for the user explaining @c c. */
+  static QString compatibilityText(Compatibility c, const QString &ident);
+  /** Asks the radio for its identification and checks it. Every command that changes the radio
+   * calls this first; on any other device it fails and nothing is sent. The result is kept for
+   * this connection. */
+  bool verifyRadio(const ErrorStack &err=ErrorStack());
+  /** True if @c len bytes at @c address lie completely inside the flash areas qRTX may write
+   * (TyT/OpenRTX codeplug areas and the former DMR database area, never settings, calibration
+   * or device memory). Mirrors the whitelist of the firmware. */
+  static bool isWritableArea(uint32_t address, uint32_t len);
+  /** True while any connection to a radio is open or was closed within the last @c ms
+   * milliseconds (a job may be about to reopen it). Used to keep status polls off the port. */
+  static bool recentlyBusy(int ms=10000);
+
+  /** Closes the port. */
+  void close() override;
+  ~OpenRTXXModemInterface();
+
   /** Computes the XMODEM CRC16 (CCITT, init 0). */
   static uint16_t crc16(const char *data, qint64 len);
 
@@ -113,6 +142,12 @@ protected:
                int startTimeout, const ErrorStack &err);
   /** Discards all pending input. */
   void drain(int timeout);
+
+protected:
+  /** Set once verifyRadio() succeeded on this connection. */
+  bool _verified = false;
+  /** True while this instance counts as an open connection. */
+  bool _counted = false;
 };
 
 #endif // OPENRTX_XMODEM_HH

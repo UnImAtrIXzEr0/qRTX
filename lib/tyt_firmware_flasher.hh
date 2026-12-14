@@ -40,8 +40,20 @@ public:
    * after opening the device: after any command the bootloader answers an upload with the last
    * command instead of memory. */
   bool readBootloader(QByteArray &data, const ErrorStack &err=ErrorStack());
-  /** Asks the bootloader for the radio model. */
+  /** Asks the bootloader for the radio model (e.g. "MD-UV380"). The answer is kept: write()
+   * refuses any radio whose model is not supported. */
   QString identify(const ErrorStack &err=ErrorStack());
+  /** True for the bootloader models of the MD-UV3x0 family (MD-UV380, MD-UV390, Retevis RT3S
+   * reports one of these). */
+  static bool isSupportedModel(const QString &model);
+
+  /** What a firmware image is, judged by its content. */
+  enum class FirmwareKind {
+    OpenRTXUV3x0,   ///< OpenRTX built for the MD-UV3x0 family.
+    OpenRTXOther,   ///< OpenRTX built for another radio: never written.
+    Other           ///< No OpenRTX identification, e.g. the original TYT/Retevis firmware.
+  };
+  static FirmwareKind firmwareKind(const TyTFirmware &firmware);
 
   /** Writes the firmware. Checks the firmware first and refuses anything outside the firmware
    * area. Do not interrupt: a partial write leaves the radio in bootloader mode, from where the
@@ -60,6 +72,10 @@ protected:
   bool downloadBlock(unsigned value, const QByteArray &data, const ErrorStack &err);
   /** Sends a command (download to block 0) and waits for it. */
   bool command(const QByteArray &cmd, const ErrorStack &err);
+
+protected:
+  /** Model reported by the bootloader, see identify(). */
+  QString _model;
 };
 
 #endif // TYT_FIRMWARE_FLASHER_HH

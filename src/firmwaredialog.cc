@@ -292,6 +292,25 @@ FirmwareDialog::writeToRadio(int idx) {
     QMessageBox::critical(this, tr("Cannot Write Firmware"), error.isEmpty() ? err.format() : error);
     return false;
   }
+  switch (TyTFirmwareFlasher::firmwareKind(fw)) {
+  case TyTFirmwareFlasher::FirmwareKind::OpenRTXUV3x0:
+    break;
+  case TyTFirmwareFlasher::FirmwareKind::OpenRTXOther:
+    QMessageBox::critical(this, tr("Cannot Write Firmware"),
+                          tr("This is an OpenRTX firmware for another radio. Only firmware for the "
+                             "MD-UV380/390 and RT3S can be written."));
+    return false;
+  case TyTFirmwareFlasher::FirmwareKind::Other:
+    if (QMessageBox::Yes != QMessageBox::warning(
+          this, tr("Not an OpenRTX Firmware"),
+          tr("This file is not an OpenRTX firmware for the MD-UV3x0, e.g. the original TYT/Retevis "
+             "firmware. Only write it if it is made for exactly this radio (MD-UV380, MD-UV390 or "
+             "RT3S, with or without GPS). Afterwards qRTX can no longer access the radio.\n\n"
+             "Write it anyway?"),
+          QMessageBox::Yes | QMessageBox::No, QMessageBox::No))
+      return false;
+    break;
+  }
 
   // 1. Keep the firmware that is on the radio now.
   if (! OpenRTXXModemInterface::detect().isEmpty()) {
@@ -334,8 +353,14 @@ FirmwareDialog::writeToRadio(int idx) {
     _library.add(bootloader, tr("TYT bootloader (bootloader mode)"),
                  FirmwareLibrary::Kind::Bootloader, tr("Read in bootloader mode"));
   QString radio = flasher.identify(err);
-  if (radio.isEmpty())
-    radio = tr("unknown");
+  if (! TyTFirmwareFlasher::isSupportedModel(radio)) {
+    flasher.close();
+    QMessageBox::critical(this, tr("Unsupported Radio"),
+                          tr("The radio in bootloader mode reports '%1'. qRTX only writes firmware "
+                             "to an MD-UV380, MD-UV390 or RT3S. Nothing was written.")
+                          .arg(radio.isEmpty() ? tr("nothing") : radio));
+    return false;
+  }
 
   // 4. Confirmation.
   QMessageBox confirm(QMessageBox::Warning, tr("Write Firmware"),

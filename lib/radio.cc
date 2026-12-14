@@ -145,18 +145,17 @@ Radio::detect(const USBDeviceDescriptor &descr, const RadioInfo &force, const Er
       dev->deleteLater();
       return nullptr;
     }
+    // Only OpenRTX on the MD-UV3x0 family with protected write areas is accessed. Radios that do
+    // not identify themselves (vendor firmware, old OpenRTX, other STM32 devices) are refused.
     QString id = dev->identify();
-    if (id.isEmpty()) {
-      logInfo() << "Radio did not identify itself (older OpenRTX firmware?), assume MD-UV390 "
-                   "running OpenRTX. Start backup/restore in the radio menu.";
-    } else if (! id.startsWith("OpenRTX MD-UV3x0")) {
-      errMsg(err) << "Unsupported OpenRTX radio '" << id << "'.";
+    auto compat = OpenRTXXModemInterface::compatibility(id);
+    if (OpenRTXXModemInterface::Compatibility::Supported != compat) {
+      errMsg(err) << OpenRTXXModemInterface::compatibilityText(compat, id);
       dev->close();
       dev->deleteLater();
       return nullptr;
-    } else {
-      logInfo() << "Found '" << id << "'.";
     }
+    logInfo() << "Found '" << id << "'.";
     return new OpenRTXUV390(dev);
   } else if (OpenRTXInterface::interfaceInfo() == descr) {
     auto rtxIf = new OpenRTXInterface(descr, err);

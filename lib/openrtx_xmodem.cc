@@ -4,6 +4,8 @@
 #include <QSerialPortInfo>
 #include <QElapsedTimer>
 #include <QtEndian>
+#include <QDateTime>
+#include <atomic>
 
 #define USB_VID 0x0483
 #define USB_PID 0x5740
@@ -43,6 +45,94 @@ OpenRTXXModemInterface::OpenRTXXModemInterface(const QString &portName, const Er
   : QSerialPort(parent)
 {
   openPort(portName, err);
+}
+
+static std::atomic<int> openConnections(0);
+static std::atomic<qint64> lastClose(0);
+
+OpenRTXXModemInterface::~OpenRTXXModemInterface() {
+  close();
+}
+
+void
+OpenRTXXModemInterface::close() {
+  if (_counted) {
+    _counted = false;
+    openConnections--;
+    lastClose = QDateTime::currentMSecsSinceEpoch();
+  }
+  _verified = false;
+  QSerialPort::close();
+}
+
+bool
+OpenRTXXModemInterface::recentlyBusy(int ms) {
+  return (openConnections > 0) || ((QDateTime::currentMSecsSinceEpoch() - lastClose) < ms);
+}
+
+OpenRTXXModemInterface::Compatibility
+OpenRTXXModemInterface::compatibility(const QString &ident) {
+  QStringList t = ident.split(' ', Qt::SkipEmptyParts);
+  if (t.isEmpty())
+    return Compatibility::NoAnswer;
+  if ((t.size() < 2) || ("OpenRTX" != t.at(0)) || ("MD-UV3x0" != t.at(1)))
+    return Compatibility::OtherDevice;
+  if ((! t.contains("ORTXSEG1")) || (! t.contains("WL")))
+    return Compatibility::FirmwareTooOld;
+  return Compatibility::Supported;
+}
+
+QString
+OpenRTXXModemInterface::compatibilityText(Compatibility c, const QString &ident) {
+  switch (c) {
+  case Compatibility::Supported:
+    return tr("Compatible radio: %1").arg(ident);
+  case Compatibility::NoAnswer:
+    return tr("The device does not identify itself. qRTX only works with an MD-UV380/390 or "
+              "RT3S running OpenRTX (DB2OE edition). Radios with the original firmware, older "
+              "OpenRTX builds and other devices are not accessed.");
+  case Compatibility::OtherDevice:
+    return tr("Unsupported device '%1'. qRTX only works with an MD-UV380/390 or RT3S running "
+              "OpenRTX (DB2OE edition); nothing was read or written.").arg(ident);
+  case Compatibility::FirmwareTooOld:
+    return tr("The OpenRTX firmware on the radio is too old ('%1'): it does not protect "
+              "calibration and settings against writes. Update the firmware first; nothing was "
+              "written.").arg(ident);
+  }
+  return QString();
+}
+
+bool
+OpenRTXXModemInterface::verifyRadio(const ErrorStack &err) {
+  if (_verified)
+    return true;
+  if (! isOpen()) {
+    errMsg(err) << "Radio not open.";
+    return false;
+  }
+  QString ident = identify();
+  Compatibility c = compatibility(ident);
+  if (Compatibility::Supported != c) {
+    logWarn() << "Refusing to access the radio: " << (ident.isEmpty() ? "no answer" : ident) << ".";
+    errMsg(err) << compatibilityText(c, ident);
+    return false;
+  }
+  _verified = true;
+  return true;
+}
+
+bool
+OpenRTXXModemInterface::isWritableArea(uint32_t address, uint32_t len) {
+  // Same areas as the firmware whitelist (core/backup.c): TyT codeplug part 1, TyT channel area
+  // (holds the OpenRTX codeplug), former DMR database area up to the device memory.
+  static const uint32_t areas[][2] = {
+    { 0x002000, 0x040000 }, { 0x110000, 0x1A0000 }, { 0x200000, 0xFA0000 } };
+  if (0 == len)
+    return false;
+  for (auto &a: areas)
+    if ((address >= a[0]) && (address < a[1]) && (len <= (a[1] - address)))
+      return true;
+  return false;
 }
 
 USBDeviceInfo
@@ -85,6 +175,10 @@ OpenRTXXModemInterface::openPort(const QString &portName, const ErrorStack &err)
   setStopBits(QSerialPort::OneStop);
   setFlowControl(QSerialPort::NoFlowControl);
   clear();
+  if (! _counted) {
+    _counted = true;
+    openConnections++;
+  }
   return true;
 }
 
@@ -180,8 +274,10 @@ OpenRTXXModemInterface::identify(int timeout) {
 
 bool
 OpenRTXXModemInterface::readSettings(QMap<QString, QString> &settings, const ErrorStack &err) {
-  clear();
   settings.clear();
+  if (! verifyRadio(err))
+    return false;
+  clear();
   if (! writeAll("ORTX-GET\r\n", err))
     return false;
   QByteArray line;
@@ -202,6 +298,8 @@ OpenRTXXModemInterface::readSettings(QMap<QString, QString> &settings, const Err
 bool
 OpenRTXXModemInterface::writeSetting(const QString &key, const QString &value,
                                      const ErrorStack &err) {
+  if (! verifyRadio(err))
+    return false;
   clear();
   QByteArray cmd = "ORTX-SET " + key.toLatin1() + "=" + value.toLatin1() + "\r\n";
   if (! writeAll(cmd, err))
@@ -350,6 +448,8 @@ OpenRTXXModemInterface::readFlash(QByteArray &image, qint64 size, const Progress
   image.clear();
   if (secRegs)
     secRegs->clear();
+  if (! verifyRadio(err))
+    return false;
   clear();
 
   // Firmware listing "FULL" sends the security registers in front of the flash.
@@ -390,6 +490,8 @@ OpenRTXXModemInterface::readFirmware(QByteArray &image, uint32_t &address, QStri
 {
   image.clear();
   ident.clear();
+  if (! verifyRadio(err))
+    return false;
   clear();
 
   if (! identify().split(' ', Qt::SkipEmptyParts).contains("FW")) {
@@ -438,6 +540,15 @@ OpenRTXXModemInterface::writeFlash(const QList<Segment> &segments, const Progres
                 << " supported).";
     return false;
   }
+  for (const Segment &seg: segments) {
+    if (! isWritableArea(seg.first, seg.second.size())) {
+      errMsg(err) << "Refusing to write " << seg.second.size() << " bytes at 0x"
+                  << QString::number(seg.first, 16) << ": outside the codeplug areas.";
+      return false;
+    }
+  }
+  if (! verifyRadio(err))
+    return false;
 
   // Assemble header block and payload
   QByteArray header(BLOCK_SIZE, 0);

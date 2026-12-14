@@ -341,10 +341,48 @@ MainWindow::updateCounts() {
 
 void
 MainWindow::updateRadioStatus() {
-  bool found = ! OpenRTXXModemInterface::detect().isEmpty();
-  _radioStatus->setText(found
-      ? tr("<span style='color:#3ecf6e'>&#9679;</span>&nbsp; Connected over USB")
-      : tr("<span style='color:#6b7783'>&#9679;</span>&nbsp; Not connected"));
+  QList<USBDeviceDescriptor> ports = OpenRTXXModemInterface::detect();
+  if (ports.isEmpty()) {
+    _probed = false; _probedPort.clear(); _probedIdent.clear();
+    ui->actionDownload->setEnabled(true);
+    ui->actionUpload->setEnabled(true);
+    _radioStatus->setText(tr("<span style='color:#6b7783'>&#9679;</span>&nbsp; Not connected"));
+    _radioStatus->setToolTip(QString());
+    return;
+  }
+
+  // Ask a newly connected device once who it is. Never while a job uses the port (or just
+  // released it, the radio restarts after each transfer).
+  QString port = ports.first().device().toString();
+  if (((! _probed) || (port != _probedPort)) && (! OpenRTXXModemInterface::recentlyBusy(8000))) {
+    OpenRTXXModemInterface dev(ports.first());
+    if (dev.isOpen()) {
+      _probedIdent = dev.identify();
+      dev.close();
+      _probedPort = port;
+      _probed = true;
+    }
+  }
+
+  if (! _probed) {
+    _radioStatus->setText(tr("<span style='color:#6b7783'>&#9679;</span>&nbsp; Checking radio..."));
+    return;
+  }
+  auto compat = OpenRTXXModemInterface::compatibility(_probedIdent);
+  // A device that is known to be unsuitable cannot be read or written at all.
+  bool ok = (OpenRTXXModemInterface::Compatibility::Supported == compat);
+  ui->actionDownload->setEnabled(ok);
+  ui->actionUpload->setEnabled(ok);
+  _radioStatus->setToolTip(OpenRTXXModemInterface::compatibilityText(compat, _probedIdent));
+  if (OpenRTXXModemInterface::Compatibility::Supported == compat) {
+    QStringList t = _probedIdent.split(' ', Qt::SkipEmptyParts);
+    _radioStatus->setText(tr("<span style='color:#3ecf6e'>&#9679;</span>&nbsp; MD-UV3x0, OpenRTX %1")
+                          .arg(t.value(2).toHtmlEscaped()));
+  } else if (OpenRTXXModemInterface::Compatibility::FirmwareTooOld == compat) {
+    _radioStatus->setText(tr("<span style='color:#e0a030'>&#9679;</span>&nbsp; Firmware too old, locked"));
+  } else {
+    _radioStatus->setText(tr("<span style='color:#e5484d'>&#9679;</span>&nbsp; Unsupported device, locked"));
+  }
 }
 
 QWidget *

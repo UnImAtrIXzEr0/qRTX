@@ -29,6 +29,7 @@
 #include "logger.hh"
 #include "mainwindow.hh"
 #include "radio.hh"
+#include "openrtx_xmodem.hh"
 #include "radioidrepeatersource.hh"
 #include "radiolimits.hh"
 #include "radioselectiondialog.hh"
@@ -544,7 +545,16 @@ Application::autoDetect(const ErrorStack &err) {
     radioInfo = dialog.radioInfo();
   }
 
-  Radio *radio = Radio::detect(_lastDevice, radioInfo, err);
+  // qRTX only programs MD-UV380/390 / RT3S radios running OpenRTX. Other devices qdmr knows
+  // (vendor firmware, other manufacturers) are never accessed.
+  Radio *radio = nullptr;
+  if (! (OpenRTXXModemInterface::interfaceInfo() == _lastDevice)) {
+    errMsg(err) << tr("The selected device (%1) is not supported. qRTX only works with an "
+                      "MD-UV380/390 or RT3S running OpenRTX.").arg(_lastDevice.description());
+    _lastDevice = USBDeviceDescriptor();
+  } else {
+    radio = Radio::detect(_lastDevice, radioInfo, err);
+  }
   if (nullptr == radio) {
     QMessageBox::critical(nullptr, tr("Cannot connect to radio"),
                           tr("Cannot connect to radio: %1").arg(err.format()));

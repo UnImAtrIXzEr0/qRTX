@@ -85,7 +85,28 @@ TyTFirmwareFlasher::identify(const ErrorStack &err) {
   QByteArray data(1024, 0);
   if (0 != upload(0, (uint8_t *)data.data(), data.size(), err))
     return QString();
-  return QString::fromLatin1(data.constData(), qstrnlen(data.constData(), data.size())).trimmed();
+  _model = QString::fromLatin1(data.constData(), qstrnlen(data.constData(), data.size())).trimmed();
+  return _model;
+}
+
+bool
+TyTFirmwareFlasher::isSupportedModel(const QString &model) {
+  // Bootloader names as listed by dmrconfig (radio.c): "MD-UV380" (TYT MD-UV380) and
+  // "MD-UV390" (TYT MD-UV390, Retevis RT3S).
+  return ("MD-UV380" == model) || ("MD-UV390" == model);
+}
+
+TyTFirmwareFlasher::FirmwareKind
+TyTFirmwareFlasher::firmwareKind(const TyTFirmware &firmware) {
+  // OpenRTX contains its USB identification "OpenRTX <platform> <version> ORTXSEG1 ...".
+  bool openrtx = false;
+  for (const TyTFirmware::Region &r: firmware.regions()) {
+    if (r.data.contains("OpenRTX MD-UV3x0 "))
+      return FirmwareKind::OpenRTXUV3x0;
+    if (r.data.contains("ORTXSEG1") || r.data.contains("OpenRTX "))
+      openrtx = true;
+  }
+  return openrtx ? FirmwareKind::OpenRTXOther : FirmwareKind::Other;
 }
 
 bool
@@ -134,6 +155,15 @@ TyTFirmwareFlasher::write(const TyTFirmware &firmware, const Progress &progress,
 {
   if (! firmware.check(err))
     return false;
+  if (! isSupportedModel(_model)) {
+    errMsg(err) << "Refusing to write a firmware: the radio in bootloader mode reports '" << _model
+                << "', only MD-UV380/390 and RT3S are supported.";
+    return false;
+  }
+  if (FirmwareKind::OpenRTXOther == firmwareKind(firmware)) {
+    errMsg(err) << "Refusing to write a firmware: the image is OpenRTX for another radio.";
+    return false;
+  }
 
   // Split every region on sector boundaries and check that it is fully covered.
   struct Piece { uint32_t address; QByteArray data; };

@@ -48,6 +48,10 @@ private:
   class PageFrame *_channelPage, *_zonePage, *_contactPage;
   class DeviceSettingsView *_deviceSettings;
   class QLabel *_radioStatus;
+  /** Port of the radio last identified by the status card, its identification and whether it
+   * was checked (the card only asks a radio once, when it appears). */
+  QString _probedPort, _probedIdent;
+  bool _probed = false;
   QWidget *_zoneTab;
   class ChannelListView *_channelList;
   class ContactListView *_contactList;
