@@ -20,7 +20,9 @@
  *     segments, start address and length of each segment), followed by the data of all segments.
  *     Only these regions of the flash are erased and written.
  *
- * Both transfers wait for the user to start the transfer on the radio.
+ * Both transfers are started by a command line over the serial port ("ORTX-READ",
+ * "ORTX-WRITE"). Firmware without these commands ignores them, then the transfer waits for the
+ * user to start it in the radio menu.
  *
  * @ingroup ortxflash */
 class OpenRTXXModemInterface: public QSerialPort
@@ -43,6 +45,8 @@ public:
 
   /** Returns the USB device info of the radio. */
   static USBDeviceInfo interfaceInfo();
+  /** Finds the serial ports of connected radios (USB 0483:5740). */
+  static QList<USBDeviceDescriptor> detect(bool saveOnly=true);
 
   /** Receives the first @c size bytes of the flash. Waits up to @c startTimeout ms for the user to
    * start the backup on the radio. */
@@ -53,6 +57,11 @@ public:
    * Waits up to @c startTimeout ms for the user to start the restore on the radio. */
   bool writeFlash(const QList<Segment> &segments, const Progress &progress=nullptr,
                   int startTimeout=120000, const ErrorStack &err=ErrorStack());
+
+  /** Asks the radio for its identification ("ORTX?"). Returns the reply line, e.g.
+   * "OpenRTX MD-UV3x0 <version> ORTXSEG1", or an empty string if the radio does not answer within
+   * @c timeout ms (older firmware). */
+  QString identify(int timeout=500);
 
   /** Computes the XMODEM CRC16 (CCITT, init 0). */
   static uint16_t crc16(const char *data, qint64 len);
@@ -66,6 +75,12 @@ protected:
   int readByte(int timeout);
   /** Writes all data and waits until it is sent. */
   bool writeAll(const QByteArray &data, const ErrorStack &err);
+  /** Sends a transfer command and waits for the reply. Returns 1 if the radio started the
+   * transfer, 0 if there was no answer (older firmware, start it in the menu) and -1 if the radio
+   * refused it (e.g., while transmitting). */
+  int requestTransfer(const QByteArray &command, const ErrorStack &err);
+  /** Reads a line terminated by LF within @c timeout ms, without CR/LF. Returns false on timeout. */
+  bool readLine(QByteArray &line, int timeout);
   /** Discards all pending input. */
   void drain(int timeout);
 };

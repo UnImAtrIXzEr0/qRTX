@@ -138,12 +138,24 @@ Radio::detect(const USBDeviceDescriptor &descr, const RadioInfo &force, const Er
     ogd77->deleteLater();
   } else if ((OpenRTXXModemInterface::interfaceInfo() == descr) &&
              ((! force.isValid()) || (RadioInfo::OpenRTXUV390 == force.id()))) {
-    // OpenRTX on the MD-UV390 has no identification protocol, codeplug access uses the flash
-    // backup & restore (XMODEM) of the radio.
+    // OpenRTX on the MD-UV390: codeplug access uses the flash backup & restore (XMODEM) of the
+    // radio. Newer firmware answers "ORTX?" with its platform, older firmware does not answer.
     auto dev = new OpenRTXXModemInterface(descr, err);
     if (! dev->isOpen()) {
       dev->deleteLater();
       return nullptr;
+    }
+    QString id = dev->identify();
+    if (id.isEmpty()) {
+      logInfo() << "Radio did not identify itself (older OpenRTX firmware?), assume MD-UV390 "
+                   "running OpenRTX. Start backup/restore in the radio menu.";
+    } else if (! id.startsWith("OpenRTX MD-UV3x0")) {
+      errMsg(err) << "Unsupported OpenRTX radio '" << id << "'.";
+      dev->close();
+      dev->deleteLater();
+      return nullptr;
+    } else {
+      logInfo() << "Found '" << id << "'.";
     }
     return new OpenRTXUV390(dev);
   } else if (OpenRTXInterface::interfaceInfo() == descr) {

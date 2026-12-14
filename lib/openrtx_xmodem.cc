@@ -1,4 +1,5 @@
 #include "openrtx_xmodem.hh"
+#include "usbserial.hh"
 #include "logger.hh"
 #include <QSerialPortInfo>
 #include <QElapsedTimer>
@@ -46,7 +47,14 @@ OpenRTXXModemInterface::OpenRTXXModemInterface(const QString &portName, const Er
 
 USBDeviceInfo
 OpenRTXXModemInterface::interfaceInfo() {
-  return USBDeviceInfo(USBDeviceInfo::Class::Serial, USB_VID, USB_PID, false);
+  // Safe to probe: identification is a single ASCII line ("ORTX?"), see identify().
+  return USBDeviceInfo(USBDeviceInfo::Class::Serial, USB_VID, USB_PID, true);
+}
+
+QList<USBDeviceDescriptor>
+OpenRTXXModemInterface::detect(bool saveOnly) {
+  Q_UNUSED(saveOnly);
+  return USBSerial::detect(USB_VID, USB_PID, true);
 }
 
 bool
@@ -136,6 +144,60 @@ OpenRTXXModemInterface::writeAll(const QByteArray &data, const ErrorStack &err) 
   return true;
 }
 
+bool
+OpenRTXXModemInterface::readLine(QByteArray &line, int timeout) {
+  line.clear();
+  QElapsedTimer timer; timer.start();
+  while (timer.elapsed() < timeout) {
+    int c = readByte(qMax(1, int(timeout - timer.elapsed())));
+    if (0 > c)
+      return false;
+    if ('\n' == c)
+      return true;
+    if (('\r' != c) && (line.size() < 128))
+      line.append(char(c));
+  }
+  return false;
+}
+
+QString
+OpenRTXXModemInterface::identify(int timeout) {
+  clear();
+  if (! writeAll("ORTX?\r\n", ErrorStack()))
+    return QString();
+  QByteArray line;
+  QElapsedTimer timer; timer.start();
+  while (timer.elapsed() < timeout) {
+    if (! readLine(line, timeout - timer.elapsed()))
+      break;
+    if (line.startsWith("OpenRTX ")) {
+      logDebug() << "Radio identified as '" << QString::fromLatin1(line) << "'.";
+      return QString::fromLatin1(line);
+    }
+  }
+  return QString();
+}
+
+int
+OpenRTXXModemInterface::requestTransfer(const QByteArray &command, const ErrorStack &err) {
+  clear();
+  if (! writeAll(command + "\r\n", err))
+    return -1;
+  QByteArray line;
+  QElapsedTimer timer; timer.start();
+  while (timer.elapsed() < 1000) {
+    if (! readLine(line, 1000 - timer.elapsed()))
+      break;
+    if (line.startsWith("OK "))
+      return 1;
+    if (line.startsWith("BUSY")) {
+      errMsg(err) << "The radio refused to start the transfer, it is busy (transmitting?).";
+      return -1;
+    }
+  }
+  return 0;
+}
+
 void
 OpenRTXXModemInterface::drain(int timeout) {
   while (waitForReadyRead(timeout))
@@ -152,7 +214,13 @@ OpenRTXXModemInterface::readFlash(QByteArray &image, qint64 size, const Progress
   image.reserve(size);
   clear();
 
-  logInfo() << "Waiting for the radio: start 'Menu > Backup & Restore > Backup' and press PTT.";
+  int started = requestTransfer("ORTX-READ", err);
+  if (0 > started)
+    return false;
+  if (0 == started)
+    logInfo() << "Waiting for the radio: start 'Menu > Backup & Restore > Backup' and press PTT.";
+  else
+    logInfo() << "Radio started the flash backup.";
 
   // Request the transfer (CRC mode) every second until the radio starts sending.
   QElapsedTimer timer; timer.start();
@@ -269,8 +337,13 @@ OpenRTXXModemInterface::writeFlash(const QList<Segment> &segments, const Progres
   QByteArray stream = header + payload;
   qint64 numBlocks = stream.size()/BLOCK_SIZE;
 
-  clear();
-  logInfo() << "Waiting for the radio: start 'Menu > Backup & Restore > Restore' and press PTT.";
+  int started = requestTransfer("ORTX-WRITE", err);
+  if (0 > started)
+    return false;
+  if (0 == started)
+    logInfo() << "Waiting for the radio: start 'Menu > Backup & Restore > Restore' and press PTT.";
+  else
+    logInfo() << "Radio started the flash restore.";
 
   // Wait for the radio to request the transfer
   QElapsedTimer timer; timer.start();
