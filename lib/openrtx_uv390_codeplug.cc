@@ -186,12 +186,27 @@ OpenRTXUV390Codeplug::encodeChannels(const Flags &flags, Context &ctx, const Err
   return true;
 }
 
+/** Returns true if the channel mode is one OpenRTX can use (FM, DMR, M17). Other modes, e.g. 0
+ * (OPMODE_NONE in OpenRTX), are skipped with a warning instead of failing the whole read. */
+static bool
+isSupportedChannelMode(const TyTCodeplug::ChannelElement &chan) {
+  unsigned int mode = chan.mode();
+  return (TyTCodeplug::ChannelElement::MODE_ANALOG == mode)
+      || (TyTCodeplug::ChannelElement::MODE_DIGITAL == mode)
+      || (OpenRTXUV390Codeplug::M17ChannelMode == mode);
+}
+
 bool
 OpenRTXUV390Codeplug::createChannels(Context &ctx, const ErrorStack &err) {
   for (unsigned int i=0; i<Limit::channels(); i++) {
     ChannelElement chan(data(Offset::channels()+i*Offset::betweenChannels()));
     if (! chan.isValid())
       continue;
+    if (! isSupportedChannelMode(chan)) {
+      logWarn() << "Skip channel '" << chan.name() << "' at index " << i
+                << ": unsupported channel mode " << (unsigned int)chan.mode() << ".";
+      continue;
+    }
     Channel *obj = nullptr;
     if (M17ChannelMode == chan.mode())
       obj = decodeM17Channel(chan);
@@ -210,7 +225,7 @@ bool
 OpenRTXUV390Codeplug::linkChannels(Context &ctx, const ErrorStack &err) {
   for (unsigned int i=0; i<Limit::channels(); i++) {
     ChannelElement chan(data(Offset::channels()+i*Offset::betweenChannels()));
-    if (! chan.isValid())
+    if ((! chan.isValid()) || (! isSupportedChannelMode(chan)))
       continue;
 
     if (M17ChannelMode != chan.mode()) {
