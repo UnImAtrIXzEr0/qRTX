@@ -520,6 +520,10 @@ Application::downloadCodeplug() {
 
 
 
+  connect(radio, SIGNAL(downloadError(Radio *)), this, SLOT(onCodeplugDownloadError(Radio *)));
+  connect(radio, SIGNAL(downloadFinished(Radio *, Codeplug *)),
+          this, SLOT(onCodeplugDownloaded(Radio *, Codeplug *)));
+
   TransferFlags flags; flags.setBlocking(false);
   ErrorStack err;
   if (radio->startDownload(flags, err)) {
