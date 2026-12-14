@@ -80,15 +80,15 @@ DeviceSettingsView::DeviceSettingsView(QWidget *parent)
   _locator->setMaxLength(8);
   _locator->setPlaceholderText(tr("e.g. JO41ab"));
   _locator->setValidator(new QRegularExpressionValidator(QRegularExpression("([A-Ra-r]{2}([0-9]{2}([A-Xa-x]{2}([0-9]{2})?)?)?)?"), _locator));
-  _timezone = new QComboBox();
+  _timeZoneBox = new QComboBox();
   for (int tz=-24; tz<=28; tz++) {
     int minutes = qAbs(tz)*30;
-    _timezone->addItem(QString("UTC %1%2:%3").arg(tz<0 ? "-" : "+").arg(minutes/60, 2, 10, QChar('0'))
+    _timeZoneBox->addItem(QString("UTC %1%2:%3").arg(tz<0 ? "-" : "+").arg(minutes/60, 2, 10, QChar('0'))
                        .arg(minutes%60, 2, 10, QChar('0')), tz);
   }
   station->form()->addRow(tr("Callsign"), _callsign);
   station->form()->addRow(tr("Locator"), _locator);
-  station->form()->addRow(tr("Time zone"), _timezone);
+  station->form()->addRow(tr("Time zone"), _timeZoneBox);
 
   // Display
   auto display = new Card(tr("Display"));
@@ -184,7 +184,7 @@ DeviceSettingsView::values() const {
   QMap<QString, QString> v = _other;
   v["callsign"] = _callsign->text().trimmed().toUpper();
   v["locator"] = _locator->text().trimmed();
-  v["timezone"] = comboValue(_timezone);
+  v["timezone"] = comboValue(_timeZoneBox);
   v["brightness"] = QString::number(_brightness->value());
   v["standby"] = QString::number(_standby->value());
   v["timer"] = comboValue(_timer);
@@ -216,7 +216,7 @@ DeviceSettingsView::setValues(const QMap<QString, QString> &values) {
 
   _callsign->setText(values.value("callsign"));
   _locator->setText(values.value("locator"));
-  setComboValue(_timezone, values.value("timezone", "0"));
+  setComboValue(_timeZoneBox, values.value("timezone", "0"));
   _brightness->setValue(values.value("brightness", "100").toInt());
   _standby->setValue(values.value("standby", "0").toInt());
   emit _brightness->valueChanged(_brightness->value());

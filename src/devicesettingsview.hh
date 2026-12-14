@@ -41,7 +41,7 @@ protected:
 
 protected:
   QLineEdit *_callsign, *_locator;
-  QComboBox *_timezone, *_timer, *_battery, *_step, *_autoShift, *_txTimeout, *_micGain, *_voice;
+  QComboBox *_timeZoneBox, *_timer, *_battery, *_step, *_autoShift, *_txTimeout, *_micGain, *_voice;
   QSlider *_brightness, *_standby;
   QLabel *_brightnessValue, *_standbyValue;
   QCheckBox *_micFilter, *_sendLocator, *_canRx, *_phonetic, *_macroLatch, *_gps, *_gpsTime;
