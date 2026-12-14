@@ -109,7 +109,7 @@ jobs:
       if: failure()
       run: |
         # The end of the log as an annotation, readable without access to the job log.
-        msg=$(grep -iE "error|undefined|cannot|not found|failed" ci.log | tail -n 25 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+        msg=$(grep -iE -B2 -A6 "error" ci.log | head -n 40 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
         echo "::error title=windows build::${msg}"
         tail -n 15 ci.log | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}' | sed 's/^/::error title=log tail::/'; echo
 
