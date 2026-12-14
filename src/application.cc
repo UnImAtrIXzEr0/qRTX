@@ -12,6 +12,7 @@
 #include "config.h"
 #include "build_info.h"
 #include "firmwaredialog.hh"
+#include "legacycleanupdialog.hh"
 #include "configmergedialog.hh"
 #include "configmergevisitor.hh"
 #include "deviceselectiondialog.hh"
@@ -1033,6 +1034,11 @@ Application::updateFirmware() {
   if (idx < 0)
     return;
   dialog.writeToRadio(idx);
+}
+
+void
+Application::cleanUpLegacyData() {
+  LegacyCleanupDialog::run(_mainWindow);
 }
 
 void

@@ -5,6 +5,8 @@
 #include "openrtx_uv390_codeplug.hh"
 #include "errorstack.hh"
 #include "openrtx_rtxc.hh"
+#include "openrtx_cleanup.hh"
+#include <QtEndian>
 #include "zone.hh"
 #include <QFile>
 #include <QTest>
@@ -248,6 +250,68 @@ OpenRTXUV390Test::testRTXCInvalidFallsBackToTyT() {
   QVERIFY(OpenRTXRTXC::encodeM17Address("M17-DEU B", addr));
   QCOMPARE(OpenRTXRTXC::decodeM17Address(addr), QString("M17-DEU B"));
   QVERIFY(! OpenRTXRTXC::encodeM17Address("TOOLONGCALL", addr));
+}
+
+void
+OpenRTXUV390Test::testLegacyCleanupPlan() {
+  ErrorStack err;
+  QByteArray flash(0x1000000, char(0xff));
+
+  // Without an RTXC codeplug, nothing is planned.
+  OpenRTXCleanup cleanup;
+  QVERIFY(! cleanup.plan(flash));
+
+  // RTXC codeplug at 0x110000
+  Config config;
+  QVERIFY(config.readYAML(":/data/openrtx_uv390_m17.yaml", err));
+  QByteArray container;
+  QVERIFY(OpenRTXRTXC::encode(&config, container, OpenRTXRTXC::FlashSize, err));
+  memcpy(flash.data()+0x110000, container.constData(), container.size());
+  uint32_t rtxcLen = OpenRTXRTXC::ContainerHeaderSize + qFromLittleEndian<quint32>(container.constData()+8);
+
+  // Leftovers: TyT settings, a TyT channel far behind the RTXC codeplug, two DB pieces, plus data
+  // that must never be touched (start of flash, OpenRTX settings).
+  flash[0x2000+0x40] = 0x12;
+  flash[0x150000] = 0x34;
+  flash[0x200000] = 0x01; flash[0x2abcde] = 0x02;
+  flash[0x0100] = 0x55;
+  flash[0xffb000] = 0x66;
+
+  QVERIFY(cleanup.plan(flash, err));
+  QCOMPARE(cleanup.ranges().size(), 4);
+  QCOMPARE(cleanup.ranges().at(0), OpenRTXCleanup::Range(0x2000, 0xe000));
+  QCOMPARE(cleanup.ranges().at(1), OpenRTXCleanup::Range(0x150000, 0x10000));
+  QCOMPARE(cleanup.ranges().at(2), OpenRTXCleanup::Range(0x200000, 0x10000));
+  QCOMPARE(cleanup.ranges().at(3), OpenRTXCleanup::Range(0x2a0000, 0x10000));
+
+  QByteArray after = flash;
+  cleanup.apply(after);
+  // RTXC kept, untouched areas kept, leftovers gone
+  QCOMPARE(after.mid(0x110000, rtxcLen), flash.mid(0x110000, rtxcLen));
+  QCOMPARE(uint8_t(after.at(0x0100)), uint8_t(0x55));
+  QCOMPARE(uint8_t(after.at(0xffb000)), uint8_t(0x66));
+  QCOMPARE(uint8_t(after.at(0x2040)), uint8_t(0xff));
+  QCOMPARE(uint8_t(after.at(0x150000)), uint8_t(0xff));
+  QCOMPARE(uint8_t(after.at(0x2abcde)), uint8_t(0xff));
+  foreach (const OpenRTXCleanup::Range &r, cleanup.ranges()) {
+    QCOMPARE(r.first % 0x1000, 0u);
+    QCOMPARE(r.second % 0x1000, 0u);
+  }
+
+  // A second plan on the cleaned image is empty.
+  QVERIFY(cleanup.plan(after, err));
+  QCOMPARE(cleanup.ranges().size(), 0);
+
+  // Many scattered pieces are joined to at most 64 ranges.
+  QByteArray scattered = flash;
+  for (uint32_t a=0x200000; a<0xfb0000; a+=0x20000)
+    scattered[a] = 0x00;
+  QVERIFY(cleanup.plan(scattered, err));
+  QVERIFY(cleanup.ranges().size() <= OpenRTXCleanup::MaxRanges);
+  QByteArray cleaned = scattered;
+  cleanup.apply(cleaned);
+  for (uint32_t a=0x200000; a<0xfb0000; a+=0x20000)
+    QCOMPARE(uint8_t(cleaned.at(a)), uint8_t(0xff));
 }
 
 QTEST_GUILESS_MAIN(OpenRTXUV390Test)

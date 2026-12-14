@@ -17,6 +17,7 @@ private slots:
   void testIgnoreStaleReferences();
   void testRTXCRoundTrip();
   void testRTXCInvalidFallsBackToTyT();
+  void testLegacyCleanupPlan();
 };
 
 #endif // OPENRTXUV390TEST_HH
