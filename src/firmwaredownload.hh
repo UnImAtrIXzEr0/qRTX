@@ -1,0 +1,63 @@
+#ifndef FIRMWAREDOWNLOAD_HH
+#define FIRMWAREDOWNLOAD_HH
+
+#include <QDialog>
+#include <QJsonArray>
+#include <QNetworkAccessManager>
+
+class QComboBox;
+class QLineEdit;
+class QLabel;
+class QPushButton;
+class QCheckBox;
+
+/** Lists the firmware releases of the public releases repository on GitHub and downloads one.
+ *
+ * Every release there carries openrtx_<radio>.bin (TYT container), SHA256SUMS and
+ * build-info.json. The dialog downloads the MD-UV3x0 image, checks it against SHA256SUMS and
+ * hands it to the caller, which adds it to the firmware library. No GitHub login is needed. */
+class FirmwareDownloadDialog: public QDialog
+{
+  Q_OBJECT
+
+public:
+  /** Default releases repository ("owner/name"). */
+  static const QString DefaultRepository;
+  /** File name of the firmware asset for the MD-UV3x0. */
+  static const QString AssetName;
+
+  explicit FirmwareDownloadDialog(QWidget *parent=nullptr);
+
+  /** The downloaded, verified firmware file (valid after accept()). */
+  const QByteArray &firmware() const;
+  /** Display name for the library entry. */
+  const QString &name() const;
+  /** Origin for the library entry (release URL and source commit). */
+  const QString &origin() const;
+
+protected slots:
+  void refresh();
+  void onReleaseChanged();
+  void download();
+
+protected:
+  /** Fetches a URL, waiting with a busy cursor. Returns false and sets error on failure. */
+  bool fetch(const QUrl &url, QByteArray &data, QString &error, bool api);
+  /** The selected release object or an empty object. */
+  QJsonObject selectedRelease() const;
+  /** URL of the named asset of a release or an empty URL. */
+  static QUrl assetUrl(const QJsonObject &release, const QString &name);
+
+protected:
+  QNetworkAccessManager _network;
+  QJsonArray _releases;
+  QLineEdit *_repository;
+  QCheckBox *_showTest;
+  QComboBox *_release;
+  QLabel *_details;
+  QPushButton *_downloadButton;
+  QByteArray _firmware;
+  QString _name, _origin;
+};
+
+#endif // FIRMWAREDOWNLOAD_HH

@@ -21,6 +21,7 @@ qt6_add_executable(qdmr WIN32
   configitemwrapper.cc configitemwrapper.hh
   application.cc application.hh
   firmwarelibrary.cc firmwarelibrary.hh firmwaredialog.cc firmwaredialog.hh
+  firmwaredownload.cc firmwaredownload.hh
   settings.cc settings.hh settingsdialog.ui
   dmrcontactdialog.cc dmrcontactdialog.hh dmrcontactdialog.ui
   dtmfcontactdialog.cc dtmfcontactdialog.hh dtmfcontactdialog.ui

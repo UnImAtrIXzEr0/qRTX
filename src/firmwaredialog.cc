@@ -1,4 +1,5 @@
 #include "firmwaredialog.hh"
+#include "firmwaredownload.hh"
 #include "tyt_firmware.hh"
 #include "tyt_firmware_flasher.hh"
 #include "openrtx_xmodem.hh"
@@ -81,6 +82,8 @@ FirmwareDialog::FirmwareDialog(QWidget *parent)
   auto backupButton = new QPushButton(tr("Back Up from Radio"));
   backupButton->setToolTip(tr("Read the firmware of a radio running OpenRTX (switched on normally, "
                               "connected over USB)."));
+  auto downloadButton = new QPushButton(tr("Download..."));
+  downloadButton->setToolTip(tr("Download an OpenRTX release or test build from GitHub into the library."));
   auto importButton = new QPushButton(tr("Import File..."));
   importButton->setToolTip(tr("Add a firmware file (OpenRTX build or vendor firmware) to the library."));
   _writeButton = new QPushButton(tr("Write to Radio..."));
@@ -90,6 +93,7 @@ FirmwareDialog::FirmwareDialog(QWidget *parent)
   _exportButton = new QPushButton(tr("Export..."));
   _removeButton = new QPushButton(tr("Remove"));
   buttons->addWidget(backupButton);
+  buttons->addWidget(downloadButton);
   buttons->addWidget(importButton);
   buttons->addSpacing(12);
   buttons->addWidget(_writeButton);
@@ -109,6 +113,7 @@ FirmwareDialog::FirmwareDialog(QWidget *parent)
 
   connect(close, &QDialogButtonBox::rejected, this, &QDialog::reject);
   connect(backupButton, &QPushButton::clicked, this, [this]() { backupFirmware(false); });
+  connect(downloadButton, &QPushButton::clicked, this, &FirmwareDialog::onDownload);
   connect(importButton, &QPushButton::clicked, this, &FirmwareDialog::onImport);
   connect(_writeButton, &QPushButton::clicked, this, &FirmwareDialog::onWrite);
   connect(_markButton, &QPushButton::clicked, this, &FirmwareDialog::onMarkGood);
@@ -164,8 +169,12 @@ FirmwareDialog::importFile(const QString &filename) {
                           tr("Cannot read '%1': %2").arg(filename).arg(file.errorString()));
     return -1;
   }
-  QByteArray data = file.readAll();
+  return importData(file.readAll(), QFileInfo(filename).fileName(), filename);
+}
 
+int
+FirmwareDialog::importData(const QByteArray &data, const QString &name, const QString &origin,
+                           FirmwareLibrary::Kind kind) {
   // Accept the TYT container (OpenRTX "_wrap" build, vendor firmware) or a raw image for 0x0800C000.
   TyTFirmware fw;
   ErrorStack err;
@@ -178,7 +187,7 @@ FirmwareDialog::importFile(const QString &filename) {
     if (QMessageBox::Yes != QMessageBox::question(
           this, tr("Import Raw Firmware"),
           tr("'%1' is not a TYT firmware container. Import it as a raw firmware image for address "
-             "0x0800C000 (e.g. an OpenRTX .bin build)?").arg(QFileInfo(filename).fileName())))
+             "0x0800C000 (e.g. an OpenRTX .bin build)?").arg(name)))
       return -1;
     fw = TyTFirmware(TyTFirmware::Model::UV3x0);
     fw.addRegion(TyTFirmware::FirmwareStart, data);
@@ -189,8 +198,7 @@ FirmwareDialog::importFile(const QString &filename) {
   }
 
   QString error;
-  int idx = _library.add(fw.serialize(), QFileInfo(filename).fileName(),
-                         FirmwareLibrary::Kind::Imported, filename, &error);
+  int idx = _library.add(fw.serialize(), name, kind, origin, &error);
   if (idx < 0)
     QMessageBox::critical(this, tr("Cannot Import Firmware"), error);
   return idx;
@@ -204,6 +212,16 @@ FirmwareDialog::onImport() {
   if (filename.isEmpty())
     return;
   int idx = importFile(filename);
+  if (idx >= 0)
+    _list->setCurrentItem(_list->topLevelItem(idx));
+}
+
+void
+FirmwareDialog::onDownload() {
+  FirmwareDownloadDialog dialog(this);
+  if (QDialog::Accepted != dialog.exec())
+    return;
+  int idx = importData(dialog.firmware(), dialog.name(), dialog.origin());
   if (idx >= 0)
     _list->setCurrentItem(_list->topLevelItem(idx));
 }

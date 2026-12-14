@@ -164,6 +164,10 @@ OpenRTX `.bin`, or vendor firmware in the TYT container) through the radio's TYT
    a failed update can always be repeated in bootloader mode. Codeplug and calibration live in
    the SPI flash and are not touched.
  * The bootloader itself is read and stored (read only) for a repair with a debug adapter.
+ * *Download...* in the firmware library lists the releases and test builds of the public
+   releases repository (default `UnImAtrIXzEr0/openrtx-releases`, changeable in the dialog) and
+   stores the chosen `openrtx_mduv3x0.bin` after checking it against the release's `SHA256SUMS`.
+   No GitHub login is needed.
  * File format and flash sequence follow [radio_tool](https://github.com/v0l/radio_tool) (GPL-3.0).
 
 ## License

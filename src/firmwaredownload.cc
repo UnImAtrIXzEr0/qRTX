@@ -1,0 +1,278 @@
+#include "firmwaredownload.hh"
+#include <QVBoxLayout>
+#include <QHBoxLayout>
+#include <QFormLayout>
+#include <QComboBox>
+#include <QLineEdit>
+#include <QLabel>
+#include <QPushButton>
+#include <QCheckBox>
+#include <QDialogButtonBox>
+#include <QNetworkReply>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QEventLoop>
+#include <QTimer>
+#include <QSettings>
+#include <QCryptographicHash>
+#include <QMessageBox>
+#include <QApplication>
+#include <QLocale>
+#include <QRegularExpression>
+
+const QString FirmwareDownloadDialog::DefaultRepository = "UnImAtrIXzEr0/openrtx-releases";
+const QString FirmwareDownloadDialog::AssetName = "openrtx_mduv3x0.bin";
+
+static const char *RepositoryKey = "firmware/releasesRepository";
+static const char *ShowTestKey = "firmware/showTestBuilds";
+static const int TimeoutMs = 30000;
+
+FirmwareDownloadDialog::FirmwareDownloadDialog(QWidget *parent)
+  : QDialog(parent), _network(this)
+{
+  setWindowTitle(tr("Download Firmware"));
+  resize(560, 300);
+
+  QSettings settings;
+  auto layout = new QVBoxLayout(this);
+  auto intro = new QLabel(tr(
+      "Downloads OpenRTX firmware for the MD-UV3x0 / RT3S from the releases repository on GitHub "
+      "and adds it to the firmware library. Nothing is written to the radio here."));
+  intro->setWordWrap(true);
+  layout->addWidget(intro);
+
+  auto form = new QFormLayout();
+  auto repoRow = new QHBoxLayout();
+  _repository = new QLineEdit(settings.value(RepositoryKey, DefaultRepository).toString());
+  _repository->setPlaceholderText(DefaultRepository);
+  _repository->setToolTip(tr("GitHub repository holding the releases, as owner/name."));
+  auto refreshButton = new QPushButton(tr("Refresh"));
+  repoRow->addWidget(_repository, 1);
+  repoRow->addWidget(refreshButton);
+  form->addRow(tr("Repository:"), repoRow);
+
+  _showTest = new QCheckBox(tr("Show test builds"));
+  _showTest->setChecked(settings.value(ShowTestKey, true).toBool());
+  _showTest->setToolTip(tr("Test builds are made automatically from the integration branch. "
+                           "They are not tested on a radio."));
+  form->addRow(QString(), _showTest);
+
+  _release = new QComboBox();
+  form->addRow(tr("Release:"), _release);
+  layout->addLayout(form);
+
+  _details = new QLabel();
+  _details->setWordWrap(true);
+  _details->setTextFormat(Qt::RichText);
+  _details->setOpenExternalLinks(true);
+  _details->setAlignment(Qt::AlignTop | Qt::AlignLeft);
+  layout->addWidget(_details, 1);
+
+  auto box = new QDialogButtonBox(QDialogButtonBox::Cancel);
+  _downloadButton = box->addButton(tr("Download"), QDialogButtonBox::AcceptRole);
+  _downloadButton->setEnabled(false);
+  layout->addWidget(box);
+
+  connect(box, &QDialogButtonBox::rejected, this, &QDialog::reject);
+  connect(_downloadButton, &QPushButton::clicked, this, &FirmwareDownloadDialog::download);
+  connect(refreshButton, &QPushButton::clicked, this, &FirmwareDownloadDialog::refresh);
+  connect(_repository, &QLineEdit::returnPressed, this, &FirmwareDownloadDialog::refresh);
+  connect(_showTest, &QCheckBox::toggled, this, &FirmwareDownloadDialog::refresh);
+  connect(_release, &QComboBox::currentIndexChanged, this, &FirmwareDownloadDialog::onReleaseChanged);
+
+  QTimer::singleShot(0, this, &FirmwareDownloadDialog::refresh);
+}
+
+const QByteArray &
+FirmwareDownloadDialog::firmware() const {
+  return _firmware;
+}
+
+const QString &
+FirmwareDownloadDialog::name() const {
+  return _name;
+}
+
+const QString &
+FirmwareDownloadDialog::origin() const {
+  return _origin;
+}
+
+bool
+FirmwareDownloadDialog::fetch(const QUrl &url, QByteArray &data, QString &error, bool api) {
+  QNetworkRequest request(url);
+  request.setHeader(QNetworkRequest::UserAgentHeader,
+                    QString("qRTX/%1").arg(QApplication::applicationVersion()));
+  request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
+                       QNetworkRequest::NoLessSafeRedirectPolicy);
+  if (api)
+    request.setRawHeader("Accept", "application/vnd.github+json");
+  request.setTransferTimeout(TimeoutMs);
+
+  QApplication::setOverrideCursor(Qt::WaitCursor);
+  QNetworkReply *reply = _network.get(request);
+  QEventLoop loop;
+  connect(reply, &QNetworkReply::finished, &loop, &QEventLoop::quit);
+  loop.exec(QEventLoop::ExcludeUserInputEvents);
+  QApplication::restoreOverrideCursor();
+
+  int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+  data = reply->readAll();
+  bool ok = (QNetworkReply::NoError == reply->error());
+  if (! ok) {
+    if (404 == status)
+      error = tr("Not found: %1").arg(url.toString());
+    else if (403 == status && api)
+      error = tr("GitHub refused the request (rate limit of 60 requests per hour without login?). "
+                 "Please try again later.");
+    else
+      error = reply->errorString();
+  }
+  reply->deleteLater();
+  return ok;
+}
+
+void
+FirmwareDownloadDialog::refresh() {
+  QString repo = _repository->text().trimmed();
+  if (repo.isEmpty())
+    repo = DefaultRepository;
+  if (! QRegularExpression("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$").match(repo).hasMatch()) {
+    _details->setText(tr("Enter the repository as owner/name."));
+    return;
+  }
+  QSettings settings;
+  settings.setValue(RepositoryKey, repo);
+  settings.setValue(ShowTestKey, _showTest->isChecked());
+
+  _release->blockSignals(true);
+  _release->clear();
+  _release->blockSignals(false);
+  _releases = QJsonArray();
+  _downloadButton->setEnabled(false);
+  _details->setText(tr("Loading the release list..."));
+
+  QByteArray data; QString error;
+  // QRTX_RELEASES_API replaces the GitHub API base URL (for tests with a local server).
+  QString api = qEnvironmentVariable("QRTX_RELEASES_API", "https://api.github.com");
+  if (! fetch(QUrl(QString("%1/repos/%2/releases?per_page=50").arg(api, repo)),
+              data, error, true)) {
+    _details->setText(tr("Cannot load the releases of %1: %2").arg(repo.toHtmlEscaped(),
+                                                                    error.toHtmlEscaped()));
+    return;
+  }
+
+  QJsonArray all = QJsonDocument::fromJson(data).array();
+  _release->blockSignals(true);
+  foreach (const QJsonValue &v, all) {
+    QJsonObject rel = v.toObject();
+    if (rel.value("draft").toBool())
+      continue;
+    if (rel.value("prerelease").toBool() && (! _showTest->isChecked()))
+      continue;
+    if (assetUrl(rel, AssetName).isEmpty())
+      continue;
+    QString title = rel.value("name").toString();
+    if (title.isEmpty())
+      title = rel.value("tag_name").toString();
+    if (rel.value("prerelease").toBool())
+      title += tr(" (test)");
+    _release->addItem(title, _releases.size());
+    _releases.append(rel);
+  }
+  _release->blockSignals(false);
+
+  if (_releases.isEmpty()) {
+    _details->setText(tr("%1 has no release with firmware for the MD-UV3x0.").arg(repo.toHtmlEscaped()));
+    return;
+  }
+  _release->setCurrentIndex(0);
+  onReleaseChanged();
+}
+
+QJsonObject
+FirmwareDownloadDialog::selectedRelease() const {
+  if (_release->currentIndex() < 0)
+    return QJsonObject();
+  return _releases.at(_release->currentData().toInt()).toObject();
+}
+
+QUrl
+FirmwareDownloadDialog::assetUrl(const QJsonObject &release, const QString &name) {
+  foreach (const QJsonValue &v, release.value("assets").toArray()) {
+    QJsonObject asset = v.toObject();
+    if (name == asset.value("name").toString())
+      return QUrl(asset.value("browser_download_url").toString());
+  }
+  return QUrl();
+}
+
+void
+FirmwareDownloadDialog::onReleaseChanged() {
+  QJsonObject rel = selectedRelease();
+  if (rel.isEmpty()) {
+    _downloadButton->setEnabled(false);
+    return;
+  }
+  QDateTime date = QDateTime::fromString(rel.value("published_at").toString(), Qt::ISODate);
+  QString text = QString("<b>%1</b><br>").arg(rel.value("tag_name").toString().toHtmlEscaped());
+  text += tr("Published: %1").arg(QLocale().toString(date.toLocalTime(), QLocale::ShortFormat));
+  if (rel.value("prerelease").toBool())
+    text += "<br>" + tr("Test build: made automatically, not tested on a radio. Keep a backup of "
+                        "your current firmware.");
+  QString body = rel.value("body").toString().trimmed();
+  if (! body.isEmpty())
+    text += "<p>" + body.left(600).toHtmlEscaped().replace("\n", "<br>") + "</p>";
+  text += QString("<p><a href=\"%1\">%2</a></p>")
+      .arg(rel.value("html_url").toString().toHtmlEscaped(), tr("Show on GitHub"));
+  _details->setText(text);
+  _downloadButton->setEnabled(true);
+}
+
+void
+FirmwareDownloadDialog::download() {
+  QJsonObject rel = selectedRelease();
+  if (rel.isEmpty())
+    return;
+  QString tag = rel.value("tag_name").toString();
+
+  QByteArray image, sums, info; QString error;
+  if (! fetch(assetUrl(rel, AssetName), image, error, false)) {
+    QMessageBox::critical(this, tr("Download Failed"), error);
+    return;
+  }
+
+  // The checksum file is required: an image that cannot be checked is not stored.
+  QUrl sumsUrl = assetUrl(rel, "SHA256SUMS");
+  if (sumsUrl.isEmpty() || (! fetch(sumsUrl, sums, error, false))) {
+    QMessageBox::critical(this, tr("Download Failed"),
+                          tr("Release %1 has no usable SHA256SUMS, the download cannot be checked.").arg(tag));
+    return;
+  }
+  QString expected;
+  foreach (const QString &line, QString::fromUtf8(sums).split('\n', Qt::SkipEmptyParts)) {
+    QStringList parts = line.simplified().split(' ');
+    if ((2 == parts.size()) && (AssetName == parts.at(1).mid(parts.at(1).startsWith('*') ? 1 : 0)))
+      expected = parts.at(0).toLower();
+  }
+  QString actual = QCryptographicHash::hash(image, QCryptographicHash::Sha256).toHex();
+  if (expected.isEmpty() || (expected != actual)) {
+    QMessageBox::critical(this, tr("Download Failed"),
+                          tr("The checksum of %1 does not match SHA256SUMS of release %2. "
+                             "The file was not stored.").arg(AssetName, tag));
+    return;
+  }
+
+  _origin = rel.value("html_url").toString();
+  QUrl infoUrl = assetUrl(rel, "build-info.json");
+  if ((! infoUrl.isEmpty()) && fetch(infoUrl, info, error, false)) {
+    QJsonObject obj = QJsonDocument::fromJson(info).object();
+    QString commit = obj.value("commit").toString();
+    if (! commit.isEmpty())
+      _origin += QString(" (%1@%2)").arg(obj.value("source").toString(), commit.left(12));
+  }
+
+  _firmware = image;
+  _name = QString("OpenRTX %1").arg(tag);
+  accept();
+}

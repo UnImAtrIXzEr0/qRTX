@@ -23,6 +23,10 @@ public:
 
   /** Imports a firmware file into the library. Returns the index or -1. */
   int importFile(const QString &filename);
+  /** Checks a firmware image (TYT container, or raw image for 0x0800C000 after asking) and adds
+   * it to the library. Returns the index or -1. */
+  int importData(const QByteArray &data, const QString &name, const QString &origin,
+                 FirmwareLibrary::Kind kind=FirmwareLibrary::Kind::Imported);
   /** Runs the complete update with the given library entry: backup of the current firmware,
    * bootloader mode, checks, confirmation, writing. */
   bool writeToRadio(int idx);
@@ -33,6 +37,7 @@ public slots:
 
 protected slots:
   void onImport();
+  void onDownload();
   void onWrite();
   void onMarkGood();
   void onExport();
