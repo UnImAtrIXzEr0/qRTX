@@ -187,6 +187,10 @@ RadioInfo::allRadios(const USBDeviceInfo &interface, bool flat) {
   for (; it!=_radiosById.constEnd(); it++) {
     if (! it->interfaceMatches(interface))
       continue;
+    // The rtxlink based OpenRTX device is not implemented (Radio::detect never returns one). Do not
+    // offer it for selection, it shares its USB ID with the MD-UV390 running OpenRTX.
+    if (OpenRTX == it->id())
+      continue;
     radios.push_back(*it);
     if (flat)
       radios.append(it->_alias);
