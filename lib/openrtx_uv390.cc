@@ -1,4 +1,5 @@
 #include "openrtx_uv390.hh"
+#include <QtEndian>
 #include "uv390_limits.hh"
 #include "config.hh"
 #include "logger.hh"
@@ -12,7 +13,7 @@ RadioLimits *OpenRTXUV390::_limits = nullptr;
 
 OpenRTXUV390::OpenRTXUV390(OpenRTXXModemInterface *device, QObject *parent)
   : Radio(parent), _name("MD-UV390 (OpenRTX)"), _dev(device), _codeplug(), _codeplugFlags(),
-    _config(nullptr)
+    _config(nullptr), _fullBackup(false)
 {
   if (_dev)
     _dev->setParent(nullptr);
@@ -68,6 +69,39 @@ OpenRTXUV390::backupDirectory() {
       .filePath("openrtx-uv390-backups");
 }
 
+
+void
+OpenRTXUV390::setFullBackup(bool enable) {
+  _fullBackup = enable;
+}
+
+QString
+OpenRTXUV390::saveDeviceBackup(const QByteArray &secRegs, const QByteArray &flash) {
+  QDir dir(backupDirectory());
+  if (! dir.mkpath("."))
+    return QString();
+
+  QByteArray header(64, 0);
+  memcpy(header.data(), "ORTXDEV1", 8);
+  qToLittleEndian<quint32>(1, header.data()+8);
+  qToLittleEndian<quint32>(secRegs.size(), header.data()+12);
+  qToLittleEndian<quint32>(flash.size(), header.data()+16);
+
+  QString filename = dir.filePath(
+        QString("device-%1.ortxdev").arg(QDateTime::currentDateTime().toString("yyyyMMdd-HHmmss")));
+  QFile file(filename);
+  if (! file.open(QIODevice::WriteOnly))
+    return QString();
+  bool ok = (header.size() == file.write(header))
+      && (secRegs.size() == file.write(secRegs))
+      && (flash.size() == file.write(flash));
+  file.close();
+  if (! ok) {
+    QFile::remove(filename);
+    return QString();
+  }
+  return filename;
+}
 
 bool
 OpenRTXUV390::startDownload(const TransferFlags &flags, const ErrorStack &err) {
@@ -174,7 +208,10 @@ OpenRTXUV390::download() {
   emit downloadStarted();
 
   QByteArray image, secRegs;
-  if (! _dev->readFlash(image, ReadSize, [this](int p) { emit downloadProgress(p); },
+  bool full = _fullBackup;
+  _fullBackup = false;
+  if (! _dev->readFlash(image, full ? FlashSize : ReadSize,
+                        [this](int p) { emit downloadProgress(p); },
                         120000, _errorStack, &secRegs)) {
     errMsg(_errorStack) << "Cannot read flash of the radio.";
     return false;
@@ -186,7 +223,9 @@ OpenRTXUV390::download() {
     QString filename = dir.filePath(
           QString("flash-%1.bin").arg(QDateTime::currentDateTime().toString("yyyyMMdd-HHmmss")));
     QFile file(filename);
-    if (file.open(QIODevice::WriteOnly) && (image.size() == file.write(image))) {
+    // Only the codeplug part, a full device backup is saved separately below.
+    QByteArray part = image.left(ReadSize);
+    if (file.open(QIODevice::WriteOnly) && (part.size() == file.write(part))) {
       logInfo() << "Saved flash backup to " << filename << ".";
       file.close();
       QFile::remove(dir.filePath("latest.bin"));
@@ -208,6 +247,16 @@ OpenRTXUV390::download() {
         logWarn() << "Cannot save calibration backup to " << calName << ".";
       }
     }
+  }
+
+  if (full) {
+    QString name = saveDeviceBackup(secRegs, image);
+    if (name.isEmpty()) {
+      errMsg(_errorStack) << "Cannot save the full device backup in " << backupDirectory() << ".";
+      return false;
+    }
+    logInfo() << "Saved full device backup to " << name << (secRegs.isEmpty()
+                 ? " (firmware cannot read the calibration, flash only)." : ".");
   }
 
   // Copy codeplug regions

@@ -67,6 +67,7 @@ public slots:
   bool verifyCodeplug(Radio *radio=nullptr, bool showSuccess=true);
 
   void downloadCodeplug();
+  void fullDeviceBackup();
   void uploadCodeplug();
   void uploadCallsignDB();
   void uploadSatellites();
