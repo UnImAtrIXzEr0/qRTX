@@ -113,9 +113,10 @@ else
 fi
 
 # Build and install to /usr/local (includes /etc/udev/rules.d/99-qdmr.rules)
-cmake -S ~/src/qdmr -B ~/src/qdmr/build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr/local
+cmake -S ~/src/qdmr -B ~/src/qdmr/build -DCMAKE_BUILD_TYPE=Release \\
+  -DCMAKE_INSTALL_PREFIX=/usr/local -DINSTALL_UDEV_PATH=/etc/udev/rules.d
 cmake --build ~/src/qdmr/build -j"$(nproc)"
-sudo cmake --install ~/src/qdmr/build
+sudo cmake --install ~/src/qdmr/build && sudo ldconfig
 
 # Activate the udev rules and allow your user to open serial ports
 sudo udevadm control --reload-rules && sudo udevadm trigger
