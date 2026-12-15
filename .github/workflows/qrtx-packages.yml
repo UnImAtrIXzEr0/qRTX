@@ -186,3 +186,73 @@ jobs:
       with:
         name: qrtx-windows-x64
         path: qRTX-windows-x64.zip
+
+  # Publishes the packages of every successful push to the qRTX integration branch as a
+  # pre-release "qrtx-test-<date>-<sha8>" in the public releases repository (shared with the
+  # OpenRTX firmware). Needs the repository variable RELEASES_REPO (e.g.
+  # UnImAtrIXzEr0/openrtx-releases) and the secret RELEASES_TOKEN (fine-grained token with
+  # Contents: Read and write on that repository). Without them the job does nothing.
+  # The tag prefix keeps these releases apart from the firmware test builds ("test-..."): the
+  # firmware job only prunes "test-*", and the qRTX firmware download skips releases without
+  # openrtx_mduv3x0.bin.
+  publish-test-release:
+    needs: [appimage, windows]
+    if: >-
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/claude/project-thread-yxbh0e' &&
+      vars.RELEASES_REPO != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    concurrency:
+      group: publish-qrtx-test-release
+      cancel-in-progress: false
+    env:
+      GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+      GH_REPO: ${{ vars.RELEASES_REPO }}
+      KEEP_QRTX_RELEASES: 10
+    steps:
+    - name: Check the token
+      run: |
+        if [ -z "$GH_TOKEN" ]; then
+          echo "::warning::RELEASES_TOKEN is not set, not publishing"
+          echo "SKIP=1" >> "$GITHUB_ENV"
+        fi
+    - uses: actions/download-artifact@v4
+      if: env.SKIP != '1'
+      with:
+        path: packages
+    - name: Collect and checksum
+      if: env.SKIP != '1'
+      run: |
+        mkdir release
+        cp packages/qrtx-linux-appimage/qRTX-linux-x86_64.tar.gz release/
+        cp packages/qrtx-windows-x64/qRTX-windows-x64.zip release/
+        tar xzf release/qRTX-linux-x86_64.tar.gz -O qRTX-linux/qRTX-x86_64.AppImage > release/qRTX-x86_64.AppImage
+        cd release
+        sha256sum qRTX-* > SHA256SUMS
+        echo "TAG=qrtx-test-$(date -u +%Y%m%d-%H%M)-${GITHUB_SHA::8}" >> "$GITHUB_ENV"
+        cat > build-info.json <<JSON
+        {
+          "source": "${GITHUB_REPOSITORY}",
+          "branch": "${GITHUB_REF_NAME}",
+          "commit": "${GITHUB_SHA}",
+          "date": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
+          "run": "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+        }
+        JSON
+        ls -l
+    - name: Create the release
+      if: env.SKIP != '1'
+      run: |
+        gh release create "$TAG" release/* \
+          --prerelease --latest=false \
+          --title "qRTX test build ${GITHUB_SHA::8} ($(date -u +%Y-%m-%d))" \
+          --notes "Automatic build of qRTX from ${GITHUB_REPOSITORY}@${GITHUB_SHA} (branch ${GITHUB_REF_NAME}). Test build, not a stable release. Linux: qRTX-x86_64.AppImage (or the tar.gz with udev rules and guide). Windows: qRTX-windows-x64.zip. Build log: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+    - name: Prune old qRTX test releases
+      if: env.SKIP != '1'
+      run: |
+        gh api "repos/$GH_REPO/releases?per_page=100" \
+          --jq '[.[] | select(.tag_name | startswith("qrtx-test-"))] | sort_by(.created_at) | reverse | .['"$KEEP_QRTX_RELEASES"':][] | .tag_name' |
+        while read -r tag; do
+          gh release delete "$tag" --cleanup-tag --yes
+        done
