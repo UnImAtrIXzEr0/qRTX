@@ -44,16 +44,41 @@ jobs:
         export QMAKE=/usr/lib/qt6/bin/qmake6
         export EXTRA_PLATFORM_PLUGINS=libqwayland-generic.so
         export VERSION=$(git rev-parse --short HEAD)
-        ./linuxdeploy-x86_64.AppImage --appdir AppDir --plugin qt \
-          --desktop-file AppDir/usr/share/applications/qrtx.desktop \
-          --icon-file shared/branding/qrtx-256.png --icon-filename qrtx \
-          --library AppDir/usr/lib/libusb-1.0.so.0 \
-          --output appimage
+        DEPLOY=(./linuxdeploy-x86_64.AppImage --appdir AppDir --plugin qt
+          --desktop-file AppDir/usr/share/applications/qrtx.desktop
+          --icon-file shared/branding/qrtx-256.png --icon-filename qrtx
+          --library AppDir/usr/lib/libusb-1.0.so.0)
+        # 1. Copy the libraries and Qt plugins into AppDir
+        "${DEPLOY[@]}"
+        # 2. License texts of everything bundled, the qRTX license and where its source is. They
+        # go into the AppImage (usr/share/doc/qrtx) and next to it into the tar.gz.
+        DOC=AppDir/usr/share/doc/qrtx
+        mkdir -p "$DOC"
+        dist/qrtx/collect-licenses.sh deb "$DOC" $(find AppDir -type f \( -name '*.so*' -o -path '*/usr/bin/*' \))
+        curl -fsSL https://raw.githubusercontent.com/AppImage/type2-runtime/main/LICENSE \
+          -o "$DOC/licenses/appimage-type2-runtime-LICENSE"
+        cat >> "$DOC/THIRD-PARTY.md" <<'MD'
+
+        ## AppImage runtime
+
+        The start code of the AppImage file (type 2 runtime, https://github.com/AppImage/type2-runtime)
+        is added by appimagetool. Its license: licenses/appimage-type2-runtime-LICENSE. It is
+        linked statically with libfuse, squashfuse, zstd and zlib; their sources and licenses are
+        linked from that repository.
+        MD
+        cp LICENSE "$DOC/LICENSE"
+        sed -e "s|@SOURCE_URL@|$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/tree/$GITHUB_SHA|" \
+            -e "s|@ARCHIVE_URL@|$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/archive/$GITHUB_SHA.tar.gz|" \
+            -e "s|@REPOSITORY@|$GITHUB_REPOSITORY|" -e "s|@COMMIT@|$GITHUB_SHA|" \
+            dist/qrtx/SOURCE.txt.in > "$DOC/SOURCE.txt"
+        # 3. Build the AppImage
+        "${DEPLOY[@]}" --output appimage
         mv qRTX-*.AppImage qRTX-x86_64.AppImage
         # qRTX installs the udev rules itself (Radio > Set Up USB Access). The rules file and the
         # guide stay next to it for computers without pkexec.
         mkdir -p qRTX-linux
         cp qRTX-x86_64.AppImage dist/qrtx/70-qrtx.rules dist/qrtx/INSTALL-linux.txt qRTX-linux/
+        cp -r "$DOC/LICENSE" "$DOC/SOURCE.txt" "$DOC/THIRD-PARTY.md" "$DOC/licenses" qRTX-linux/
         tar czf qRTX-linux-x86_64.tar.gz qRTX-linux
 
     - uses: actions/upload-artifact@v4
@@ -100,6 +125,10 @@ jobs:
         mkdir -p ../usb-driver
         cp examples/wdi-simple.exe ../usb-driver/qrtx-usb-driver.exe
         cp COPYING ../usb-driver/qrtx-usb-driver-LICENSE.txt
+        # wdi-simple embeds the WinUSB/WDF co-installers from Microsoft's WDK redistributable
+        # package; keep the license terms that come with it.
+        find wdk -type f \( -iname '*licen*' -o -iname '*eula*' -o -iname '*redist*.txt' -o -iname '*.rtf' \) \
+          -exec cp {} ../usb-driver/ \; -print || true
         echo "qrtx-usb-driver.exe is wdi-simple from libwdi ${LIBWDI_TAG} (https://github.com/pbatard/libwdi), LGPL-3.0. It installs the WinUSB driver of Windows for the radio bootloader (USB 0483:df11)." > ../usb-driver/qrtx-usb-driver-README.txt
         ../usb-driver/qrtx-usb-driver.exe --help || true
 
@@ -167,11 +196,29 @@ jobs:
         for f in qRTX/*.exe qRTX/*.dll $(find qRTX -name '*.dll'); do
           ldd "$f" | awk '/\/ucrt64\// {print $3}'
         done | sort -u | xargs -r -I{} cp -n {} qRTX/
-        cp LICENSE qRTX/ 2>/dev/null || true
+        cp LICENSE qRTX/
+        # License texts of every bundled DLL (from the MSYS2 packages) and where the source is.
+        dist/qrtx/collect-licenses.sh msys2 qRTX $(find qRTX -iname '*.dll')
+        sed -e "s|@SOURCE_URL@|$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/tree/$GITHUB_SHA|" \
+            -e "s|@ARCHIVE_URL@|$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/archive/$GITHUB_SHA.zip|" \
+            -e "s|@REPOSITORY@|$GITHUB_REPOSITORY|" -e "s|@COMMIT@|$GITHUB_SHA|" \
+            dist/qrtx/SOURCE.txt.in > qRTX/SOURCE.txt
         # WinUSB driver installer, started by qRTX with administrator rights when needed.
         cp usb-driver/* qRTX/
+        WDKLIC=$(cd usb-driver && ls | grep -viE '^qrtx-usb-driver' | tr '\n' ' ')
+        cat >> qRTX/THIRD-PARTY.md <<MD
+
+        ## USB driver installer
+
+        qrtx-usb-driver.exe is wdi-simple from libwdi (https://github.com/pbatard/libwdi), built
+        unchanged from its release tag; license LGPL-3.0: qrtx-usb-driver-LICENSE.txt. It contains
+        the WinUSB and WDF co-installers from Microsoft's Windows Driver Kit redistributable
+        package (https://go.microsoft.com/fwlink/p/?LinkID=253170); license terms shipped with that
+        package: ${WDKLIC:-none found in the package}.
+        MD
         cp dist/qrtx/README-windows.txt qRTX/
         test -f qRTX/qrtx-usb-driver.exe
+        test -f qRTX/THIRD-PARTY.md && test -d qRTX/licenses
         zip -r qRTX-windows-x64.zip qRTX
 
     - name: Report failure

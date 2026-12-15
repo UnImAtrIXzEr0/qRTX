@@ -1190,8 +1190,17 @@ Application::showAbout() {
       "PARTICULAR PURPOSE. See the GNU General Public License for more details.</p>"
       "<p>You should have received a copy of the GNU General Public License along with this "
       "program. If not, see <a href=\"https://www.gnu.org/licenses/\">www.gnu.org/licenses</a>.</p>"
-      "<p>The source code of this version is available at "
-      "<a href=\"https://github.com/UnImAtrIXzEr0/qdmr\">github.com/UnImAtrIXzEr0/qdmr</a>.</p>"));
+      "<p>The source code of this version is available at %1.</p>"
+      "<p>qRTX uses Qt (LGPL-3.0, <a href=\"https://www.qt.io/\">qt.io</a>), libusb (LGPL-2.1), "
+      "yaml-cpp (MIT) and further libraries as shared libraries; on Windows the USB driver "
+      "installer is wdi-simple from libwdi (LGPL-3.0). The packages list every bundled library "
+      "with its version, license texts and source in THIRD-PARTY.md, the folder licenses/ and "
+      "SOURCE.txt (in the AppImage under usr/share/doc/qrtx).</p>")
+      .arg(QString(QRTX_BUILD_COMMIT).isEmpty()
+           ? QString("<a href=\"https://github.com/UnImAtrIXzEr0/qdmr\">github.com/UnImAtrIXzEr0/qdmr</a>")
+           : QString("<a href=\"https://github.com/UnImAtrIXzEr0/qdmr/tree/%1\">"
+                     "github.com/UnImAtrIXzEr0/qdmr, commit %2</a>")
+             .arg(QRTX_BUILD_COMMIT).arg(QString(QRTX_BUILD_COMMIT).left(8))));
   }
 
   // qRTX only accesses OpenRTX on the MD-UV3x0 family (see OpenRTXXModemInterface::verifyRadio),
