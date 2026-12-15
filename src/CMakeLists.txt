@@ -1,5 +1,6 @@
 # Build identification for the About dialog: git revision of the source tree (if available).
 set(QRTX_BUILD_STRING "unknown")
+set(QRTX_BUILD_COMMIT "")
 find_package(Git QUIET)
 if (GIT_FOUND AND EXISTS "${PROJECT_SOURCE_DIR}/.git")
   execute_process(COMMAND "${GIT_EXECUTABLE}" -c "safe.directory=${PROJECT_SOURCE_DIR}"
@@ -9,6 +10,14 @@ if (GIT_FOUND AND EXISTS "${PROJECT_SOURCE_DIR}/.git")
                   ERROR_QUIET)
   if (NOT QRTX_BUILD_STRING)
     set(QRTX_BUILD_STRING "unknown")
+  endif()
+  # Full commit for the link to the exact source in the About dialog (not for a modified tree).
+  if (NOT QRTX_BUILD_STRING MATCHES "dirty")
+    execute_process(COMMAND "${GIT_EXECUTABLE}" -c "safe.directory=${PROJECT_SOURCE_DIR}"
+                            rev-parse HEAD
+                    WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
+                    OUTPUT_VARIABLE QRTX_BUILD_COMMIT OUTPUT_STRIP_TRAILING_WHITESPACE
+                    ERROR_QUIET)
   endif()
 endif()
 string(TIMESTAMP QRTX_BUILD_DATE "%Y-%m-%d")
@@ -24,6 +33,7 @@ qt6_add_executable(qdmr WIN32
   firmwaredownload.cc firmwaredownload.hh jobrunner.cc jobrunner.hh
   usbaccess.cc usbaccess.hh
   legacycleanupdialog.cc legacycleanupdialog.hh
+  batterygate.cc batterygate.hh
   qrtxui.cc qrtxui.hh devicesettingsview.cc devicesettingsview.hh messagetemplatesview.cc messagetemplatesview.hh
   testreportdialog.cc testreportdialog.hh
   radiotransferdialog.cc radiotransferdialog.hh
