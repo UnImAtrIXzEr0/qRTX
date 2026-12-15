@@ -3,6 +3,7 @@
 #include "openrtx_xmodem.hh"
 #include "openrtx_uv390.hh"
 #include "logger.hh"
+#include "batterygate.hh"
 #include <QVBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
@@ -102,6 +103,8 @@ LegacyCleanupDialog::run(QWidget *parent) {
                          .arg(ident.isEmpty() ? tr("no answer") : ident));
     return;
   }
+  if (! BatteryGate::confirm(parent, BatteryGate::read(port), tr("The clean-up")))
+    return;
 
   // 2. Full device backup, saved before anything else happens.
   QByteArray flash, secRegs; ErrorStack err;

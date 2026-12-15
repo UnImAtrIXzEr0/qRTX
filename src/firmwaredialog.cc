@@ -9,6 +9,7 @@
 #include "firmwareplan.hh"
 #include "opengd77_interface.hh"
 #include "settings.hh"
+#include "batterygate.hh"
 #include <memory>
 #include <QVBoxLayout>
 #include <QHBoxLayout>
@@ -428,6 +429,13 @@ FirmwareDialog::writeToRadio(int idx) {
   logInfo() << "Firmware update: radio runs " << FirmwarePlan::runningName(running)
             << (radioIdent.isEmpty() ? QString() : (" ('" + radioIdent + "')")) << ".";
 
+  // Battery: read while OpenRTX still runs, the bootloader cannot report it.
+  BatteryCheck::Reading battery;
+  if (FirmwarePlan::Running::OpenRTX == running)
+    battery = BatteryGate::read(ports.first());
+  if (! BatteryGate::confirm(this, battery, tr("Writing the firmware")))
+    return false;
+
   QString fwIdent = FirmwarePlan::firmwareIdent(fw);
   QString planText;
   _expectOpenRTX = (FirmwarePlan::Running::OpenRTX == running);
@@ -511,11 +519,11 @@ FirmwareDialog::writeToRadio(int idx) {
                       tr("Write this firmware to the radio?"),
                       QMessageBox::Cancel, this);
   confirm.setInformativeText(
-        tr("Radio (bootloader): %1\nFirmware: %2\nType: %3\nSize: %4\nSHA-256: %5\n\n%6\n\n"
+        tr("Radio (bootloader): %1\n%7\nFirmware: %2\nType: %3\nSize: %4\nSHA-256: %5\n\n%6\n\n"
            "Do not disconnect or switch off the radio while writing. If writing fails, the radio "
            "stays in bootloader mode and the firmware can be written again.")
         .arg(radio).arg(entry.name).arg(fw.modelName()).arg(formatSize(fw.size())).arg(entry.sha256)
-        .arg(planText));
+        .arg(planText).arg(BatteryGate::confirmLine(battery)));
   QPushButton *write = confirm.addButton(tr("Write Firmware"), QMessageBox::AcceptRole);
   confirm.setDefaultButton(QMessageBox::Cancel);
   confirm.exec();

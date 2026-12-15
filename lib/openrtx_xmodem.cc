@@ -135,6 +135,30 @@ OpenRTXXModemInterface::hasCapability(const QString &cap) const {
 }
 
 bool
+OpenRTXXModemInterface::readBattery(BatteryCheck::Reading &reading, const ErrorStack &err) {
+  reading = BatteryCheck::Reading();
+  if (! verifyRadio(err))
+    return false;
+  if (! hasCapability("BATT"))
+    return true;
+  clear();
+  if (! writeAll("ORTX-BATT\r\n", err))
+    return false;
+  QByteArray line;
+  QElapsedTimer timer; timer.start();
+  while (timer.elapsed() < 1000) {
+    if (! readLine(line, 1000 - timer.elapsed()))
+      break;
+    if (BatteryCheck::parse(line, reading)) {
+      logDebug() << "Battery: " << QString::fromLatin1(line) << ".";
+      return true;
+    }
+  }
+  errMsg(err) << "The radio did not report its battery.";
+  return false;
+}
+
+bool
 OpenRTXXModemInterface::requestBootloader(const std::function<bool()> &cancelled,
                                           const ErrorStack &err) {
   if (! verifyRadio(err))
