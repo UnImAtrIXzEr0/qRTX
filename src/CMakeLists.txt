@@ -33,6 +33,7 @@ qt6_add_executable(qdmr WIN32
   firmwaredownload.cc firmwaredownload.hh jobrunner.cc jobrunner.hh
   usbaccess.cc usbaccess.hh
   legacycleanupdialog.cc legacycleanupdialog.hh
+  batterygate.cc batterygate.hh
   qrtxui.cc qrtxui.hh devicesettingsview.cc devicesettingsview.hh messagetemplatesview.cc messagetemplatesview.hh
   testreportdialog.cc testreportdialog.hh
   radiotransferdialog.cc radiotransferdialog.hh

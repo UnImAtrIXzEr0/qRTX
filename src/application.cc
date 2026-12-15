@@ -51,6 +51,7 @@
 #include "task_progress_view.hh"
 #include "userdatabase.hh"
 #include "verifydialog.hh"
+#include "batterygate.hh"
 
 inline QStringList getLanguages() {
   QStringList languages = {QLocale::system().name()};
@@ -807,6 +808,10 @@ Application::fullDeviceBackup() {
                                                  QMessageBox::Cancel|QMessageBox::Ok))
       return;
   }
+
+  // Before autoDetect() opens the port for the backup.
+  if (! BatteryGate::check(_mainWindow, tr("The full device backup")))
+    return;
 
   Radio *radio = autoDetect();
   if (nullptr == radio) {

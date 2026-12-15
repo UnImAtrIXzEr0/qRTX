@@ -142,3 +142,7 @@ add_test(NAME DM1701    COMMAND dm1701_test)
 add_test(NAME DR1801    COMMAND dr1801_test)
 add_test(NAME DM32UV    COMMAND dm32uv_test)
 
+
+qt_add_executable(batterycheck_test batterycheck_test.cc batterycheck_test.hh)
+target_link_libraries(batterycheck_test PRIVATE Qt6::Core Qt6::Test libdmrconf ${ADDITIONAL_LIBS})
+add_test(NAME BatteryCheck COMMAND batterycheck_test)
