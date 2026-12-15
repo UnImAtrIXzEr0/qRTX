@@ -1,6 +1,8 @@
 #include "tyt_firmware_test.hh"
 #include "tyt_firmware.hh"
 #include "firmwareplan.hh"
+#include "tyt_firmware_flasher.hh"
+#include "openrtx_xmodem.hh"
 #include <QTest>
 #include <QCryptographicHash>
 #include <QtEndian>
@@ -140,6 +142,64 @@ TyTFirmwareTest::testPlanCompare() {
            U::OtherRadio);
   QCOMPARE(FirmwarePlan::compare(Test34, "").kind, U::Unknown);
   QVERIFY(! FirmwarePlan::describe(c, Test34, "OpenRTX MD-UV3x0 0000001 ORTXSEG1 FULL WL").isEmpty());
+}
+
+void
+TyTFirmwareTest::testDM1701() {
+  // Container: same reference as testMatchesRadioTool, TytFirmware::new("DM1701").
+  TyTFirmware dm(TyTFirmware::Model::DM1701);
+  QVERIFY(dm.addRegion(0x0800C000, testFirmware()));
+  QByteArray file = dm.serialize();
+  QCOMPARE(QCryptographicHash::hash(file, QCryptographicHash::Sha256).toHex(),
+           QByteArray("83af7d401b1e672025904cc96270503855c2ed6ade8abb3cef021e0dcb8af5fc"));
+  QCOMPARE(file.mid(0x10, 7), QByteArray("DM1701\0", 7));
+  QCOMPARE(file.mid(0x30, 2), QByteArray::fromHex("010f"));
+
+  TyTFirmware parsed; ErrorStack err;
+  QVERIFY2(TyTFirmware::parse(file, parsed, err), err.format().toLocal8Bit().constData());
+  QVERIFY(TyTFirmware::Model::DM1701 == parsed.model());
+  QCOMPARE(parsed.regions().first().data, testFirmware());
+  QVERIFY(parsed.check(err));
+  // Another key: the MD-UV3x0 image of the same data differs
+  TyTFirmware uv(TyTFirmware::Model::UV3x0);
+  QVERIFY(uv.addRegion(0x0800C000, testFirmware()));
+  QVERIFY(uv.encryptedRegion(0) != dm.encryptedRegion(0));
+
+  // Bootloader names: a firmware is only written to the radio its container is made for.
+  QVERIFY(TyTFirmware::matchesBootloader(TyTFirmware::Model::DM1701, "DM-1701"));
+  QVERIFY(! TyTFirmware::matchesBootloader(TyTFirmware::Model::DM1701, "MD-UV390"));
+  QVERIFY(! TyTFirmware::matchesBootloader(TyTFirmware::Model::UV3x0, "DM-1701"));
+  QVERIFY(! TyTFirmware::matchesBootloader(TyTFirmware::Model::UV3x0GPS, "DM-1701"));
+  QVERIFY(TyTFirmware::matchesBootloader(TyTFirmware::Model::UV3x0GPS, "MD-UV380"));
+  QVERIFY(TyTFirmwareFlasher::isSupportedModel("DM-1701"));
+  QVERIFY(! TyTFirmwareFlasher::isSupportedModel("2017"));
+
+  // OpenRTX identification inside must match the container model.
+  const char *dmIdent = "OpenRTX DM-1701 c8e4193 ORTXSEG1 FULL WL RTXC FW SET RANGE";
+  QByteArray data = testFirmware();
+  QByteArray id = QByteArray(dmIdent) + QByteArray(1, '\0');
+  data.replace(1000, id.size(), id);
+  TyTFirmware good(TyTFirmware::Model::DM1701), wrong(TyTFirmware::Model::UV3x0);
+  QVERIFY(good.addRegion(0x0800C000, data));
+  QVERIFY(wrong.addRegion(0x0800C000, data));
+  QVERIFY(TyTFirmwareFlasher::FirmwareKind::OpenRTXMatching == TyTFirmwareFlasher::firmwareKind(good));
+  QVERIFY(TyTFirmwareFlasher::FirmwareKind::OpenRTXOther == TyTFirmwareFlasher::firmwareKind(wrong));
+  bool ok = false;
+  QVERIFY(TyTFirmware::Model::DM1701 == TyTFirmware::modelForPlatform(
+            FirmwarePlan::platform(FirmwarePlan::firmwareIdent(data)), &ok));
+  QVERIFY(ok);
+  TyTFirmware::modelForPlatform("MD-3x0", &ok);
+  QVERIFY(! ok);
+
+  // USB identification
+  QCOMPARE(FirmwarePlan::classify(dmIdent, true, false, false), FirmwarePlan::Running::OpenRTX);
+  QVERIFY(OpenRTXXModemInterface::Compatibility::Supported
+          == OpenRTXXModemInterface::compatibility(dmIdent));
+  QVERIFY(OpenRTXXModemInterface::Compatibility::OtherDevice
+          == OpenRTXXModemInterface::compatibility("OpenRTX unknown d858384 ORTXSEG1 SET RANGE"));
+  QVERIFY(OpenRTXXModemInterface::isUntestedPlatform("DM-1701"));
+  QVERIFY(! OpenRTXXModemInterface::isUntestedPlatform("MD-UV3x0"));
+  QCOMPARE(FirmwarePlan::compare(Test34, dmIdent).kind, FirmwarePlan::Update::OtherRadio);
 }
 
 QTEST_GUILESS_MAIN(TyTFirmwareTest)

@@ -67,7 +67,7 @@ qt_add_executable(openrtx_uv390_test openrtx_uv390_test.cc openrtx_uv390_test.hh
 target_link_libraries(openrtx_uv390_test PRIVATE Qt6::Core Qt6::Network Qt6::Positioning Qt6::SerialPort Qt6::Test ${YAMLCPP_LIBRARIES} libdmrconf libdmrconfigtest ${ADDITIONAL_LIBS})
 
 qt_add_executable(tyt_firmware_test tyt_firmware_test.cc tyt_firmware_test.hh)
-target_link_libraries(tyt_firmware_test PRIVATE Qt6::Core Qt6::Test libdmrconf ${ADDITIONAL_LIBS})
+target_link_libraries(tyt_firmware_test PRIVATE Qt6::Core Qt6::SerialPort Qt6::Test libdmrconf ${ADDITIONAL_LIBS})
 
 qt_add_executable(md2017_test md2017_test.cc md2017_test.hh ${TESTDATA})
 target_link_libraries(md2017_test PRIVATE Qt6::Core Qt6::Network Qt6::Positioning Qt6::SerialPort Qt6::Test ${YAMLCPP_LIBRARIES} libdmrconf libdmrconfigtest ${ADDITIONAL_LIBS})

@@ -7,7 +7,7 @@
 #include "errorstack.hh"
 
 /** Firmware files in the TYT container format ("OutSecurityBin"), as taken by the bootloader of
- * the MD-UV380/390 and Retevis RT3S (MD-UV3x0 family).
+ * the MD-UV380/390 and Retevis RT3S (MD-UV3x0 family) and the Baofeng DM-1701.
  *
  * The container holds the firmware XOR encrypted with a radio specific 1 kB key, split into
  * regions of the internal MCU flash. The bootloader decrypts it itself, so the encrypted form is
@@ -20,10 +20,12 @@
 class TyTFirmware
 {
 public:
-  /** Radio variants of the MD-UV3x0 family, they differ in the "counter magic" of the header. */
+  /** Radio variants, they differ in the "counter magic" of the header, the firmware model and the
+   * key. */
   enum class Model {
     UV3x0,      ///< MD-UV380/390, RT3S without GPS ("UV3X0" in radio_tool, used by OpenRTX).
-    UV3x0GPS    ///< MD-UV380/390 with GPS ("UV3X0 GPS" in radio_tool).
+    UV3x0GPS,   ///< MD-UV380/390 with GPS ("UV3X0 GPS" in radio_tool).
+    DM1701      ///< Baofeng DM-1701 ("DM1701" in radio_tool, own key). Untested in qRTX.
   };
 
   /** A firmware region: start address in the MCU flash and its (decrypted) content. */
@@ -53,6 +55,15 @@ public:
   static bool fromFlashImage(const QByteArray &image, uint32_t base, Model model,
                              TyTFirmware &firmware, const ErrorStack &err=ErrorStack());
 
+  /** Platform name of OpenRTX for this model, as in its USB identification ("MD-UV3x0",
+   * "DM-1701"). */
+  static QString openrtxPlatform(Model model);
+  /** Model for an OpenRTX platform name. Sets @c ok to false (and returns UV3x0) if unknown. */
+  static Model modelForPlatform(const QString &platform, bool *ok=nullptr);
+  /** @c true if firmware for @c model may be written to a radio whose bootloader reports
+   * @c bootloaderName. */
+  static bool matchesBootloader(Model model, const QString &bootloaderName);
+
   /** The radio variant. */
   Model model() const;
   /** Human readable name of the radio variant. */
@@ -75,7 +86,7 @@ public:
 
 protected:
   /** XORs the data with the key of the model (the cipher is symmetric). */
-  static void applyCipher(QByteArray &data);
+  static void applyCipher(QByteArray &data, Model model);
 
 protected:
   /** The radio variant. */

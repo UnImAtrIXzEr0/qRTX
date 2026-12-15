@@ -15,6 +15,7 @@ private slots:
   void testPlanClassify();
   void testPlanFirmwareIdent();
   void testPlanCompare();
+  void testDM1701();
 };
 
 #endif // TYTFIRMWARETEST_HH

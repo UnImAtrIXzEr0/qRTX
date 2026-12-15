@@ -93,6 +93,16 @@ LegacyCleanupDialog::run(QWidget *parent) {
       dev.close();
     }
   }
+  // Not offered on radios that were never tested with qRTX (DM-1701): the full device backup is
+  // enough to keep their data, removing it is not needed for OpenRTX to work.
+  QString platform = OpenRTXXModemInterface::platformOf(ident);
+  if (OpenRTXXModemInterface::isUntestedPlatform(platform)) {
+    QMessageBox::information(parent, tr("Not Available for This Radio"),
+                             tr("The clean-up is not available for the %1 yet. The old data stay "
+                                "on the radio; OpenRTX does not use them and works without the "
+                                "clean-up.").arg(OpenRTXXModemInterface::platformDisplayName(platform)));
+    return;
+  }
   QStringList caps = ident.split(' ', Qt::SkipEmptyParts);
   if ((! caps.contains("FULL")) || (! caps.contains("WL")) || (! caps.contains("RTXC"))) {
     QMessageBox::warning(parent, tr("Firmware Too Old"),

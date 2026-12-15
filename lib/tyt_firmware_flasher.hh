@@ -5,7 +5,8 @@
 #include "tyt_firmware.hh"
 #include <functional>
 
-/** Writes firmware to an MD-UV3x0 (MD-UV380/390, RT3S) through its TYT bootloader.
+/** Writes firmware to an MD-UV3x0 (MD-UV380/390, RT3S) or a Baofeng DM-1701 (untested) through
+ * its TYT bootloader. A firmware is only written to the radio its container is made for.
  *
  * The radio is started in bootloader mode (PTT and the button above it held while switching on)
  * and shows up as USB DFU device 0483:df11. The sequence follows radio_tool
@@ -44,12 +45,12 @@ public:
    * refuses any radio whose model is not supported. */
   QString identify(const ErrorStack &err=ErrorStack());
   /** True for the bootloader models of the MD-UV3x0 family (MD-UV380, MD-UV390, Retevis RT3S
-   * reports one of these). */
+   * reports one of these) and the DM-1701. */
   static bool isSupportedModel(const QString &model);
 
   /** What a firmware image is, judged by its content. */
   enum class FirmwareKind {
-    OpenRTXUV3x0,   ///< OpenRTX built for the MD-UV3x0 family.
+    OpenRTXMatching, ///< OpenRTX built for the radio the container is made for (MD-UV3x0, DM-1701).
     OpenRTXOther,   ///< OpenRTX built for another radio: never written.
     Other           ///< No OpenRTX identification, e.g. the original TYT/Retevis firmware.
   };

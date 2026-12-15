@@ -21,13 +21,20 @@
 #include <QRegularExpression>
 
 const QString FirmwareDownloadDialog::DefaultRepository = "UnImAtrIXzEr0/openrtx-releases";
-const QString FirmwareDownloadDialog::AssetName = "openrtx_mduv3x0.bin";
-
 static const char *RepositoryKey = "firmware/releasesRepository";
+static const char *RadioKey = "firmware/downloadPlatform";
 static const char *ShowTestKey = "firmware/showTestBuilds";
 static const int TimeoutMs = 30000;
 
-FirmwareDownloadDialog::FirmwareDownloadDialog(QWidget *parent)
+QString
+FirmwareDownloadDialog::assetName(const QString &platform) {
+  // Asset names of the release job in OpenRTX (.github/workflows/main.yml): openrtx_<target>.bin.
+  if ("DM-1701" == platform)
+    return "openrtx_dm1701.bin";
+  return "openrtx_mduv3x0.bin";
+}
+
+FirmwareDownloadDialog::FirmwareDownloadDialog(const QString &platform, QWidget *parent)
   : QDialog(parent), _network(this)
 {
   setWindowTitle(tr("Download Firmware"));
@@ -36,8 +43,9 @@ FirmwareDownloadDialog::FirmwareDownloadDialog(QWidget *parent)
   QSettings settings;
   auto layout = new QVBoxLayout(this);
   auto intro = new QLabel(tr(
-      "Downloads OpenRTX firmware for the MD-UV3x0 / RT3S from the releases repository on GitHub "
-      "and adds it to the firmware library. Nothing is written to the radio here."));
+      "Downloads OpenRTX firmware for the MD-UV3x0 / RT3S or the DM-1701 (untested) from the "
+      "releases repository on GitHub and adds it to the firmware library. Nothing is written to "
+      "the radio here."));
   intro->setWordWrap(true);
   layout->addWidget(intro);
 
@@ -56,6 +64,15 @@ FirmwareDownloadDialog::FirmwareDownloadDialog(QWidget *parent)
   _showTest->setToolTip(tr("Test builds are made automatically from the integration branch. "
                            "They are not tested on a radio."));
   form->addRow(QString(), _showTest);
+
+  _radio = new QComboBox();
+  _radio->addItem(tr("MD-UV380/390, RT3S"), "MD-UV3x0");
+  _radio->addItem(tr("DM-1701 (untested)"), "DM-1701");
+  int radioIdx = _radio->findData(platform.isEmpty() ? settings.value(RadioKey, "MD-UV3x0").toString()
+                                                     : platform);
+  _radio->setCurrentIndex(qMax(0, radioIdx));
+  _radio->setToolTip(tr("The radio the firmware is made for. qRTX only writes it to that radio."));
+  form->addRow(tr("Radio:"), _radio);
 
   _release = new QComboBox();
   form->addRow(tr("Release:"), _release);
@@ -78,6 +95,7 @@ FirmwareDownloadDialog::FirmwareDownloadDialog(QWidget *parent)
   connect(refreshButton, &QPushButton::clicked, this, &FirmwareDownloadDialog::refresh);
   connect(_repository, &QLineEdit::returnPressed, this, &FirmwareDownloadDialog::refresh);
   connect(_showTest, &QCheckBox::toggled, this, &FirmwareDownloadDialog::refresh);
+  connect(_radio, &QComboBox::currentIndexChanged, this, &FirmwareDownloadDialog::refresh);
   connect(_release, &QComboBox::currentIndexChanged, this, &FirmwareDownloadDialog::onReleaseChanged);
 
   QTimer::singleShot(0, this, &FirmwareDownloadDialog::refresh);
@@ -144,6 +162,8 @@ FirmwareDownloadDialog::refresh() {
   QSettings settings;
   settings.setValue(RepositoryKey, repo);
   settings.setValue(ShowTestKey, _showTest->isChecked());
+  settings.setValue(RadioKey, _radio->currentData().toString());
+  const QString asset = selectedAsset();
 
   _release->blockSignals(true);
   _release->clear();
@@ -170,7 +190,7 @@ FirmwareDownloadDialog::refresh() {
       continue;
     if (rel.value("prerelease").toBool() && (! _showTest->isChecked()))
       continue;
-    if (assetUrl(rel, AssetName).isEmpty())
+    if (assetUrl(rel, asset).isEmpty())
       continue;
     QString title = rel.value("name").toString();
     if (title.isEmpty())
@@ -183,7 +203,8 @@ FirmwareDownloadDialog::refresh() {
   _release->blockSignals(false);
 
   if (_releases.isEmpty()) {
-    _details->setText(tr("%1 has no release with firmware for the MD-UV3x0.").arg(repo.toHtmlEscaped()));
+    _details->setText(tr("%1 has no release with firmware for the %2.")
+                      .arg(repo.toHtmlEscaped(), _radio->currentText().toHtmlEscaped()));
     return;
   }
   _release->setCurrentIndex(0);
@@ -195,6 +216,11 @@ FirmwareDownloadDialog::selectedRelease() const {
   if (_release->currentIndex() < 0)
     return QJsonObject();
   return _releases.at(_release->currentData().toInt()).toObject();
+}
+
+QString
+FirmwareDownloadDialog::selectedAsset() const {
+  return assetName(_radio->currentData().toString());
 }
 
 QUrl
@@ -235,9 +261,10 @@ FirmwareDownloadDialog::download() {
   if (rel.isEmpty())
     return;
   QString tag = rel.value("tag_name").toString();
+  const QString asset = selectedAsset();
 
   QByteArray image, sums, info; QString error;
-  if (! fetch(assetUrl(rel, AssetName), image, error, false)) {
+  if (! fetch(assetUrl(rel, asset), image, error, false)) {
     QMessageBox::critical(this, tr("Download Failed"), error);
     return;
   }
@@ -252,14 +279,14 @@ FirmwareDownloadDialog::download() {
   QString expected;
   foreach (const QString &line, QString::fromUtf8(sums).split('\n', Qt::SkipEmptyParts)) {
     QStringList parts = line.simplified().split(' ');
-    if ((2 == parts.size()) && (AssetName == parts.at(1).mid(parts.at(1).startsWith('*') ? 1 : 0)))
+    if ((2 == parts.size()) && (asset == parts.at(1).mid(parts.at(1).startsWith('*') ? 1 : 0)))
       expected = parts.at(0).toLower();
   }
   QString actual = QCryptographicHash::hash(image, QCryptographicHash::Sha256).toHex();
   if (expected.isEmpty() || (expected != actual)) {
     QMessageBox::critical(this, tr("Download Failed"),
                           tr("The checksum of %1 does not match SHA256SUMS of release %2. "
-                             "The file was not stored.").arg(AssetName, tag));
+                             "The file was not stored.").arg(asset, tag));
     return;
   }
 
@@ -273,6 +300,9 @@ FirmwareDownloadDialog::download() {
   }
 
   _firmware = image;
-  _name = QString("OpenRTX %1").arg(tag);
+  if ("DM-1701" == _radio->currentData().toString())
+    _name = QString("OpenRTX %1 (DM-1701)").arg(tag);
+  else
+    _name = QString("OpenRTX %1").arg(tag);
   accept();
 }

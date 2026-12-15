@@ -94,16 +94,26 @@ public:
   /** Changes one radio setting ("ORTX-SET key=value", capability "SET"). */
   bool writeSetting(const QString &key, const QString &value, const ErrorStack &err=ErrorStack());
 
+  /** OpenRTX platforms (second word of the identification) qRTX works with: "MD-UV3x0"
+   * (MD-UV380/390, RT3S) and "DM-1701" (Baofeng DM-1701, same flash map, untested). */
+  static bool isSupportedPlatform(const QString &platform);
+  /** Supported platforms that were never tested on a real radio (the DM-1701). */
+  static bool isUntestedPlatform(const QString &platform);
+  /** Name of a platform for the user, e.g. "MD-UV380/390, RT3S" or "DM-1701 (untested)". */
+  static QString platformDisplayName(const QString &platform);
+  /** Platform in an identification line, empty if none. */
+  static QString platformOf(const QString &ident);
+
   /** Result of checking the identification of a radio. */
   enum class Compatibility {
-    Supported,         ///< OpenRTX on the MD-UV3x0 family with all capabilities qRTX needs.
+    Supported,         ///< OpenRTX on a supported radio with all capabilities qRTX needs.
     NoAnswer,          ///< No identification (vendor firmware, old OpenRTX or another device).
-    OtherDevice,       ///< Answers, but is not OpenRTX on an MD-UV3x0 / RT3S.
-    FirmwareTooOld     ///< OpenRTX on an MD-UV3x0, but without the protected write areas.
+    OtherDevice,       ///< Answers, but is not OpenRTX on a supported radio.
+    FirmwareTooOld     ///< OpenRTX on a supported radio, but without the protected write areas.
   };
   /** Checks an identification line ("ORTX?" reply). qRTX only talks to OpenRTX on the MD-UV3x0
-   * family (MD-UV380/390, RT3S) whose firmware protects everything outside the codeplug areas
-   * ("ORTXSEG1" with "WL"). */
+   * family (MD-UV380/390, RT3S) or the DM-1701 whose firmware protects everything outside the
+   * codeplug areas ("ORTXSEG1" with "WL"). */
   static Compatibility compatibility(const QString &ident);
   /** A text for the user explaining @c c. */
   static QString compatibilityText(Compatibility c, const QString &ident);

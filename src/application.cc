@@ -192,7 +192,7 @@ Application::integrateAppImage() {
         "Type=Application\n"
         "Name=qRTX\n"
         "GenericName=Radio Programming Software\n"
-        "Comment=Program and back up radios running OpenRTX (MD-UV3x0, RT3S)\n"
+        "Comment=Program and back up radios running OpenRTX (MD-UV3x0, RT3S, DM-1701)\n"
         "Exec=\"%1\" %f\n"
         "TryExec=%2\n"
         "Icon=qrtx\n"
@@ -1153,7 +1153,8 @@ Application::showAbout() {
       "<p><b>qRTX</b> &ndash; codeplug programming and backup for radios running OpenRTX<br/>"
       "%1</p>"
       "<p>qRTX programs the TYT MD-UV380/MD-UV390 and the Retevis RT3S (MD-UV3x0 family) "
-      "running the OpenRTX firmware, DB2OE edition.</p>"
+      "running the OpenRTX firmware, DB2OE edition. Support for the Baofeng DM-1701 is new and "
+      "not tested on a real radio yet.</p>"
       "<ul>"
       "<li>Read and write the codeplug over USB: FM and M17 channels, memory banks and M17 "
       "reflectors, in the native OpenRTX format (RTXC).</li>"
@@ -1194,13 +1195,13 @@ Application::showAbout() {
       "<a href=\"https://github.com/UnImAtrIXzEr0/qRTX\">github.com/UnImAtrIXzEr0/qRTX</a>.</p>"));
   }
 
-  // qRTX only accesses OpenRTX on the MD-UV3x0 family (see OpenRTXXModemInterface::verifyRadio),
+  // qRTX only accesses OpenRTX on the MD-UV3x0 family and the DM-1701 (see OpenRTXXModemInterface::verifyRadio),
   // the other radios of qdmr are not listed: they are never read or written.
   QTreeWidget *radioTab = dialog->findChild<QTreeWidget *>("radioTable");
   radioTab->setColumnCount(1);
   auto ortx = new QTreeWidgetItem(QStringList(tr("Running OpenRTX (DB2OE edition)")));
   for (QString name: {tr("TYT MD-UV380 (with or without GPS)"), tr("TYT MD-UV390 (with or without GPS)"),
-                      tr("Retevis RT3S (with or without GPS)")})
+                      tr("Retevis RT3S (with or without GPS)"), tr("Baofeng DM-1701 (untested)")})
     ortx->addChild(new QTreeWidgetItem(QStringList(name)));
   radioTab->addTopLevelItem(ortx);
   ortx->setExpanded(true);

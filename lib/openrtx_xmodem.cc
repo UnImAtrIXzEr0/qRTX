@@ -72,12 +72,39 @@ OpenRTXXModemInterface::recentlyBusy(int ms) {
   return (openConnections > 0) || ((QDateTime::currentMSecsSinceEpoch() - lastClose) < ms);
 }
 
+bool
+OpenRTXXModemInterface::isSupportedPlatform(const QString &platform) {
+  return ("MD-UV3x0" == platform) || ("DM-1701" == platform);
+}
+
+bool
+OpenRTXXModemInterface::isUntestedPlatform(const QString &platform) {
+  return "DM-1701" == platform;
+}
+
+QString
+OpenRTXXModemInterface::platformDisplayName(const QString &platform) {
+  if ("MD-UV3x0" == platform)
+    return tr("MD-UV380/390, RT3S");
+  if ("DM-1701" == platform)
+    return tr("DM-1701 (untested)");
+  return platform;
+}
+
+QString
+OpenRTXXModemInterface::platformOf(const QString &ident) {
+  QStringList t = ident.split(' ', Qt::SkipEmptyParts);
+  if ((t.size() < 2) || ("OpenRTX" != t.at(0)))
+    return QString();
+  return t.at(1);
+}
+
 OpenRTXXModemInterface::Compatibility
 OpenRTXXModemInterface::compatibility(const QString &ident) {
   QStringList t = ident.split(' ', Qt::SkipEmptyParts);
   if (t.isEmpty())
     return Compatibility::NoAnswer;
-  if ((t.size() < 2) || ("OpenRTX" != t.at(0)) || ("MD-UV3x0" != t.at(1)))
+  if ((t.size() < 2) || ("OpenRTX" != t.at(0)) || (! isSupportedPlatform(t.at(1))))
     return Compatibility::OtherDevice;
   if ((! t.contains("ORTXSEG1")) || (! t.contains("WL")))
     return Compatibility::FirmwareTooOld;
@@ -90,12 +117,12 @@ OpenRTXXModemInterface::compatibilityText(Compatibility c, const QString &ident)
   case Compatibility::Supported:
     return tr("Compatible radio: %1").arg(ident);
   case Compatibility::NoAnswer:
-    return tr("The device does not identify itself. qRTX only works with an MD-UV380/390 or "
-              "RT3S running OpenRTX (DB2OE edition). Radios with the original firmware, older "
-              "OpenRTX builds and other devices are not accessed.");
+    return tr("The device does not identify itself. qRTX only works with an MD-UV380/390, RT3S "
+              "or DM-1701 (untested) running OpenRTX (DB2OE edition). Radios with the original "
+              "firmware, older OpenRTX builds and other devices are not accessed.");
   case Compatibility::OtherDevice:
-    return tr("Unsupported device '%1'. qRTX only works with an MD-UV380/390 or RT3S running "
-              "OpenRTX (DB2OE edition); nothing was read or written.").arg(ident);
+    return tr("Unsupported device '%1'. qRTX only works with an MD-UV380/390, RT3S or DM-1701 "
+              "(untested) running OpenRTX (DB2OE edition); nothing was read or written.").arg(ident);
   case Compatibility::FirmwareTooOld:
     return tr("The OpenRTX firmware on the radio is too old ('%1'): it does not protect "
               "calibration and settings against writes. Update the firmware first; nothing was "
