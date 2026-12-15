@@ -95,6 +95,12 @@ DeviceSettingsView::DeviceSettingsView(QWidget *parent)
                           tr("Backlight after the Standby Timer, OFF switches it off.")));
   display->form()->addRow(tr("Standby Timer"), hint(_timer,
                           tr("Time without a key press before the backlight dims to the Standby Level.")));
+  _standbyLed = onOff(new QCheckBox());
+  display->form()->addRow(tr("Standby LED"), hint(_standbyLed,
+                          tr("Short green LED flash every few seconds while the radio is idle.")));
+  // Only firmware that reports "standby_led" has it: the row is shown once a value is known.
+  _displayForm = display->form();
+  _displayForm->setRowVisible(_standbyLed, false);
   display->form()->addRow(tr("Battery Icon"), hint(_battery,
                           tr("ON shows a battery icon, OFF the charge in percent.")));
 
@@ -225,6 +231,8 @@ DeviceSettingsView::values() const {
   v["macro_latch"] = _macroLatch->isChecked() ? "1" : "0";
   v["gps"] = _gps->isChecked() ? "1" : "0";
   v["gps_time"] = _gpsTime->isChecked() ? "1" : "0";
+  if (_hasStandbyLed)
+    v["standby_led"] = _standbyLed->isChecked() ? "1" : "0";
   return v;
 }
 
@@ -256,6 +264,10 @@ DeviceSettingsView::setValues(const QMap<QString, QString> &values) {
   _macroLatch->setChecked("1" == values.value("macro_latch", "1"));
   _gps->setChecked("1" == values.value("gps"));
   _gpsTime->setChecked("1" == values.value("gps_time"));
+  // Newer firmware only; read from a radio without it, the setting disappears again.
+  _hasStandbyLed = values.contains("standby_led");
+  _standbyLed->setChecked("0" != values.value("standby_led", "1"));
+  _displayForm->setRowVisible(_standbyLed, _hasStandbyLed);
 }
 
 void
@@ -265,6 +277,8 @@ DeviceSettingsView::store() const {
   QMap<QString, QString> v = values();
   for (auto it=v.begin(); it!=v.end(); it++)
     settings.setValue(it.key(), it.value());
+  if (! _hasStandbyLed)
+    settings.remove("standby_led");
   settings.endGroup();
 }
 
@@ -415,6 +429,6 @@ DeviceSettingsView::shownKeys() {
   static const QStringList shown = {
     "callsign", "locator", "timezone", "brightness", "standby", "timer", "battery_icon", "step",
     "auto_shift", "tx_timeout", "m17_mic_gain", "m17_mic_filter", "m17_send_loc", "m17_can_rx",
-    "voice", "phonetic", "macro_latch", "gps", "gps_time", "meta_text" };
+    "voice", "phonetic", "macro_latch", "gps", "gps_time", "meta_text", "standby_led" };
   return shown;
 }
