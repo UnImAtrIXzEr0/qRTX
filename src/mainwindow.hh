@@ -46,6 +46,7 @@ private:
   class QTreeWidget *_nav;
   class QTreeWidgetItem *_channelItem, *_zoneItem, *_contactItem;
   class PageFrame *_channelPage, *_zonePage, *_contactPage;
+  class QPushButton *_stationButton = nullptr;
   class DeviceSettingsView *_deviceSettings;
   class QLabel *_radioStatus;
   class QAction *_testReportAction = nullptr;

@@ -150,7 +150,7 @@ chipColors(const QString &text, QColor &fg, QColor &bg) {
   QString t = text.toUpper();
   if ("M17" == t || "REFLECTOR" == t) {
     fg = QColor("#b3121a"); bg = QColor("#fbe4e5");
-  } else if ("FM" == t || "CALLSIGN" == t) {
+  } else if ("FM" == t || "CALLSIGN" == t || "STATION" == t) {
     fg = QColor("#0b6e60"); bg = QColor("#d9f1ea");
   } else if ("DMR" == t) {
     fg = QColor("#8a5a00"); bg = QColor("#fbeed2");
