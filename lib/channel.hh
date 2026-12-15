@@ -44,6 +44,8 @@ class Channel: public ConfigObject
   Q_PROPERTY(Frequency txFrequency READ txFrequency WRITE setTXFrequency)
   /** The transmit power. */
   Q_PROPERTY(Power power READ power WRITE setPower SCRIPTABLE false)
+  /** The transmit power in mW, as used by OpenRTX (0 = given by power only). */
+  Q_PROPERTY(unsigned powerMilliwatts READ powerMilliwatts WRITE setPowerMilliwatts SCRIPTABLE false)
   /** The transmit timeout in seconds. */
   Q_PROPERTY(Interval timeout READ timeout WRITE setTimeout)
   /** If true, the channel is receive only. */
@@ -118,6 +120,23 @@ public:
   void setPower(Power power);
   /** Sets the channel to use the default power setting. */
   void setDefaultPower();
+  /** Returns the transmit power in mW, if set explicitly (OpenRTX radios), otherwise 0. */
+  unsigned powerMilliwatts() const;
+  /** Sets the transmit power in mW. Also sets the closest power setting and overrides the default
+   * power. 0 resets the explicit value. */
+  void setPowerMilliwatts(unsigned mW);
+  /** Returns the transmit power in mW used on OpenRTX radios: the explicit value if set, otherwise
+   * derived from the power setting (or @c defaultPower if the channel uses the default). */
+  unsigned effectiveMilliwatts(Power defaultPower) const;
+
+  /** The transmit power levels of OpenRTX on the MD-UV3x0 in mW, as offered by the radio. */
+  static const QList<unsigned> &openRTXPowerLevels();
+  /** Maps a power setting to mW (High 5 W, Mid 2.5 W, Low 1 W, Min 0.5 W). */
+  static unsigned milliwattsFromPower(Power power);
+  /** Maps mW to the closest power setting. */
+  static Power powerFromMilliwatts(unsigned mW);
+  /** Formats a power in mW as the radio shows it, e.g. "0.1W", "2.5W" or "5W". */
+  static QString formatMilliwatts(unsigned mW);
 
   /** Returns @c true if the transmit timeout is specified by the global default value. */
   bool defaultTimeout() const;
@@ -191,6 +210,8 @@ protected:
   bool _defaultPower;
   /** The transmit power setting. */
   Power _power;
+  /** The transmit power in mW, 0 if not set explicitly. */
+  unsigned _powerMilliwatts;
   /** Transmit timeout. If set to null, the global/default ToT interval is used. If set to
    * infinity, ToT is disabled. */
   Interval _txTimeOut;

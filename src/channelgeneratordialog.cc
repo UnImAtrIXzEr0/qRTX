@@ -88,9 +88,10 @@ ChannelGeneratorDialog::ChannelGeneratorDialog(Config *config, QWidget *parent)
   // Settings
   auto settings = new Card(tr("Settings"));
   _power = new QComboBox();
-  _power->addItem(tr("High"), int(Channel::Power::High));
-  _power->addItem(tr("Mid"), int(Channel::Power::Mid));
-  _power->addItem(tr("Low"), int(Channel::Power::Low));
+  // Power levels as offered by the radio.
+  for (unsigned mW: Channel::openRTXPowerLevels())
+    _power->addItem(Channel::formatMilliwatts(mW), mW);
+  _power->setCurrentIndex(_power->count()-1);
   _tone = new QComboBox();
   _tone->addItem(tr("None"), 0.0);
   for (double t: CTCSSTones)
@@ -223,7 +224,7 @@ ChannelGeneratorDialog::apply() {
 
   int n = _count->value();
   double first = _first->value(), step = _step->value()/1000.0, off = _offset->value();
-  auto power = Channel::Power(_power->currentData().toInt());
+  unsigned power = _power->currentData().toUInt();
   for (int i=0; i<n; i++) {
     double rx = first + i*step;
     Frequency rxf = Frequency::fromHz(qRound64(rx*1e6)), txf = Frequency::fromHz(qRound64((rx+off)*1e6));
@@ -245,7 +246,7 @@ ChannelGeneratorDialog::apply() {
     ch->setName(channelName(i, rx));
     ch->setRXFrequency(rxf);
     ch->setTXFrequency(txf);
-    ch->setPower(power);
+    ch->setPowerMilliwatts(power);
     _config->channelList()->add(ch);
     if (bank)
       bank->A()->add(ch);

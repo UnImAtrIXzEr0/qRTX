@@ -59,6 +59,7 @@ M17ChannelDialog::M17ChannelDialog(Config *config, QWidget *parent)
   ui->rightForm->addRow(tr("Send position"),
                         _aprs = new QCheckBox(""));
   ui->rightForm->addRow(tr("Meta Text"), _metaText = new QLineEdit());
+  _metaText->setMinimumWidth(260);
   _metaText->setMaxLength(M17Channel::MetaTextMaxLength);
   _metaText->setPlaceholderText(tr("e.g. Name, QTH (up to 52 characters)"));
   _metaText->setToolTip(tr("Text sent with every transmission on this channel, shown by the "

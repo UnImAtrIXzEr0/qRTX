@@ -128,26 +128,6 @@ readString(const uint8_t *ptr, size_t size) {
   return QString::fromLatin1((const char *)ptr, len).trimmed();
 }
 
-static uint32_t
-powerTomW(Channel::Power power) {
-  switch (power) {
-  case Channel::Power::Max:
-  case Channel::Power::High: return 5000;
-  case Channel::Power::Mid: return 2500;
-  case Channel::Power::Low:
-  case Channel::Power::Min: break;
-  }
-  return 1000;
-}
-
-static Channel::Power
-powerFrommW(uint32_t mW) {
-  if (mW >= 5000) return Channel::Power::High;
-  if (mW >= 2500) return Channel::Power::Mid;
-  if (mW >= 1000) return Channel::Power::Low;
-  return Channel::Power::Min;
-}
-
 static bool
 encodeTone(const SelectiveCall &tone, uint8_t &enabled, uint8_t &index, const QString &channel) {
   enabled = 0; index = 0;
@@ -295,8 +275,7 @@ OpenRTXRTXC::encode(const Config *config, QByteArray &container, size_t size, co
     uint8_t bandwidth = 0; // 12.5 kHz
     uint8_t sqlLevel = SQL_LEVEL_DEFAULT;
     writeString(cptr+CH_NAME, c->name(), StringSize);
-    Channel::Power power = c->defaultPower() ? config->settings()->power() : c->power();
-    qToLittleEndian<quint32>(powerTomW(power), cptr+CH_POWER);
+    qToLittleEndian<quint32>(c->effectiveMilliwatts(config->settings()->power()), cptr+CH_POWER);
     qToLittleEndian<quint32>(c->rxFrequency().inHz(), cptr+CH_RX_FREQ);
     qToLittleEndian<quint32>(c->txFrequency().inHz(), cptr+CH_TX_FREQ);
     qToLittleEndian<quint16>(500, cptr+CH_GEO+7); // altitude 0 m, stored +500
@@ -496,7 +475,7 @@ OpenRTXRTXC::decode(const uint8_t *data, size_t size, Config *config, const Erro
     obj->setRXFrequency(Frequency::fromHz(qFromLittleEndian<quint32>(cptr+CH_RX_FREQ)));
     obj->setTXFrequency(Frequency::fromHz(qFromLittleEndian<quint32>(cptr+CH_TX_FREQ)));
     obj->setRXOnly(cptr[CH_FLAGS] & 0x04);
-    obj->setPower(powerFrommW(qFromLittleEndian<quint32>(cptr+CH_POWER)));
+    obj->setPowerMilliwatts(qFromLittleEndian<quint32>(cptr+CH_POWER));
     config->channelList()->add(obj);
     channels[i] = obj;
   }

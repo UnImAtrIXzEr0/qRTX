@@ -2,6 +2,7 @@
 #include <cmath>
 #include "logger.hh"
 #include "settings.hh"
+#include "config.hh"
 #include <QColor>
 #include <QLocale>
 #include <QPalette>
@@ -295,6 +296,12 @@ ChannelListWrapper::data(const QModelIndex &index, int role) const {
   case 3:
     return channel->txFrequency().format(Frequency::Unit::MHz);
   case 4:
+    // M17/FM view: power in watts, as the radio shows it.
+    if (! Settings().showDMRFeatures()) {
+      const Config *cfg = channel->config();
+      Channel::Power def = cfg ? cfg->settings()->power() : Channel::Power::High;
+      return Channel::formatMilliwatts(channel->effectiveMilliwatts(def));
+    }
     if (channel->defaultPower())
       return tr("[Default]");
     switch (channel->power()) {

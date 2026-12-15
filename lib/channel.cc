@@ -19,7 +19,7 @@
  * ********************************************************************************************* */
 Channel::Channel(QObject *parent)
   : ConfigObject(parent), _rxFreq(Frequency::fromHz(0)), _txFreq(Frequency::fromHz(0)),
-    _defaultPower(true), _power(Power::Low), _txTimeOut(Interval::null()),
+    _defaultPower(true), _power(Power::Low), _powerMilliwatts(0), _txTimeOut(Interval::null()),
     _rxOnly(false), _vox(), _scanlist(),
     _openGD77ChannelExtension(nullptr),
     _tytChannelExtension(nullptr)
@@ -34,7 +34,7 @@ Channel::Channel(QObject *parent)
 }
 
 Channel::Channel(const Channel &other, QObject *parent)
-  : ConfigObject(parent), _scanlist(), _openGD77ChannelExtension(nullptr),
+  : ConfigObject(parent), _powerMilliwatts(0), _scanlist(), _openGD77ChannelExtension(nullptr),
     _tytChannelExtension(nullptr)
 {
   Channel::copy(other);
@@ -140,6 +140,9 @@ Channel::setPower(Power power) {
   if ((power == _power) && (! _defaultPower))
     return;
   _power = power;
+  // An explicit mW value is kept only while it matches the power setting.
+  if (_powerMilliwatts && (powerFromMilliwatts(_powerMilliwatts) != power))
+    _powerMilliwatts = 0;
   _defaultPower = false;
   emit modified(this);
 }
@@ -150,7 +153,68 @@ Channel::setDefaultPower() {
     return;
 
   _defaultPower = true;
+  _powerMilliwatts = 0;
   emit modified(this);
+}
+
+unsigned
+Channel::powerMilliwatts() const {
+  return _powerMilliwatts;
+}
+
+void
+Channel::setPowerMilliwatts(unsigned mW) {
+  if ((mW == _powerMilliwatts) && (! _defaultPower))
+    return;
+  _powerMilliwatts = mW;
+  if (mW) {
+    _power = powerFromMilliwatts(mW);
+    _defaultPower = false;
+  }
+  emit modified(this);
+}
+
+unsigned
+Channel::effectiveMilliwatts(Power defaultPower) const {
+  if (_defaultPower)
+    return milliwattsFromPower(defaultPower);
+  if (_powerMilliwatts)
+    return _powerMilliwatts;
+  return milliwattsFromPower(_power);
+}
+
+const QList<unsigned> &
+Channel::openRTXPowerLevels() {
+  static const QList<unsigned> levels({100, 200, 500, 1000, 2500, 5000});
+  return levels;
+}
+
+unsigned
+Channel::milliwattsFromPower(Power power) {
+  switch (power) {
+  case Power::Max:
+  case Power::High: return 5000;
+  case Power::Mid: return 2500;
+  case Power::Low: return 1000;
+  case Power::Min: break;
+  }
+  return 500;
+}
+
+Channel::Power
+Channel::powerFromMilliwatts(unsigned mW) {
+  if (mW >= 5000) return Power::High;
+  if (mW >= 2500) return Power::Mid;
+  if (mW >= 1000) return Power::Low;
+  return Power::Min;
+}
+
+QString
+Channel::formatMilliwatts(unsigned mW) {
+  unsigned dW = (mW + 50) / 100;
+  if (0 == (dW % 10))
+    return QString("%1W").arg(dW/10);
+  return QString("%1.%2W").arg(dW/10).arg(dW%10);
 }
 
 
@@ -303,6 +367,8 @@ Channel::populate(YAML::Node &node, const Context &context, const ErrorStack &er
   } else {
     QMetaEnum metaEnum = QMetaEnum::fromType<Power>();
     node["power"] = metaEnum.valueToKey((unsigned)power());
+    if (powerMilliwatts())
+      node["powerMilliwatts"] = powerMilliwatts();
   }
 
   return true;
@@ -327,6 +393,8 @@ Channel::parse(const YAML::Node &node, ConfigItem::Context &ctx, const ErrorStac
   } else if (ch["power"] && ch["power"].IsScalar()) {
     QMetaEnum meta = QMetaEnum::fromType<Channel::Power>();
     setPower((Channel::Power)meta.keyToValue(ch["power"].as<std::string>().c_str()));
+    if (ch["powerMilliwatts"] && ch["powerMilliwatts"].IsScalar())
+      setPowerMilliwatts(ch["powerMilliwatts"].as<unsigned>());
   }
 
   return ConfigObject::parse(ch, ctx, err);

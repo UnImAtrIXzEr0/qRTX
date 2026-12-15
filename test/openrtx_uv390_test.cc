@@ -168,6 +168,7 @@ OpenRTXUV390Test::testRTXCRoundTrip() {
   fmOrig->setTXTone(SelectiveCall(123.0));
   fmOrig->setBandwidth(FMChannel::Bandwidth::Wide);
   original.channelList()->channel(1)->as<M17Channel>()->setMetaText("DB2OE Nordhessen");
+  original.channelList()->channel(1)->setPowerMilliwatts(200);
 
   OpenRTXUV390Codeplug codeplug;
   codeplug.setRTXC(true);
@@ -212,7 +213,12 @@ OpenRTXUV390Test::testRTXCRoundTrip() {
   M17Channel *m17 = config.channelList()->channel(1)->as<M17Channel>();
   QVERIFY(nullptr != m17);
   QCOMPARE(m17->accessNumber(), 5U);
-  QCOMPARE(m17->power(), Channel::Power::Low);
+  QCOMPARE(m17->power(), Channel::Power::Min);
+  QCOMPARE(m17->powerMilliwatts(), 200U);
+  QCOMPARE(fm->effectiveMilliwatts(Channel::Power::Low), 5000U);
+  QCOMPARE(Channel::formatMilliwatts(200), QString("0.2W"));
+  QCOMPARE(Channel::formatMilliwatts(2500), QString("2.5W"));
+  QCOMPARE(Channel::formatMilliwatts(5000), QString("5W"));
   QVERIFY(nullptr != m17->contact());
   QCOMPARE(m17->contact()->call(), QString("M17-DEU B"));
   QCOMPARE(m17->metaText(), QString("DB2OE Nordhessen"));

@@ -13,7 +13,8 @@ ChannelDialog::ChannelDialog(Config *config, QWidget *parent)
   ui->setupUi(this);
   Settings settings;
 
-  if (settings.hideChannelNote()) {
+  // The repeater auto-completion hint applies only to the DMR view (repeater sources).
+  if (settings.hideChannelNote() || (! settings.showDMRFeatures())) {
     ui->hintLabel->setVisible(false);
     layout()->invalidate();
     adjustSize();
@@ -68,6 +69,14 @@ ChannelDialog::ChannelDialog(Config *config, QWidget *parent)
     ui->leftForm->setRowVisible(ui->totLayout, false);
     ui->leftForm->setRowVisible(ui->voxLayout, false);
     ui->leftForm->setRowVisible(ui->scanList, false);
+    // Power levels as offered by the radio, always explicit (the radio has no default power).
+    ui->powerDefault->setChecked(false);
+    ui->powerDefault->setVisible(false);
+    ui->powerValue->clear();
+    for (unsigned mW: Channel::openRTXPowerLevels())
+      ui->powerValue->addItem(Channel::formatMilliwatts(mW), mW);
+    ui->powerValue->setCurrentIndex(ui->powerValue->count()-1);
+    ui->powerValue->setEnabled(true);
     ui->tabWidget->setTabVisible(ui->tabWidget->indexOf(ui->extensionTab), false);
   }
 
@@ -95,7 +104,15 @@ ChannelDialog::setChannel(Channel *channel) {
   ui->txFrequency->setText(_channel->txFrequency().format(Frequency::Unit::MHz));
   updateOffsetFrequency();
 
-  if (! _channel->defaultPower()) {
+  if (! Settings().showDMRFeatures()) {
+    unsigned mW = _channel->effectiveMilliwatts(_config->settings()->power());
+    int idx = ui->powerValue->findData(mW);
+    if (idx < 0) {
+      ui->powerValue->addItem(Channel::formatMilliwatts(mW), mW);
+      idx = ui->powerValue->count()-1;
+    }
+    ui->powerValue->setCurrentIndex(idx);
+  } else if (! _channel->defaultPower()) {
     ui->powerDefault->setChecked(false); ui->powerValue->setEnabled(true);
     switch (_channel->power()) {
     case Channel::Power::Max: ui->powerValue->setCurrentIndex(0); break;
@@ -134,7 +151,9 @@ ChannelDialog::accept() {
   _channel->setName(ui->channelName->text().simplified());
   _channel->setRXFrequency(Frequency::fromString(ui->rxFrequency->text()));
   _channel->setTXFrequency(Frequency::fromString(ui->txFrequency->text()));
-  if (ui->powerDefault->isChecked()) {
+  if (! Settings().showDMRFeatures()) {
+    _channel->setPowerMilliwatts(ui->powerValue->currentData().toUInt());
+  } else if (ui->powerDefault->isChecked()) {
     _channel->setDefaultPower();
   } else {
     _channel->setPower(Channel::Power(ui->powerValue->currentData().toUInt()));
