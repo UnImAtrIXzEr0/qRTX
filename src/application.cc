@@ -1197,9 +1197,9 @@ Application::showAbout() {
       "with its version, license texts and source in THIRD-PARTY.md, the folder licenses/ and "
       "SOURCE.txt (in the AppImage under usr/share/doc/qrtx).</p>")
       .arg(QString(QRTX_BUILD_COMMIT).isEmpty()
-           ? QString("<a href=\"https://github.com/UnImAtrIXzEr0/qdmr\">github.com/UnImAtrIXzEr0/qdmr</a>")
-           : QString("<a href=\"https://github.com/UnImAtrIXzEr0/qdmr/tree/%1\">"
-                     "github.com/UnImAtrIXzEr0/qdmr, commit %2</a>")
+           ? QString("<a href=\"https://github.com/UnImAtrIXzEr0/qRTX\">github.com/UnImAtrIXzEr0/qRTX</a>")
+           : QString("<a href=\"https://github.com/UnImAtrIXzEr0/qRTX/tree/%1\">"
+                     "github.com/UnImAtrIXzEr0/qRTX, commit %2</a>")
              .arg(QRTX_BUILD_COMMIT).arg(QString(QRTX_BUILD_COMMIT).left(8))));
   }
 
