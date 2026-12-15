@@ -59,6 +59,10 @@ FirmwareDialog::FirmwareDialog(QWidget *parent)
   downloadButton->setToolTip(tr("Download an OpenRTX release or test build from GitHub into the library."));
   auto importButton = new QPushButton(tr("Import File..."));
   importButton->setToolTip(tr("Add a firmware file (OpenRTX build or vendor firmware) to the library."));
+  auto bootButton = new QPushButton(tr("Start Bootloader Mode"));
+  bootButton->setToolTip(tr("Switch a radio running OpenRTX to bootloader mode over USB, after a "
+                            "confirmation on the radio. It then stays in bootloader mode until a "
+                            "firmware is written."));
   _writeButton = new QPushButton(tr("Write to Radio..."));
   _writeButton->setToolTip(tr("Write the selected firmware to a radio in bootloader mode."));
   _markButton = new QPushButton(tr("Mark as Working"));
@@ -69,6 +73,7 @@ FirmwareDialog::FirmwareDialog(QWidget *parent)
   buttons->addWidget(downloadButton);
   buttons->addWidget(importButton);
   buttons->addSpacing(12);
+  buttons->addWidget(bootButton);
   buttons->addWidget(_writeButton);
   buttons->addWidget(_markButton);
   buttons->addSpacing(12);
@@ -88,6 +93,7 @@ FirmwareDialog::FirmwareDialog(QWidget *parent)
   connect(backupButton, &QPushButton::clicked, this, [this]() { backupFirmware(false); });
   connect(downloadButton, &QPushButton::clicked, this, &FirmwareDialog::onDownload);
   connect(importButton, &QPushButton::clicked, this, &FirmwareDialog::onImport);
+  connect(bootButton, &QPushButton::clicked, this, &FirmwareDialog::onStartBootloader);
   connect(_writeButton, &QPushButton::clicked, this, &FirmwareDialog::onWrite);
   connect(_markButton, &QPushButton::clicked, this, &FirmwareDialog::onMarkGood);
   connect(_exportButton, &QPushButton::clicked, this, &FirmwareDialog::onExport);
@@ -257,14 +263,60 @@ FirmwareDialog::backupFirmware(bool beforeUpdate) {
 }
 
 bool
-FirmwareDialog::waitForBootloader() {
-  QMessageBox box(QMessageBox::Information, tr("Start Bootloader Mode"),
-                  tr("Switch the radio off. Hold PTT and the button above it, then switch the radio "
-                     "on. The LED blinks red and green. Connect it over USB and click OK."),
-                  QMessageBox::Ok | QMessageBox::Cancel, this);
-  if (QMessageBox::Ok != box.exec())
+FirmwareDialog::switchToBootloader() {
+  // Already in bootloader mode?
+  if (! TyTFirmwareFlasher::detect().isEmpty())
+    return true;
+  if (OpenRTXXModemInterface::detect().isEmpty())
     return false;
 
+  // The radio restarts after every transfer (e.g. the firmware backup), wait until it is back.
+  USBDeviceDescriptor port; QString ident;
+  bool found = runJob(this, tr("Looking for the radio..."), [&](const JobProgress &) {
+    return OpenRTXXModemInterface::waitForRadio(port, ident, 20000);
+  });
+  if ((! found) || (! ident.split(' ', Qt::SkipEmptyParts).contains("BOOT")))
+    return false;
+
+  QMessageBox ask(QMessageBox::Question, tr("Start Bootloader Mode"),
+                  tr("The radio can switch to bootloader mode by itself."), QMessageBox::NoButton,
+                  this);
+  ask.setInformativeText(
+        tr("The radio shows 'Start update mode?'. Press ENT on the radio to confirm, ESC to "
+           "cancel.\n\nThe radio then erases the start of its firmware: it stays in bootloader "
+           "mode, also after switching it off and on, until a firmware is written. The bootloader, "
+           "codeplug, settings and calibration are not touched."));
+  QPushButton *autoButton = ask.addButton(tr("Switch Automatically"), QMessageBox::AcceptRole);
+  QPushButton *manualButton = ask.addButton(tr("Use the Buttons"), QMessageBox::RejectRole);
+  ask.addButton(QMessageBox::Cancel);
+  ask.setDefaultButton(autoButton);
+  ask.exec();
+  if (ask.clickedButton() == manualButton)
+    return false;
+  if (ask.clickedButton() != autoButton) {
+    _cancelled = true;
+    return false;
+  }
+
+  ErrorStack err;
+  bool ok = runJob(this, tr("Confirm on the radio: press ENT..."), [&](const JobProgress &) {
+    OpenRTXXModemInterface dev(port, err);
+    if (! dev.isOpen())
+      return false;
+    bool res = dev.requestBootloader(nullptr, err);
+    dev.close();
+    return res;
+  });
+  if (! ok) {
+    QMessageBox::warning(this, tr("Bootloader Mode Not Started"),
+                         tr("The radio did not switch to bootloader mode.\n\n%1").arg(err.format()));
+    return false;
+  }
+  return waitForDfu();
+}
+
+bool
+FirmwareDialog::waitForDfu() {
   QElapsedTimer timer; timer.start();
   QProgressDialog wait(tr("Waiting for the radio in bootloader mode..."), tr("Cancel"), 0, 0, this);
   wait.setWindowModality(Qt::WindowModal);
@@ -276,6 +328,48 @@ FirmwareDialog::waitForBootloader() {
     QThread::msleep(300);
   }
   return true;
+}
+
+bool
+FirmwareDialog::waitForBootloader() {
+  _cancelled = false;
+  if (switchToBootloader())
+    return true;
+  if (_cancelled)
+    return false;
+
+  QMessageBox box(QMessageBox::Information, tr("Start Bootloader Mode"),
+                  tr("Switch the radio off. Hold PTT and the button above it, then switch the radio "
+                     "on. The LED blinks red and green. Connect it over USB and click OK."),
+                  QMessageBox::Ok | QMessageBox::Cancel, this);
+  if (QMessageBox::Ok != box.exec())
+    return false;
+  return waitForDfu();
+}
+
+void
+FirmwareDialog::onStartBootloader() {
+  if (! TyTFirmwareFlasher::detect().isEmpty()) {
+    QMessageBox::information(this, tr("Bootloader Mode"), tr("The radio is already in bootloader mode."));
+    return;
+  }
+  if (OpenRTXXModemInterface::detect().isEmpty()) {
+    QMessageBox::information(
+          this, tr("No Radio Found"),
+          tr("No radio running OpenRTX was found. Switch the radio on normally and connect it "
+             "over USB, or start bootloader mode with PTT and the button above it."));
+    return;
+  }
+  _cancelled = false;
+  if (switchToBootloader())
+    QMessageBox::information(this, tr("Bootloader Mode"),
+                             tr("The radio is in bootloader mode. Select a firmware and click "
+                                "'Write to Radio...'."));
+  else if (! _cancelled)
+    QMessageBox::information(
+          this, tr("Bootloader Mode"),
+          tr("The firmware on the radio cannot switch to bootloader mode by itself (it needs a "
+             "newer OpenRTX build). Start it with PTT and the button above it."));
 }
 
 bool

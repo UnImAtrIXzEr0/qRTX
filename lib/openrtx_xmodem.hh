@@ -117,6 +117,13 @@ public:
   const QString &ident() const;
   /** True if the verified radio lists the capability @c cap (e.g. "RTXC", "FULL", "FW"). */
   bool hasCapability(const QString &cap) const;
+  /** Asks the radio to switch to the TYT bootloader (firmware update mode, capability "BOOT",
+   * command "ORTX-BOOTLOADER"). The radio asks the user on its display first; this waits up to
+   * 40 s for the answer. On success the radio erases the first sector of its firmware and
+   * restarts in bootloader mode (USB DFU), the serial port goes away. @c cancelled is polled
+   * while waiting. Blocks, call it from a worker thread. */
+  bool requestBootloader(const std::function<bool()> &cancelled=nullptr,
+                         const ErrorStack &err=ErrorStack());
   /** Waits up to @c timeout ms for a supported radio on USB, e.g. after it restarted at the end
    * of a transfer. Every port found is asked. @c cancelled is polled between attempts. Blocks,
    * call it from a worker thread. */

@@ -39,6 +39,7 @@ protected slots:
   void onImport();
   void onDownload();
   void onWrite();
+  void onStartBootloader();
   void onMarkGood();
   void onExport();
   void onRemove();
@@ -50,10 +51,16 @@ protected:
   int selected() const;
   /** Waits for a radio in bootloader mode, asking the user to start it. */
   bool waitForBootloader();
+  /** Switches a radio running OpenRTX to bootloader mode over USB, if its firmware can. Returns
+   * false if not possible or refused; sets _cancelled if the user cancelled. */
+  bool switchToBootloader();
+  /** Waits up to 60 s for a radio in bootloader mode. */
+  bool waitForDfu();
 
 protected:
   FirmwareLibrary _library;
   QTreeWidget *_list;
+  bool _cancelled = false;
   QPushButton *_writeButton, *_markButton, *_exportButton, *_removeButton;
 };
 
