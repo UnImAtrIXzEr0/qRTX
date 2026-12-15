@@ -102,7 +102,9 @@ for pkg in $(printf '%s\n' "${!owner[@]}" | sort); do
     missing=$((missing+1))
     echo "::warning::no license file found for $pkg"
     rmdir "$dir"
-    licstr="none found, see source"
+    declared=""
+    [ "$mode" = msys2 ] && declared=$(LC_ALL=C pacman -Qi "$pkg" | sed -n 's/^Licenses *: *//p')
+    licstr="no license file in the package${declared:+, declared license: $declared}; text in its source"
   else
     licstr=$(printf "%s " "${lic[@]}"); rmdir "$dir" 2>/dev/null || true
   fi
