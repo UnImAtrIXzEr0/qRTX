@@ -37,6 +37,14 @@ OpenRTXUV390::name() const {
   return _name;
 }
 
+void
+OpenRTXUV390::setPlatform(const QString &platform) {
+  if ("DM-1701" == platform)
+    _name = "DM-1701 (OpenRTX, untested)";
+  else
+    _name = "MD-UV3x0 / RT3S (OpenRTX)";
+}
+
 const RadioLimits &
 OpenRTXUV390::limits() const {
   if (nullptr == _limits)
@@ -65,6 +73,8 @@ OpenRTXUV390::defaultRadioInfo() {
           RadioInfo(RadioInfo::OpenRTXUV390, "MD-UV390", "OpenRTX",
                     {OpenRTXXModemInterface::interfaceInfo()}),
           RadioInfo(RadioInfo::OpenRTXUV390, "RT3S", "OpenRTX",
+                    {OpenRTXXModemInterface::interfaceInfo()}),
+          RadioInfo(RadioInfo::OpenRTXUV390, "DM-1701", "OpenRTX",
                     {OpenRTXXModemInterface::interfaceInfo()})
         });
 }

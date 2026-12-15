@@ -95,18 +95,21 @@ TyTFirmwareFlasher::identify(const ErrorStack &err) {
 
 bool
 TyTFirmwareFlasher::isSupportedModel(const QString &model) {
-  // Bootloader names as listed by dmrconfig (radio.c): "MD-UV380" (TYT MD-UV380) and
-  // "MD-UV390" (TYT MD-UV390, Retevis RT3S).
-  return ("MD-UV380" == model) || ("MD-UV390" == model);
+  // Bootloader names as listed by dmrconfig (radio.c): "MD-UV380" (TYT MD-UV380), "MD-UV390"
+  // (TYT MD-UV390, Retevis RT3S) and "DM-1701" (Baofeng DM-1701, untested in qRTX).
+  return TyTFirmware::matchesBootloader(TyTFirmware::Model::UV3x0, model)
+      || TyTFirmware::matchesBootloader(TyTFirmware::Model::DM1701, model);
 }
 
 TyTFirmwareFlasher::FirmwareKind
 TyTFirmwareFlasher::firmwareKind(const TyTFirmware &firmware) {
-  // OpenRTX contains its USB identification "OpenRTX <platform> <version> ORTXSEG1 ...".
+  // OpenRTX contains its USB identification "OpenRTX <platform> <version> ORTXSEG1 ...". It must
+  // name the platform of the container model (the key the bootloader decrypts with).
+  QByteArray own = "OpenRTX " + TyTFirmware::openrtxPlatform(firmware.model()).toLatin1() + " ";
   bool openrtx = false;
   for (const TyTFirmware::Region &r: firmware.regions()) {
-    if (r.data.contains("OpenRTX MD-UV3x0 "))
-      return FirmwareKind::OpenRTXUV3x0;
+    if (r.data.contains(own))
+      return FirmwareKind::OpenRTXMatching;
     if (r.data.contains("ORTXSEG1") || r.data.contains("OpenRTX "))
       openrtx = true;
   }
@@ -164,7 +167,12 @@ TyTFirmwareFlasher::write(const TyTFirmware &firmware, const Progress &progress,
     return false;
   if (! isSupportedModel(_model)) {
     errMsg(err) << "Refusing to write a firmware: the radio in bootloader mode reports '" << _model
-                << "', only MD-UV380/390 and RT3S are supported.";
+                << "', only MD-UV380/390, RT3S and DM-1701 are supported.";
+    return false;
+  }
+  if (! TyTFirmware::matchesBootloader(firmware.model(), _model)) {
+    errMsg(err) << "Refusing to write a firmware: it is made for the " << firmware.modelName()
+                << ", the radio in bootloader mode reports '" << _model << "'.";
     return false;
   }
   if (FirmwareKind::OpenRTXOther == firmwareKind(firmware)) {

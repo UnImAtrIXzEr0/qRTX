@@ -1,5 +1,6 @@
 #include "firmwareplan.hh"
 #include "tyt_firmware.hh"
+#include "openrtx_xmodem.hh"
 #include <QCoreApplication>
 
 static QString tr(const char *text) {
@@ -10,7 +11,8 @@ FirmwarePlan::Running
 FirmwarePlan::classify(const QString &ortxIdent, bool ortxPort, bool openGD77, bool dfu) {
   QStringList t = ortxIdent.split(' ', Qt::SkipEmptyParts);
   if ((t.size() >= 2) && ("OpenRTX" == t.at(0)))
-    return ("MD-UV3x0" == t.at(1)) ? Running::OpenRTX : Running::OpenRTXOtherRadio;
+    return OpenRTXXModemInterface::isSupportedPlatform(t.at(1)) ? Running::OpenRTX
+                                                                : Running::OpenRTXOtherRadio;
   if (! t.isEmpty())
     return Running::OpenRTXOtherRadio;
   if (ortxPort)

@@ -14,7 +14,8 @@ class QCheckBox;
 /** Lists the firmware releases of the public releases repository on GitHub and downloads one.
  *
  * Every release there carries openrtx_<radio>.bin (TYT container), SHA256SUMS and
- * build-info.json. The dialog downloads the MD-UV3x0 image, checks it against SHA256SUMS and
+ * build-info.json. The dialog downloads the image for the selected radio (MD-UV3x0 or DM-1701),
+ * checks it against SHA256SUMS and
  * hands it to the caller, which adds it to the firmware library. No GitHub login is needed. */
 class FirmwareDownloadDialog: public QDialog
 {
@@ -23,10 +24,11 @@ class FirmwareDownloadDialog: public QDialog
 public:
   /** Default releases repository ("owner/name"). */
   static const QString DefaultRepository;
-  /** File name of the firmware asset for the MD-UV3x0. */
-  static const QString AssetName;
+  /** File name of the firmware asset for an OpenRTX platform ("MD-UV3x0", "DM-1701"). */
+  static QString assetName(const QString &platform);
 
-  explicit FirmwareDownloadDialog(QWidget *parent=nullptr);
+  /** @c platform preselects the radio (e.g. the one connected), empty for the last choice. */
+  explicit FirmwareDownloadDialog(const QString &platform=QString(), QWidget *parent=nullptr);
 
   /** The downloaded, verified firmware file (valid after accept()). */
   const QByteArray &firmware() const;
@@ -45,6 +47,8 @@ protected:
   bool fetch(const QUrl &url, QByteArray &data, QString &error, bool api);
   /** The selected release object or an empty object. */
   QJsonObject selectedRelease() const;
+  /** Asset name for the radio selected in the dialog. */
+  QString selectedAsset() const;
   /** URL of the named asset of a release or an empty URL. */
   static QUrl assetUrl(const QJsonObject &release, const QString &name);
 
@@ -53,6 +57,7 @@ protected:
   QJsonArray _releases;
   QLineEdit *_repository;
   QCheckBox *_showTest;
+  QComboBox *_radio;
   QComboBox *_release;
   QLabel *_details;
   QPushButton *_downloadButton;

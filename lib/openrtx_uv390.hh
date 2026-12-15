@@ -5,7 +5,9 @@
 #include "openrtx_uv390_codeplug.hh"
 #include "openrtx_xmodem.hh"
 
-/** Implements a TyT MD-UV390/MD-UV380 or Retevis RT3S running the OpenRTX firmware.
+/** Implements a TyT MD-UV390/MD-UV380 or Retevis RT3S running the OpenRTX firmware. The Baofeng
+ * DM-1701 (OpenRTX platform "DM-1701") has the same flash map, codeplug layout and calibration
+ * location and is handled by this class too; it is untested on a real radio.
  *
  * The codeplug is read and written using the "Backup & Restore" menu of the radio. Reading
  * transfers the start of the external flash (up to the end of the codeplug), writing only the
@@ -31,6 +33,9 @@ public:
   const RadioLimits &limits() const override;
   const Codeplug &codeplug() const override;
   Codeplug &codeplug() override;
+
+  /** Sets the OpenRTX platform the radio reported ("MD-UV3x0", "DM-1701"); changes the name. */
+  void setPlatform(const QString &platform);
 
   /** Returns the default radio information. */
   static RadioInfo defaultRadioInfo();

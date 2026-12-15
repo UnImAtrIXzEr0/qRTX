@@ -385,13 +385,15 @@ OpenRTXUV390Test::testRadioCompatibility() {
            C::Supported);
   QCOMPARE(OpenRTXXModemInterface::compatibility("OpenRTX MD-UV3x0 abc ORTXSEG1"), C::FirmwareTooOld);
   QCOMPARE(OpenRTXXModemInterface::compatibility("OpenRTX MD-UV3x0 abc"), C::FirmwareTooOld);
-  QCOMPARE(OpenRTXXModemInterface::compatibility("OpenRTX DM-1701 abc ORTXSEG1 FULL WL"), C::OtherDevice);
+  // DM-1701: same flash map, supported (untested on hardware)
+  QCOMPARE(OpenRTXXModemInterface::compatibility("OpenRTX DM-1701 abc ORTXSEG1 FULL WL"), C::Supported);
+  QCOMPARE(OpenRTXXModemInterface::compatibility("OpenRTX DM-1701 abc ORTXSEG1 SET RANGE"), C::FirmwareTooOld);
   QCOMPARE(OpenRTXXModemInterface::compatibility("OpenRTX MD-3x0 abc ORTXSEG1 FULL WL"), C::OtherDevice);
   QCOMPARE(OpenRTXXModemInterface::compatibility("MMDVM 20240101"), C::OtherDevice);
 
   QVERIFY(TyTFirmwareFlasher::isSupportedModel("MD-UV380"));
   QVERIFY(TyTFirmwareFlasher::isSupportedModel("MD-UV390"));
-  QVERIFY(! TyTFirmwareFlasher::isSupportedModel("DM-1701"));
+  QVERIFY(TyTFirmwareFlasher::isSupportedModel("DM-1701"));
   QVERIFY(! TyTFirmwareFlasher::isSupportedModel("MD9600"));
   QVERIFY(! TyTFirmwareFlasher::isSupportedModel(""));
 }

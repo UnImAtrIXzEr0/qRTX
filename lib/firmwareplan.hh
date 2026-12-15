@@ -15,7 +15,7 @@ public:
   /** What runs on the radio, as far as it can be told from USB. */
   enum class Running {
     Nothing,            ///< No radio found.
-    OpenRTX,            ///< OpenRTX on the MD-UV3x0 family (identified, "ORTX?").
+    OpenRTX,            ///< OpenRTX on the MD-UV3x0 family or DM-1701 (identified, "ORTX?").
     OpenRTXOtherRadio,  ///< OpenRTX for another radio, or one that qRTX cannot use.
     OpenGD77,           ///< OpenGD77 (own USB IDs).
     VendorOrBootloader, ///< STM32 DFU 0483:df11: TYT/Retevis firmware, md380tools or the bootloader.
