@@ -2,9 +2,9 @@ name: unittest-linux-gcc
 
 on:
   push:
-    branches: [ "master", "devel" ]
+    branches: [ "master", "devel", "claude/**", "qrtx/**" ]
   pull_request:
-    branches: [ "master", "devel" ]
+    branches: [ "master", "devel", "claude/**", "qrtx/**" ]
 
 env:
   # Customize the CMake build type here (Release, Debug, RelWithDebInfo, etc.)

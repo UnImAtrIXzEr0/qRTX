@@ -160,7 +160,7 @@ OpenRTXXModemInterface::openPort(const QString &portName, const ErrorStack &err)
     errMsg(err) << "Cannot open serial port " << portName << ": " << errorString() << ".";
 #ifdef Q_OS_LINUX
     if (QSerialPort::PermissionError == error())
-      errMsg(err) << "Check the udev rules for the radio (USB 0483:5740) or add your user to the "
+      errMsg(err) << "Install the udev rules for the radio (99-qrtx.rules, see INSTALL-linux.txt; USB 0483:5740) or add your user to the "
                      "'dialout' group.";
     if (QSerialPort::DeviceNotFoundError != error())
       errMsg(err) << "If the port is busy, ModemManager may be probing it. Add a udev rule "

@@ -1,5 +1,9 @@
 #include "tyt_firmware_flasher.hh"
 #include "logger.hh"
+#include <QElapsedTimer>
+
+/** Longest time a single DFU download (incl. a sector erase) may take. */
+static const qint64 DownloadTimeoutMs = 30000;
 #include <QThread>
 #include <QtEndian>
 
@@ -128,8 +132,11 @@ TyTFirmwareFlasher::downloadBlock(unsigned value, const QByteArray &data, const 
     errMsg(err) << "Cannot send data to the radio: " << libusb_strerror((libusb_error)n) << ".";
     return false;
   }
-  // The request runs when the status is asked for; the radio may then ask for time.
-  for (int i=0; i<200; i++) {
+  // The request runs when the status is asked for; the radio may then ask for time. Wait by
+  // time, not by the number of polls: erasing a 128 kB sector of the STM32F405 takes up to
+  // 2-4 s (datasheet), the radio's poll timeout may be short.
+  QElapsedTimer timer; timer.start();
+  while (timer.elapsed() < DownloadTimeoutMs) {
     if (get_status(err))
       return false;
     if (0 != _status.status) {
@@ -145,7 +152,7 @@ TyTFirmwareFlasher::downloadBlock(unsigned value, const QByteArray &data, const 
     }
     QThread::msleep(qMax(1u, unsigned(_status.poll_timeout)));
   }
-  errMsg(err) << "The radio did not finish a download in time.";
+  errMsg(err) << "The radio did not finish a download within " << DownloadTimeoutMs/1000 << " s.";
   return false;
 }
 

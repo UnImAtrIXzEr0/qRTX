@@ -45,11 +45,15 @@ jobs:
           --icon-file shared/branding/qrtx-256.png --icon-filename qrtx \
           --output appimage
         mv qRTX-*.AppImage qRTX-x86_64.AppImage
+        # An AppImage cannot install udev rules: ship them next to it with a short guide.
+        mkdir -p qRTX-linux
+        cp qRTX-x86_64.AppImage dist/qrtx/99-qrtx.rules dist/qrtx/INSTALL-linux.txt qRTX-linux/
+        tar czf qRTX-linux-x86_64.tar.gz qRTX-linux
 
     - uses: actions/upload-artifact@v4
       with:
         name: qrtx-linux-appimage
-        path: qRTX-x86_64.AppImage
+        path: qRTX-linux-x86_64.tar.gz
 
   windows:
     runs-on: windows-latest
