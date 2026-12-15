@@ -1,0 +1,24 @@
+qRTX - source code
+==================
+
+qRTX is free software: you can redistribute it and/or modify it under the terms of the GNU
+General Public License as published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version. The license text is in the file LICENSE.
+
+qRTX is a fork of qdmr by Hannes Matuschek, DM3MAT, and the qdmr contributors
+(https://github.com/hmatuschek/qdmr). It is not an official qdmr release.
+
+This package was built from exactly this source code:
+
+  @SOURCE_URL@
+  (repository @REPOSITORY@, commit @COMMIT@)
+
+The complete source of that commit can be downloaded as an archive from:
+
+  @ARCHIVE_URL@
+
+The libraries bundled with qRTX are listed in THIRD-PARTY.md, each with its version, its
+license files (folder licenses/) and a link to the source of exactly that version.
+
+If one of these links does not work any more, ask for the source code at
+https://github.com/UnImAtrIXzEr0/qRTX/issues and it will be provided.
