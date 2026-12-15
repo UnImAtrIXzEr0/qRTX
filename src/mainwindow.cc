@@ -191,15 +191,20 @@ MainWindow::MainWindow(Config *config, QWidget *parent)
       tr("Groups of channels. On the radio, select a bank under Banks, the channel knob then only "
          "steps through its channels."), _zoneTab);
   _contactList = new ContactListView(config);
-  _contactPage = new PageFrame(tr("Reflectors"),
-      tr("Destinations the radio offers in M17 (F1 held + channel knob, up to 64). UNLINK, INFO and "
-         "ECHO are built into the radio."), _contactList);
+  _contactPage = new PageFrame(tr("Destinations"),
+      tr("Destinations menu on the radio: Reflectors (also on F1 held + "
+         "channel knob) and Stations (callsigns), up to 64. UNLINK, INFO, ECHO are built in."), _contactList);
   {
     auto directory = new QPushButton(qrtxIcon("globe", Qt::white), tr("Reflector Directory..."));
     directory->setObjectName("primary");
     directory->setToolTip(tr("Pick reflectors from the public M17 reflector list."));
     _contactPage->addHeaderWidget(directory);
     connect(directory, &QPushButton::clicked, _contactList, &ContactListView::onAddReflector);
+    auto station = new QPushButton(tr("Add Station..."));
+    station->setToolTip(tr("Add a callsign as destination (tab Stations on the radio)."));
+    _contactPage->addHeaderWidget(station);
+    connect(station, &QPushButton::clicked, _contactList, &ContactListView::onAddStation);
+    _stationButton = station;
   }
   auto toolsPage = new PageFrame(tr("Maintenance"),
       tr("Firmware, backups and clean-up of a radio running OpenRTX."), createToolsView());
@@ -244,7 +249,7 @@ MainWindow::MainWindow(Config *config, QWidget *parent)
   section(tr("Memory"));
   _channelItem = page(tr("Channels"), "channels", _channelPage);
   _zoneItem = page(tr("Memory Banks"), "banks", _zonePage);
-  _contactItem = page(tr("Reflectors"), "reflectors", _contactPage);
+  _contactItem = page(tr("Destinations"), "reflectors", _contactPage);
   section(tr("Tools"));
   page(tr("Maintenance"), "firmware", toolsPage);
   _dmrNavItems.append(section(tr("DMR and TyT")));
@@ -317,12 +322,14 @@ MainWindow::updateFeatureVisibility() {
   foreach (QTreeWidgetItem *item, _dmrNavItems)
     item->setHidden(! dmr);
   // With DMR features, the lists hold contacts and zones of any radio.
-  QString contacts = dmr ? tr("Contacts") : tr("Reflectors");
+  QString contacts = dmr ? tr("Contacts") : tr("Destinations");
   _contactItem->setText(0, contacts);
   _contactPage->setTitle(contacts);
   _contactPage->setSubtitle(dmr ? tr("DMR, DTMF and M17 contacts.")
-      : tr("Destinations the radio offers in M17 (F1 held + channel knob, up to 64). UNLINK, INFO "
-           "and ECHO are built into the radio."));
+      : tr("Destinations menu on the radio: Reflectors (also on F1 held + "
+           "channel knob) and Stations (callsigns), up to 64. UNLINK, INFO, ECHO are built in."));
+  if (_stationButton)
+    _stationButton->setVisible(! dmr);
   QString zones = dmr ? tr("Zones") : tr("Memory Banks");
   _zoneItem->setText(0, zones);
   _zonePage->setTitle(zones);

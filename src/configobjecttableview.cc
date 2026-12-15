@@ -97,6 +97,7 @@ ConfigObjectTableView::setModel(GenericTableWrapper *model) {
       selectionModel->deleteLater();
   }
 
+  watchForRowFilter(_model);
   Settings().setHeaderState(objectName(), ui->tableView->horizontalHeader()->saveState());
 }
 
@@ -273,7 +274,7 @@ ConfigObjectTableView::canMove() const {
     return false;
   }
 
-  if (isFilteredOrSorted()) {
+  if (isFilteredOrSorted() || _rowFilter) {
     QMessageBox::information(
           nullptr, tr("Cannot move items."),
           tr("Cannot move items as long as there is some filter or sorting applied."));
@@ -299,6 +300,7 @@ ConfigObjectTableView::toggleSortFilter(bool enableSortFilter) {
     proxy()->setFilterKeyColumn(-1);
     proxy()->setFilterCaseSensitivity(Qt::CaseInsensitive);
     if (_model) proxy()->setSourceModel(_model);
+    watchForRowFilter(proxy());
     // Connect filter edit
     connect(ui->filterEdit, &QLineEdit::textChanged,
             proxy(), &QSortFilterProxyModel::setFilterFixedString);
@@ -314,4 +316,40 @@ ConfigObjectTableView::toggleSortFilter(bool enableSortFilter) {
 
   ui->tableView->setDragEnabled(! enableSortFilter);
   ui->tableView->viewport()->setAcceptDrops(! enableSortFilter);
+  applyRowFilter();
+}
+
+
+void
+ConfigObjectTableView::setRowFilter(std::function<bool(int)> accept) {
+  _rowFilter = accept;
+  applyRowFilter();
+}
+
+void
+ConfigObjectTableView::applyRowFilter() {
+  QAbstractItemModel *viewModel = ui->tableView->model();
+  if (nullptr == viewModel)
+    return;
+  for (int row=0; row<viewModel->rowCount(); row++) {
+    int sourceRow = row;
+    if (isFilteredOrSorted())
+      sourceRow = proxy()->mapToSource(viewModel->index(row, 0)).row();
+    ui->tableView->setRowHidden(row, _rowFilter && (! _rowFilter(sourceRow)));
+  }
+}
+
+void
+ConfigObjectTableView::watchForRowFilter(QAbstractItemModel *model) {
+  // Queued, so that the view has taken the change before the rows are hidden again.
+  auto reapply = [this]() {
+    if (_rowFilter)
+      QMetaObject::invokeMethod(this, "applyRowFilter", Qt::QueuedConnection);
+  };
+  connect(model, &QAbstractItemModel::rowsInserted, this, reapply);
+  connect(model, &QAbstractItemModel::rowsRemoved, this, reapply);
+  connect(model, &QAbstractItemModel::rowsMoved, this, reapply);
+  connect(model, &QAbstractItemModel::modelReset, this, reapply);
+  connect(model, &QAbstractItemModel::layoutChanged, this, reapply);
+  connect(model, &QAbstractItemModel::dataChanged, this, reapply);
 }

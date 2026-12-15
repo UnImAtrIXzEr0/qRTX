@@ -1,4 +1,5 @@
 #include "configitemwrapper.hh"
+#include "m17destination.hh"
 #include <cmath>
 #include "logger.hh"
 #include "settings.hh"
@@ -735,11 +736,11 @@ ContactListWrapper::data(const QModelIndex &index, int role) const {
       case 0:
         if (m17->isBroadcast())
           return tr("M17");
-        if (m17->call().startsWith("M17-"))
+        if (M17Destination::isReflector(m17->call()))
           return tr("Reflector");
-        if ((m17->call() == "UNLINK") || (m17->call() == "INFO") || (m17->call() == "ECHO"))
+        if (M17Destination::isCommand(m17->call()))
           return tr("Command");
-        return tr("Callsign");
+        return tr("Station");
       case 1:
         return m17->name();
       case 2:
@@ -751,6 +752,16 @@ ContactListWrapper::data(const QModelIndex &index, int role) const {
       default:
         return QVariant();
       }
+    }
+  } else if ((Qt::ToolTipRole == role) || (Qt::ForegroundRole == role)) {
+    // Station addresses a hotspot would take for a reflector
+    Contact *contact = _list->get(index.row())->as<Contact>();
+    if ((2 == index.column()) && contact->is<M17Contact>()
+        && (! contact->as<M17Contact>()->isBroadcast())
+        && M17Destination::hotspotTakesForReflector(contact->as<M17Contact>()->call())) {
+      if (Qt::ToolTipRole == role)
+        return M17Destination::hotspotWarning();
+      return QColor("#9a6400");
     }
   }
 

@@ -226,6 +226,19 @@ QPushButton#primary:hover, QDialogButtonBox QPushButton:default:hover {
   background: #de2a31;
 }
 
+/* Segmented filter (e.g. All / Reflectors / Stations) */
+QPushButton#segment {
+  border-radius: 0px;
+  padding: 5px 14px;
+  margin-right: -1px;
+}
+
+QPushButton#segment:checked {
+  background: #2b333c;
+  border-color: #2b333c;
+  color: white;
+}
+
 QPushButton::menu-indicator {
   subcontrol-origin: padding;
   subcontrol-position: right center;
