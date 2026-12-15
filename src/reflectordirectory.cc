@@ -250,7 +250,7 @@ fetch(QNetworkAccessManager *network, const QUrl &url, QByteArray &data, QString
                        QNetworkRequest::NoLessSafeRedirectPolicy);
   if (json) {
     request.setRawHeader("Accept", "application/json");
-    request.setRawHeader("X-DVRef-Contact", "https://github.com/UnImAtrIXzEr0/qdmr");
+    request.setRawHeader("X-DVRef-Contact", "https://github.com/UnImAtrIXzEr0/qRTX");
   }
   request.setTransferTimeout(TimeoutMs);
   QApplication::setOverrideCursor(Qt::WaitCursor);

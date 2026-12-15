@@ -1165,7 +1165,7 @@ Application::showAbout() {
       "<p>Before writing to a radio for the first time, create a full device backup "
       "(<i>Radio &gt; Full Device Backup</i>).</p>"
       "<p><b>DB2OE edition</b> maintained by Dennis, DB2OE<br/>"
-      "<a href=\"https://github.com/UnImAtrIXzEr0/qdmr\">github.com/UnImAtrIXzEr0/qdmr</a> "
+      "<a href=\"https://github.com/UnImAtrIXzEr0/qRTX\">github.com/UnImAtrIXzEr0/qRTX</a> "
       "&middot; Firmware: "
       "<a href=\"https://github.com/UnImAtrIXzEr0/OpenRTX\">github.com/UnImAtrIXzEr0/OpenRTX</a></p>")
       .arg(version));
@@ -1191,7 +1191,7 @@ Application::showAbout() {
       "<p>You should have received a copy of the GNU General Public License along with this "
       "program. If not, see <a href=\"https://www.gnu.org/licenses/\">www.gnu.org/licenses</a>.</p>"
       "<p>The source code of this version is available at "
-      "<a href=\"https://github.com/UnImAtrIXzEr0/qdmr\">github.com/UnImAtrIXzEr0/qdmr</a>.</p>"));
+      "<a href=\"https://github.com/UnImAtrIXzEr0/qRTX\">github.com/UnImAtrIXzEr0/qRTX</a>.</p>"));
   }
 
   // qRTX only accesses OpenRTX on the MD-UV3x0 family (see OpenRTXXModemInterface::verifyRadio),
