@@ -27,6 +27,7 @@
 #include "qrtxui.hh"
 #include "openrtx_xmodem.hh"
 #include "testreportdialog.hh"
+#include "usbaccess.hh"
 #include "config.hh"
 #include "contact.hh"
 #include "userdatabase.hh"
@@ -149,6 +150,7 @@ MainWindow::MainWindow(Config *config, QWidget *parent)
   });
   connect(ui->actionUpdateFirmware, SIGNAL(triggered()), app, SLOT(updateFirmware()));
   connect(ui->actionFirmwareLibrary, SIGNAL(triggered()), app, SLOT(showFirmwareLibrary()));
+  connect(ui->actionUsbAccess, &QAction::triggered, this, [this]() { UsbAccess::showDialog(this); });
   connect(ui->actionUpload, SIGNAL(triggered()), app, SLOT(uploadCodeplug()));
   connect(ui->actionWriteSatellites, SIGNAL(triggered()), app, SLOT(uploadSatellites()));
 
@@ -419,7 +421,10 @@ MainWindow::createToolsView() {
       tr("Remove the old TyT codeplug and DMR database. A full backup is saved first.") },
     { _testReportAction, "check", tr("Create Test Report"),
       tr("Tell us how the firmware works on your radio: model, firmware, hardware info and "
-         "a short checklist, ready to paste.") } };
+         "a short checklist, ready to paste.") },
+    { ui->actionUsbAccess, "device", tr("USB Access"),
+      tr("Set up this computer for the radio: udev rules (Linux) or the WinUSB driver for "
+         "firmware updates (Windows). No extra tools needed.") } };
   int i = 0;
   foreach (Tool t, tools) {
     auto card = new QFrame(); card->setObjectName("card");

@@ -1,5 +1,7 @@
 # udev rules for qRTX (MD-UV380/390 and RT3S running OpenRTX).
-# Copy to /etc/udev/rules.d/ and reload: see INSTALL-linux.txt.
+# Installed by qRTX (Radio > Set Up USB Access) or by hand: see INSTALL-linux.txt.
+# The number 70 matters: TAG+="uaccess" must be set before 73-seat-late.rules, which
+# gives the logged-in user access. With a later number only the group "dialout" works.
 
 # Radio in bootloader mode (firmware update): STM32 DFU.
 SUBSYSTEM=="usb", ATTRS{idVendor}=="0483", ATTRS{idProduct}=="df11", MODE="0660", GROUP="dialout", TAG+="uaccess"

@@ -5,6 +5,7 @@
 #include <QMessageBox>
 #include "logger.hh"
 #include "settings.hh"
+#include "usbaccess.hh"
 #include <QSplashScreen>
 #include <QElapsedTimer>
 #include <QTimer>
@@ -74,6 +75,7 @@ int main(int argc, char *argv[])
       app.showAbout();
       settings.setShowDisclaimer(false);
     }
+    UsbAccess::checkAtStart(mainWindow);
   });
 
   app.exec();

@@ -34,6 +34,10 @@ jobs:
 
     - name: Package AppImage
       run: |
+        # linuxdeploy leaves libusb out (AppImage exclude list). Not every distribution installs
+        # it, so qRTX brings its own copy.
+        mkdir -p AppDir/usr/lib
+        cp -L /usr/lib/x86_64-linux-gnu/libusb-1.0.so.0 AppDir/usr/lib/
         wget -q https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage
         wget -q https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-x86_64.AppImage
         chmod +x linuxdeploy*.AppImage
@@ -43,11 +47,13 @@ jobs:
         ./linuxdeploy-x86_64.AppImage --appdir AppDir --plugin qt \
           --desktop-file AppDir/usr/share/applications/qrtx.desktop \
           --icon-file shared/branding/qrtx-256.png --icon-filename qrtx \
+          --library AppDir/usr/lib/libusb-1.0.so.0 \
           --output appimage
         mv qRTX-*.AppImage qRTX-x86_64.AppImage
-        # An AppImage cannot install udev rules: ship them next to it with a short guide.
+        # qRTX installs the udev rules itself (Radio > Set Up USB Access). The rules file and the
+        # guide stay next to it for computers without pkexec.
         mkdir -p qRTX-linux
-        cp qRTX-x86_64.AppImage dist/qrtx/99-qrtx.rules dist/qrtx/INSTALL-linux.txt qRTX-linux/
+        cp qRTX-x86_64.AppImage dist/qrtx/70-qrtx.rules dist/qrtx/INSTALL-linux.txt qRTX-linux/
         tar czf qRTX-linux-x86_64.tar.gz qRTX-linux
 
     - uses: actions/upload-artifact@v4
@@ -55,8 +61,56 @@ jobs:
         name: qrtx-linux-appimage
         path: qRTX-linux-x86_64.tar.gz
 
+  # The WinUSB driver installer for the bootloader (firmware update): wdi-simple from libwdi
+  # (LGPL-3), built like libwdi's own MinGW CI, shipped as qrtx-usb-driver.exe.
+  usb-driver-tool:
+    runs-on: windows-latest
+    env:
+      LIBWDI_TAG: v1.5.1
+      WDK_URL: https://go.microsoft.com/fwlink/p/?LinkID=253170
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+    - uses: msys2/setup-msys2@v2
+      with:
+        msystem: MINGW64
+        update: true
+        install: >-
+          git
+          base-devel
+          autotools
+          mingw-w64-x86_64-toolchain
+
+    - name: Get libwdi and the WinUSB redistributables
+      shell: cmd
+      run: |
+        git clone --depth 1 --branch %LIBWDI_TAG% https://github.com/pbatard/libwdi.git
+        curl -sSL "%WDK_URL%" -o wdk-redist.msi
+        msiexec /a wdk-redist.msi /qn TARGETDIR=%CD%\libwdi\wdk
+
+    - name: Build
+      run: |
+        cd libwdi
+        ./bootstrap.sh
+        ./configure --build=x86_64-w64-mingw32 --host=x86_64-w64-mingw32 \
+          --enable-examples-build --disable-debug --disable-shared --disable-32bit \
+          --with-wdkdir="wdk/Windows Kits/8.0" --with-wdfver=1011
+        make
+        mkdir -p ../usb-driver
+        cp examples/wdi-simple.exe ../usb-driver/qrtx-usb-driver.exe
+        cp COPYING ../usb-driver/qrtx-usb-driver-LICENSE.txt
+        echo "qrtx-usb-driver.exe is wdi-simple from libwdi ${LIBWDI_TAG} (https://github.com/pbatard/libwdi), LGPL-3.0. It installs the WinUSB driver of Windows for the radio bootloader (USB 0483:df11)." > ../usb-driver/qrtx-usb-driver-README.txt
+        ../usb-driver/qrtx-usb-driver.exe --help || true
+
+    - uses: actions/upload-artifact@v4
+      with:
+        name: qrtx-usb-driver-tool
+        path: usb-driver/
+
   windows:
     runs-on: windows-latest
+    needs: usb-driver-tool
     defaults:
       run:
         shell: msys2 {0}
@@ -82,6 +136,11 @@ jobs:
           mingw-w64-ucrt-x86_64-libusb
           mingw-w64-ucrt-x86_64-yaml-cpp
           mingw-w64-ucrt-x86_64-librsvg
+
+    - uses: actions/download-artifact@v4
+      with:
+        name: qrtx-usb-driver-tool
+        path: usb-driver
 
     - name: Build
       run: |
@@ -109,6 +168,10 @@ jobs:
           ldd "$f" | awk '/\/ucrt64\// {print $3}'
         done | sort -u | xargs -r -I{} cp -n {} qRTX/
         cp LICENSE qRTX/ 2>/dev/null || true
+        # WinUSB driver installer, started by qRTX with administrator rights when needed.
+        cp usb-driver/* qRTX/
+        cp dist/qrtx/README-windows.txt qRTX/
+        test -f qRTX/qrtx-usb-driver.exe
         zip -r qRTX-windows-x64.zip qRTX
 
     - name: Report failure

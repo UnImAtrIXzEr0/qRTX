@@ -6,20 +6,23 @@ qRTX for Linux (AppImage)
      chmod +x qRTX-x86_64.AppImage
      ./qRTX-x86_64.AppImage
 
-   On distributions without FUSE 2 (e.g. Ubuntu 24.04) install it first:
-     sudo apt install libfuse2t64
+   The AppImage brings everything it needs (Qt, libusb, ...). No extra
+   packages, also not FUSE 2.
 
-2. Allow access to the radio (once per computer). Without these rules reading,
-   writing and firmware updates fail with "permission denied":
+2. Allow access to the radio (once per computer). On the first start qRTX
+   offers to install its udev rules; later use the menu
+   Radio > Set Up USB Access. The system asks for your password, then qRTX
+   copies the rules to /etc/udev/rules.d/70-qrtx.rules and reloads udev.
+   Unplug the radio and plug it in again.
 
-     sudo cp 99-qrtx.rules /etc/udev/rules.d/
+   Without a password dialog (no pkexec / polkit agent, e.g. over SSH):
+
+     sudo cp 70-qrtx.rules /etc/udev/rules.d/
+     sudo rm -f /etc/udev/rules.d/99-qrtx.rules   # name used by older builds
      sudo udevadm control --reload-rules
      sudo udevadm trigger
 
-   Then unplug and plug in the radio again. If it still fails, add your user to
-   the group "dialout" and log in again:
-
-     sudo usermod -aG dialout $USER
+   ("Copy Commands" in Radio > Set Up USB Access gives the same commands.)
 
 qRTX only accesses MD-UV380, MD-UV390 and RT3S radios running OpenRTX.
 

@@ -111,7 +111,8 @@ DFUDevice::DFUDevice(const USBDeviceDescriptor &descr, const ErrorStack &err, QO
   }
 
 
-  if (libusb_kernel_driver_active(_dev, 0) && libusb_detach_kernel_driver(_dev, 0)) {
+  // Only Linux reports an active kernel driver (1). Windows and macOS return an error code here.
+  if ((1 == libusb_kernel_driver_active(_dev, 0)) && libusb_detach_kernel_driver(_dev, 0)) {
     errMsg(err) << "Cannot detach kernel driver for device " << descr.description()
                 << ". Interface claim will likely fail.";
   }

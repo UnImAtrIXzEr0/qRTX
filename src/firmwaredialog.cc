@@ -5,6 +5,8 @@
 #include "tyt_firmware_flasher.hh"
 #include "openrtx_xmodem.hh"
 #include "logger.hh"
+#include "usbaccess.hh"
+#include <memory>
 #include <QVBoxLayout>
 #include <QHBoxLayout>
 #include <QTreeWidget>
@@ -434,12 +436,24 @@ FirmwareDialog::writeToRadio(int idx) {
   QList<USBDeviceDescriptor> found = TyTFirmwareFlasher::detect();
   if (found.isEmpty())
     return false;
-  TyTFirmwareFlasher flasher(found.first(), err);
-  if (! flasher.isOpen()) {
+  std::unique_ptr<TyTFirmwareFlasher> device(new TyTFirmwareFlasher(found.first(), err));
+  QString openError = err.format();
+  if ((! device->isOpen()) && UsbAccess::offerAfterBootloaderOpenFailure(this)) {
+    // Driver or udev rules just installed: the radio is available again after a moment.
+    QThread::msleep(2000);
+    found = TyTFirmwareFlasher::detect();
+    if (! found.isEmpty()) {
+      ErrorStack retryErr;
+      device.reset(new TyTFirmwareFlasher(found.first(), retryErr));
+      openError = retryErr.format();
+    }
+  }
+  if (! device->isOpen()) {
     QMessageBox::critical(this, tr("Cannot Write Firmware"),
-                          tr("Cannot open the radio in bootloader mode.\n\n%1").arg(err.format()));
+                          tr("Cannot open the radio in bootloader mode.\n\n%1").arg(openError));
     return false;
   }
+  TyTFirmwareFlasher &flasher = *device;
 
   // 3. Keep the bootloader (read only, must be the first request), then identify.
   QByteArray bootloader;
