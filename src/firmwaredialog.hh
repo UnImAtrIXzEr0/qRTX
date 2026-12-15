@@ -70,6 +70,9 @@ protected:
   QTreeWidget *_list;
   bool _cancelled = false;
   bool _firstBackupWanted = false;
+  /** The radio ran OpenRTX a moment ago (e.g. before the firmware backup, after which it
+   * restarts): wait for it instead of giving up when its port is gone for a moment. */
+  bool _expectOpenRTX = false;
   QPushButton *_writeButton, *_markButton, *_exportButton, *_removeButton;
 };
 

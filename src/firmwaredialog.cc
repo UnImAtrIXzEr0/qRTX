@@ -272,7 +272,7 @@ FirmwareDialog::switchToBootloader() {
   // Already in bootloader mode?
   if (! TyTFirmwareFlasher::detect().isEmpty())
     return true;
-  if (OpenRTXXModemInterface::detect().isEmpty())
+  if (OpenRTXXModemInterface::detect().isEmpty() && (! _expectOpenRTX))
     return false;
 
   // The radio restarts after every transfer (e.g. the firmware backup), wait until it is back.
@@ -430,6 +430,7 @@ FirmwareDialog::writeToRadio(int idx) {
 
   QString fwIdent = FirmwarePlan::firmwareIdent(fw);
   QString planText;
+  _expectOpenRTX = (FirmwarePlan::Running::OpenRTX == running);
   if (FirmwarePlan::Running::OpenRTX == running) {
     // OpenRTX over OpenRTX: update, or does the new one lose data or functions?
     FirmwarePlan::Check check = FirmwarePlan::compare(radioIdent, fwIdent);
