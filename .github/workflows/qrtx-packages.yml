@@ -4,7 +4,7 @@ name: qrtx-packages
 # Windows. Runs on the qRTX branches and by hand (Actions > qrtx-packages > Run workflow).
 on:
   push:
-    branches: [ "claude/**", "qrtx/**" ]
+    branches: [ "main", "claude/**", "qrtx/**" ]
   workflow_dispatch:
 
 permissions:
@@ -187,7 +187,7 @@ jobs:
         name: qrtx-windows-x64
         path: qRTX-windows-x64.zip
 
-  # Publishes the packages of every successful push to the qRTX integration branch as a
+  # Publishes the packages of every successful push to main as a
   # pre-release "qrtx-test-<date>-<sha8>" in the public releases repository (shared with the
   # OpenRTX firmware). Needs the repository variable RELEASES_REPO (e.g.
   # UnImAtrIXzEr0/openrtx-releases) and the secret RELEASES_TOKEN (fine-grained token with
@@ -199,7 +199,7 @@ jobs:
     needs: [appimage, windows]
     if: >-
       github.event_name == 'push' &&
-      github.ref == 'refs/heads/claude/project-thread-yxbh0e' &&
+      github.ref == 'refs/heads/main' &&
       vars.RELEASES_REPO != ''
     runs-on: ubuntu-24.04
     timeout-minutes: 10
