@@ -10,6 +10,7 @@ class QLineEdit;
 class QComboBox;
 class QSlider;
 class QCheckBox;
+class QFormLayout;
 class QLabel;
 
 /** Settings of the radio itself (callsign, display, radio, M17, voice, GPS). They are not part
@@ -55,6 +56,10 @@ protected:
   QSlider *_brightness, *_standby;
   QLabel *_brightnessValue, *_standbyValue;
   QCheckBox *_micFilter, *_sendLocator, *_canRx, *_phonetic, *_macroLatch, *_gps, *_gpsTime;
+  /** Green LED flash while idle ("standby_led"), only shown if the firmware has the setting. */
+  QCheckBox *_standbyLed;
+  QFormLayout *_displayForm;
+  bool _hasStandbyLed = false;
   /** Settings the page does not show (e.g. contrast), kept as read. */
   QMap<QString, QString> _other;
 };
