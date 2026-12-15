@@ -89,6 +89,7 @@ private:
   void migrateFromQdmr();
   /** Sets application icon, widget style, accent colour and style sheet of qRTX. */
   void setupLook();
+  void integrateAppImage();
   /** Sets the document part of the main window title (file name, radio or "Untitled codeplug"). */
   void setDocumentTitle(const QString &title);
 

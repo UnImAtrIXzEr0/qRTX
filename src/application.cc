@@ -44,6 +44,7 @@
 #include "task_progress.hh"
 #include <QSettings>
 #include <QDir>
+#include <QDateTime>
 #include <QFile>
 #include "task_progress_view.hh"
 #include "userdatabase.hh"
@@ -78,6 +79,85 @@ Application::migrateFromQdmr() {
     foreach (QString name, src.entryList(QDir::Files))
       QFile::copy(src.absoluteFilePath(name), data.absoluteFilePath(sub + "/" + name));
   }
+}
+
+/* Started from an AppImage there is no installed desktop entry and no icon in the icon theme.
+ * Desktop panels (and Wayland compositors in general) take the task bar icon from the desktop
+ * entry matching the application id ("qrtx"), so without them a generic icon is shown. Install
+ * the icons and, unless qRTX is installed system-wide, a desktop entry pointing to this AppImage
+ * into the user's data directory (~/.local/share). Files are only rewritten when they change. */
+void
+Application::integrateAppImage() {
+#if defined(Q_OS_LINUX)
+  QString appImage = QString::fromLocal8Bit(qgetenv("APPIMAGE"));
+  if (appImage.isEmpty() || (! QFileInfo(appImage).isFile()))
+    return;
+  QString dataHome = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation);
+  if (dataHome.isEmpty())
+    return;
+
+  auto writeIfChanged = [](const QString &path, const QByteArray &content) {
+    QFile f(path);
+    if (f.open(QIODevice::ReadOnly) && (f.readAll() == content))
+      return false;
+    f.close();
+    QDir().mkpath(QFileInfo(path).absolutePath());
+    if (! f.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+      logWarn() << "Cannot write '" << path << "': " << f.errorString() << ".";
+      return false;
+    }
+    f.write(content);
+    return true;
+  };
+
+  bool iconsChanged = false;
+  foreach (int size, QList<int>({16, 24, 32, 48, 64, 128, 256, 512})) {
+    QFile res(QString(":/branding/qrtx-%1.png").arg(size));
+    if (! res.open(QIODevice::ReadOnly))
+      continue;
+    iconsChanged |= writeIfChanged(
+          QString("%1/icons/hicolor/%2x%2/apps/qrtx.png").arg(dataHome).arg(size), res.readAll());
+  }
+  if (iconsChanged) {
+    // Icon theme caches are refreshed when the theme directory is newer than the cache.
+    QFile hicolor(dataHome + "/icons/hicolor");
+    hicolor.open(QIODevice::ReadOnly);
+    hicolor.setFileTime(QDateTime::currentDateTime(), QFileDevice::FileModificationTime);
+  }
+
+  // A system-wide installation (make install, distribution package) already provides the desktop
+  // entry. Do not take it over, the user entry would hide it.
+  QString userEntry = dataHome + "/applications/qrtx.desktop";
+  foreach (QString dir, QStandardPaths::standardLocations(QStandardPaths::GenericDataLocation)) {
+    if (QDir::cleanPath(dir) == QDir::cleanPath(dataHome))
+      continue;
+    if (QFileInfo::exists(dir + "/applications/qrtx.desktop"))
+      return;
+  }
+  QFile existing(userEntry);
+  if (existing.exists() && existing.open(QIODevice::ReadOnly)
+      && (! existing.readAll().contains("X-qRTX-AppImage=true")))
+    return; // written by the user, keep it
+  existing.close();
+
+  QString exec = appImage;
+  exec.replace("\\", "\\\\").replace("\"", "\\\"");
+  QByteArray entry = QString(
+        "[Desktop Entry]\n"
+        "Type=Application\n"
+        "Name=qRTX\n"
+        "GenericName=Radio Programming Software\n"
+        "Comment=Program and back up radios running OpenRTX (MD-UV3x0, RT3S)\n"
+        "Exec=\"%1\" %f\n"
+        "TryExec=%2\n"
+        "Icon=qrtx\n"
+        "Terminal=false\n"
+        "Categories=Network;HamRadio;\n"
+        "StartupWMClass=qrtx\n"
+        "X-qRTX-AppImage=true\n").arg(exec, appImage).toUtf8();
+  if (writeIfChanged(userEntry, entry))
+    logInfo() << "Installed desktop entry '" << userEntry << "' for the AppImage.";
+#endif
 }
 
 void
@@ -138,6 +218,7 @@ Application::Application(int &argc, char *argv[])
   setDesktopFileName("qrtx");
   migrateFromQdmr();
   setupLook();
+  integrateAppImage();
   installEventFilter(this);
 
   // open logfile

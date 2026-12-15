@@ -500,7 +500,7 @@ ChannelListWrapper::headerData(int section, Qt::Orientation orientation, int rol
   // channel access number and the contact column the M17 destination.
   bool dmr = Settings().showDMRFeatures();
   switch (section) {
-  case 0: return tr("Type");
+  case 0: return dmr ? tr("Type") : tr("Mode"); // radio menu: Channel Setup > Mode
   case 1: return tr("Name");
   // M17/FM view: "Frequency" and a signed "Offset", as in CHIRP and the Icom CPS.
   case 2: return dmr ? tr("RX Frequency") : tr("Frequency");

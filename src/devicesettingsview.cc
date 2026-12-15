@@ -68,8 +68,54 @@ DeviceSettingsView::DeviceSettingsView(QWidget *parent)
   scroll->setWidget(inner);
   outer->addWidget(scroll);
 
-  // Station
-  auto station = new Card(tr("Station"), tr("Sent with every M17 transmission."));
+  // The cards follow Settings on the radio (Display, Radio, M17, GPS, Time & Date, Accessibility)
+  // and use its labels and values, so every field can be found on the radio under the same name.
+  // The hint text explains what a field does.
+  auto hint = [](QWidget *w, const QString &text) { w->setToolTip(text); return w; };
+  auto onOff = [](QCheckBox *box) { box->setText(QString()); return box; };
+
+  // Display
+  auto display = new Card(tr("Display"));
+  _brightness = new QSlider(Qt::Horizontal); _brightness->setRange(5, 100);
+  _brightnessValue = new QLabel();
+  connect(_brightness, &QSlider::valueChanged, this, [this](int v) {
+    _brightnessValue->setText(QString::number(v)); });
+  _standby = new QSlider(Qt::Horizontal); _standby->setRange(0, 100);
+  _standbyValue = new QLabel();
+  connect(_standby, &QSlider::valueChanged, this, [this](int v) {
+    _standbyValue->setText(v ? QString::number(v) : tr("OFF")); });
+  _timer = combo({{tr("OFF"), 0}, {tr("5 s"), 1}, {tr("10 s"), 2}, {tr("15 s"), 3}, {tr("20 s"), 4},
+                  {tr("25 s"), 5}, {tr("30 s"), 6}, {tr("1 min"), 7}, {tr("2 min"), 8},
+                  {tr("3 min"), 9}, {tr("4 min"), 10}, {tr("5 min"), 11}, {tr("15 min"), 12},
+                  {tr("30 min"), 13}, {tr("45 min"), 14}, {tr("1 hour"), 15}});
+  _battery = combo({{tr("OFF"), 0}, {tr("ON"), 1}});
+  display->form()->addRow(tr("Brightness"), hint(sliderRow(_brightness, _brightnessValue),
+                          tr("Backlight while the radio is in use.")));
+  display->form()->addRow(tr("Standby Level"), hint(sliderRow(_standby, _standbyValue),
+                          tr("Backlight after the Standby Timer, OFF switches it off.")));
+  display->form()->addRow(tr("Standby Timer"), hint(_timer,
+                          tr("Time without a key press before the backlight dims to the Standby Level.")));
+  display->form()->addRow(tr("Battery Icon"), hint(_battery,
+                          tr("ON shows a battery icon, OFF the charge in percent.")));
+
+  // Radio
+  auto radio = new Card(tr("Radio"));
+  _step = combo({{tr("12.5 kHz (default)"), 0}, {"1 kHz", 1}, {"5 kHz", 2}, {"6.25 kHz", 3},
+                 {"10 kHz", 4}, {"12.5 kHz", 5}, {"15 kHz", 6}, {"20 kHz", 7}, {"25 kHz", 8},
+                 {"50 kHz", 9}, {"100 kHz", 10}});
+  _autoShift = combo({{"R1 EU", 0}, {"R2 US", 1}, {"R3 VK", 2}, {tr("OFF"), 3}});
+  _txTimeout = combo({{tr("OFF"), 0}, {tr("30 s"), 1}, {tr("1 min"), 2}, {tr("2 min"), 3},
+                      {tr("3 min"), 4}, {tr("5 min"), 5}, {tr("10 min"), 6}, {tr("15 min"), 7}});
+  radio->form()->addRow(tr("Step"), hint(_step, tr("Frequency step of the VFO.")));
+  radio->form()->addRow(tr("Auto Shift"), hint(_autoShift,
+                        tr("Repeater offset set automatically from the band plan of the IARU "
+                           "region (R1 Europe, R2 Americas, R3 Asia/Pacific) when a VFO "
+                           "frequency is entered. OFF: offset only by hand.")));
+  radio->form()->addRow(tr("TX Timeout"), hint(_txTimeout,
+                        tr("Transmitting stops after this time.")));
+
+  // M17
+  auto m17 = new Card(tr("M17"));
   _callsign = new QLineEdit();
   _callsign->setMaxLength(9);
   _callsign->setPlaceholderText(tr("e.g. DB2OE"));
@@ -81,95 +127,64 @@ DeviceSettingsView::DeviceSettingsView(QWidget *parent)
   _locator->setMaxLength(8);
   _locator->setPlaceholderText(tr("e.g. JO41ab"));
   _locator->setValidator(new QRegularExpressionValidator(QRegularExpression("([A-Ra-r]{2}([0-9]{2}([A-Xa-x]{2}([0-9]{2})?)?)?)?"), _locator));
-  _timeZoneBox = new QComboBox();
-  for (int tz=-24; tz<=28; tz++) {
-    int minutes = qAbs(tz)*30;
-    _timeZoneBox->addItem(QString("UTC %1%2:%3").arg(tz<0 ? "-" : "+").arg(minutes/60, 2, 10, QChar('0'))
-                       .arg(minutes%60, 2, 10, QChar('0')), tz);
-  }
-  station->form()->addRow(tr("Callsign"), _callsign);
-  station->form()->addRow(tr("Locator"), _locator);
-  station->form()->addRow(tr("Time zone"), _timeZoneBox);
-
-  // Display
-  auto display = new Card(tr("Display"));
-  _brightness = new QSlider(Qt::Horizontal); _brightness->setRange(5, 100);
-  _brightnessValue = new QLabel();
-  connect(_brightness, &QSlider::valueChanged, this, [this](int v) {
-    _brightnessValue->setText(QString("%1 %").arg(v)); });
-  _standby = new QSlider(Qt::Horizontal); _standby->setRange(0, 100);
-  _standbyValue = new QLabel();
-  connect(_standby, &QSlider::valueChanged, this, [this](int v) {
-    _standbyValue->setText(v ? QString("%1 %").arg(v) : tr("Off")); });
-  _timer = combo({{tr("Off"), 0}, {tr("5 s"), 1}, {tr("10 s"), 2}, {tr("15 s"), 3}, {tr("20 s"), 4},
-                  {tr("25 s"), 5}, {tr("30 s"), 6}, {tr("1 min"), 7}, {tr("2 min"), 8},
-                  {tr("3 min"), 9}, {tr("4 min"), 10}, {tr("5 min"), 11}, {tr("15 min"), 12},
-                  {tr("30 min"), 13}, {tr("45 min"), 14}, {tr("1 h"), 15}});
-  _battery = combo({{tr("Percentage"), 0}, {tr("Icon"), 1}});
-  display->form()->addRow(tr("Brightness"), sliderRow(_brightness, _brightnessValue));
-  display->form()->addRow(tr("Standby brightness"), sliderRow(_standby, _standbyValue));
-  display->form()->addRow(tr("Dim after"), _timer);
-  display->form()->addRow(tr("Battery shown as"), _battery);
-
-  // Radio
-  auto radio = new Card(tr("Radio"));
-  _step = combo({{tr("Default (12.5 kHz)"), 0}, {"1 kHz", 1}, {"5 kHz", 2}, {"6.25 kHz", 3},
-                 {"10 kHz", 4}, {"12.5 kHz", 5}, {"15 kHz", 6}, {"20 kHz", 7}, {"25 kHz", 8},
-                 {"50 kHz", 9}, {"100 kHz", 10}});
-  _autoShift = combo({{tr("IARU Region 1 (Europe)"), 0}, {tr("IARU Region 2 (Americas)"), 1},
-                      {tr("IARU Region 3 (Asia, Pacific)"), 2}, {tr("Off, manual only"), 3}});
-  _txTimeout = combo({{tr("Off"), 0}, {tr("30 s"), 1}, {tr("1 min"), 2}, {tr("2 min"), 3},
-                      {tr("3 min"), 4}, {tr("5 min"), 5}, {tr("10 min"), 6}, {tr("15 min"), 7}});
-  radio->form()->addRow(tr("VFO step"), _step);
-  radio->form()->addRow(tr("Repeater shift"), _autoShift);
-  radio->form()->addRow(tr("Transmit time limit"), _txTimeout);
-
-  // M17
-  auto m17 = new Card(tr("M17"));
-  _micGain = combo({{tr("Default"), 0}, {tr("Step 1 (lowest)"), 1}, {tr("Step 2"), 2},
-                    {tr("Step 3"), 3}, {tr("Step 4"), 4}, {tr("Step 5"), 5}, {tr("Step 6"), 6},
-                    {tr("Step 7 (highest)"), 7}});
-  _micFilter = new QCheckBox(tr("Voice filter (150 Hz to 3.2 kHz)"));
-  _sendLocator = new QCheckBox(tr("Send the locator as position (no GPS)"));
-  _canRx = new QCheckBox(tr("Only receive the channel's CAN"));
-  m17->form()->addRow(tr("Microphone gain"), _micGain);
-  m17->form()->addRow(QString(), _micFilter);
-  m17->form()->addRow(QString(), _sendLocator);
-  m17->form()->addRow(QString(), _canRx);
+  _sendLocator = onOff(new QCheckBox());
   _metaText = new QLineEdit();
   _metaText->setMaxLength(52);
   _metaText->setPlaceholderText(tr("e.g. Name, QTH (up to 52 characters)"));
-  _metaText->setToolTip(tr("Sent with every M17 transmission. Changes the current channel and "
-                           "the VFO; memory channels keep the meta text of the codeplug."));
   _metaText->setValidator(new QRegularExpressionValidator(QRegularExpression("[\\x20-\\x7e]{0,52}"), _metaText));
-  m17->form()->addRow(tr("Meta Text"), _metaText);
-
-  // Voice and keys
-  auto voice = new Card(tr("Voice and Keys"));
-  _voice = combo({{tr("Off"), 0}, {tr("Beeps only"), 1}, {tr("Low"), 2}, {tr("Medium"), 3},
-                  {tr("High"), 4}});
-  _phonetic = new QCheckBox(tr("Spell phonetically"));
-  _macroLatch = new QCheckBox(tr("Macro menu stays open"));
-  voice->form()->addRow(tr("Voice prompts"), _voice);
-  voice->form()->addRow(QString(), _phonetic);
-  voice->form()->addRow(QString(), _macroLatch);
+  _micGain = combo({{tr("Default"), 0}, {"4 (12dB)", 1}, {"8 (18dB)", 2}, {"16 (24dB)", 3},
+                    {"24 (28dB)", 4}, {"32 (30dB)", 5}});
+  _micFilter = onOff(new QCheckBox());
+  _canRx = onOff(new QCheckBox());
+  m17->form()->addRow(tr("Callsign"), hint(_callsign, tr("Sent with every M17 transmission.")));
+  m17->form()->addRow(tr("Locator"), hint(_locator, tr("Maidenhead locator, 4, 6 or 8 characters.")));
+  m17->form()->addRow(tr("Send Locator"), hint(_sendLocator,
+                      tr("Sends the locator as position with every transmission (radios without GPS).")));
+  m17->form()->addRow(tr("Meta Text"), hint(_metaText,
+                      tr("Sent with every M17 transmission. Changes the current channel and the "
+                         "VFO; memory channels keep the meta text of the codeplug.")));
+  m17->form()->addRow(tr("Mic Gain"), hint(_micGain, tr("Microphone gain for M17.")));
+  m17->form()->addRow(tr("Mic Filter"), hint(_micFilter,
+                      tr("Voice band filter for the microphone (150 Hz to 3.2 kHz).")));
+  m17->form()->addRow(tr("CAN RX Check"), hint(_canRx,
+                      tr("Only play transmissions with the channel access number (CAN) of the channel.")));
 
   // GPS
   auto gps = new Card(tr("GPS"), tr("Only on radios with a GPS receiver."));
-  _gps = new QCheckBox(tr("GPS on"));
-  _gpsTime = new QCheckBox(tr("Set the clock from GPS"));
-  gps->form()->addRow(QString(), _gps);
-  gps->form()->addRow(QString(), _gpsTime);
+  _gps = onOff(new QCheckBox());
+  _gpsTime = onOff(new QCheckBox());
+  gps->form()->addRow(tr("GPS Enabled"), _gps);
+  gps->form()->addRow(tr("GPS Set Time"), hint(_gpsTime, tr("Set the clock of the radio from GPS.")));
 
-  grid->addWidget(station, 0, 0);
-  grid->addWidget(display, 0, 1);
-  grid->addWidget(radio, 1, 0);
-  grid->addWidget(m17, 1, 1);
-  grid->addWidget(voice, 2, 0);
-  grid->addWidget(gps, 2, 1);
+  // Time & Date
+  auto time = new Card(tr("Time & Date"));
+  _timeZoneBox = new QComboBox();
+  for (int tz=-24; tz<=28; tz++) {
+    int minutes = qAbs(tz)*30;
+    _timeZoneBox->addItem(QString("UTC%1%2:%3").arg(tz<0 ? "-" : "+").arg(minutes/60)
+                          .arg(minutes%60, 2, 10, QChar('0')), tz);
+  }
+  time->form()->addRow(tr("UTC Timezone"), _timeZoneBox);
+
+  // Accessibility
+  auto access = new Card(tr("Accessibility"));
+  _voice = combo({{tr("OFF"), 0}, {tr("Beep"), 1}, {"1", 2}, {"2", 3}, {"3", 4}});
+  _phonetic = onOff(new QCheckBox());
+  _macroLatch = onOff(new QCheckBox());
+  access->form()->addRow(tr("Voice"), hint(_voice, tr("Voice prompts: OFF, beeps only, or level 1 to 3.")));
+  access->form()->addRow(tr("Phonetic"), hint(_phonetic, tr("Spell letters phonetically (Alpha, Bravo, ...).")));
+  access->form()->addRow(tr("Macro Latch"), hint(_macroLatch,
+                         tr("The macro menu (MONI) stays open after releasing the key.")));
+
+  grid->addWidget(display, 0, 0);
+  grid->addWidget(radio, 0, 1);
+  grid->addWidget(m17, 1, 0, 2, 1);
+  grid->addWidget(gps, 1, 1);
+  grid->addWidget(time, 2, 1);
+  grid->addWidget(access, 3, 0);
   grid->setColumnStretch(0, 1);
   grid->setColumnStretch(1, 1);
-  grid->setRowStretch(3, 1);
+  grid->setRowStretch(4, 1);
 
   // Defaults of the firmware, then the last values.
   QMap<QString, QString> values = {

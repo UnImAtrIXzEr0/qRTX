@@ -22,3 +22,7 @@ qRTX for Linux (AppImage)
      sudo usermod -aG dialout $USER
 
 qRTX only accesses MD-UV380, MD-UV390 and RT3S radios running OpenRTX.
+
+Menu entry and task bar icon: when started as AppImage, qRTX adds its icon
+and a menu entry (pointing to the AppImage) to ~/.local/share, so desktop
+panels show the qRTX icon. Move the AppImage? Start it once from the new place.
