@@ -1,4 +1,7 @@
 <RCC>
+    <qresource prefix="/qrtx/dist">
+        <file alias="70-qrtx.rules">../dist/qrtx/70-qrtx.rules</file>
+    </qresource>
     <qresource prefix="/icons">
         <file alias="splash.png">branding/splash.png</file>
         <file alias="splash@2x.png">branding/splash@2x.png</file>

@@ -95,6 +95,7 @@
     <addaction name="actionFirmwareLibrary"/>
     <addaction name="separator"/>
     <addaction name="actionDetectDevice"/>
+    <addaction name="actionUsbAccess"/>
     <addaction name="separator"/>
     <addaction name="actionUploadCallsignDB"/>
     <addaction name="actionWriteSatellites"/>
@@ -264,6 +265,14 @@
    </property>
    <property name="toolTip">
     <string>Write a firmware file to the radio. The firmware on the radio is saved first if it runs OpenRTX.</string>
+   </property>
+  </action>
+  <action name="actionUsbAccess">
+   <property name="text">
+    <string>Set Up USB &amp;Access...</string>
+   </property>
+   <property name="toolTip">
+    <string>Allow qRTX to access the radio over USB: udev rules on Linux, WinUSB driver for firmware updates on Windows.</string>
    </property>
   </action>
   <action name="actionFirmwareLibrary">
