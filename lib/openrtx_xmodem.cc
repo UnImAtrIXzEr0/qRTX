@@ -135,6 +135,55 @@ OpenRTXXModemInterface::hasCapability(const QString &cap) const {
 }
 
 bool
+OpenRTXXModemInterface::requestBootloader(const std::function<bool()> &cancelled,
+                                          const ErrorStack &err) {
+  if (! verifyRadio(err))
+    return false;
+  if (! hasCapability("BOOT")) {
+    errMsg(err) << "The firmware on the radio cannot switch to bootloader mode by itself. Start "
+                   "bootloader mode with PTT and the button above it.";
+    return false;
+  }
+  clear();
+  if (! writeAll("ORTX-BOOTLOADER\r\n", err))
+    return false;
+
+  // The radio answers "OK ASK" at once, the final answer comes when the user has pressed a key on
+  // the radio, or after its own 30 s timeout.
+  QByteArray line;
+  QElapsedTimer timer; timer.start();
+  while (timer.elapsed() < 40000) {
+    if (cancelled && cancelled()) {
+      errMsg(err) << "Cancelled. Press ESC on the radio to leave its question.";
+      return false;
+    }
+    if (! readLine(line, 500))
+      continue;
+    if ("OK ASK" == line) {
+      logDebug() << "Radio asks the user to confirm bootloader mode.";
+    } else if ("OK BOOTLOADER" == line) {
+      logInfo() << "Radio confirmed, switching to bootloader mode.";
+      return true;
+    } else if ("ERR CANCELLED" == line) {
+      errMsg(err) << "Cancelled on the radio.";
+      return false;
+    } else if ("ERR TIMEOUT" == line) {
+      errMsg(err) << "No answer on the radio within 30 seconds.";
+      return false;
+    } else if ("ERR LAYOUT" == line) {
+      errMsg(err) << "This firmware build cannot switch to bootloader mode safely. Start bootloader "
+                     "mode with PTT and the button above it.";
+      return false;
+    } else if (line.startsWith("BUSY")) {
+      errMsg(err) << "The radio is busy (transmitting or transferring data).";
+      return false;
+    }
+  }
+  errMsg(err) << "No answer from the radio.";
+  return false;
+}
+
+bool
 OpenRTXXModemInterface::waitForRadio(USBDeviceDescriptor &port, QString &ident, int timeout,
                                      const std::function<bool()> &cancelled) {
   QElapsedTimer timer; timer.start();
