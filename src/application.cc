@@ -44,6 +44,7 @@
 #include "task_progress.hh"
 #include <QSettings>
 #include <QDir>
+#include <QTimer>
 #include <QDateTime>
 #include <QFile>
 #include "task_progress_view.hh"
@@ -843,6 +844,18 @@ Application::onCodeplugDownloaded(Radio *radio, Codeplug *codeplug) {
           _mainWindow, tr("Full Device Backup"),
           tr("The full device backup is complete and saved as\n%1\n\nThe codeplug read with it "
              "is shown.").arg(QDir::toNativeSeparators(file)));
+    // First backup after OpenRTX replaced another firmware: offer to remove its old data.
+    Settings settings;
+    if (settings.value("firmware/firstBackupPending", false).toBool() && (! file.isEmpty())) {
+      settings.remove("firmware/firstBackupPending");
+      if (QMessageBox::Yes == QMessageBox::question(
+            _mainWindow, tr("Remove Old Data"),
+            tr("The memory of the radio may still hold data of the previous firmware (TYT "
+               "codeplug, DMR contact database). It is in the backup just saved.\n\n"
+               "Remove it now? You see what is removed and confirm it once more."),
+            QMessageBox::Yes | QMessageBox::No, QMessageBox::Yes))
+        QTimer::singleShot(0, this, &Application::cleanUpLegacyData);
+    }
   }
 
   if (radio->wait(250))
@@ -1167,6 +1180,8 @@ Application::updateFirmware() {
   if (idx < 0)
     return;
   dialog.writeToRadio(idx);
+  if (dialog.firstBackupWanted())
+    QTimer::singleShot(0, this, &Application::fullDeviceBackup);
 }
 
 void
@@ -1178,6 +1193,8 @@ void
 Application::showFirmwareLibrary() {
   FirmwareDialog dialog(_mainWindow);
   dialog.exec();
+  if (dialog.firstBackupWanted())
+    QTimer::singleShot(0, this, &Application::fullDeviceBackup);
 }
 
 

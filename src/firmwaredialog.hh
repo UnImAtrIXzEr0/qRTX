@@ -30,6 +30,9 @@ public:
   /** Runs the complete update with the given library entry: backup of the current firmware,
    * bootloader mode, checks, confirmation, writing. */
   bool writeToRadio(int idx);
+  /** @c true after OpenRTX was written over another firmware: the full device backup (with the
+   * calibration) is due as soon as OpenRTX runs, before anything else is written. */
+  bool firstBackupWanted() const;
 
 public slots:
   /** Reads the firmware of a radio running OpenRTX into the library. */
@@ -56,11 +59,17 @@ protected:
   bool switchToBootloader();
   /** Waits up to 60 s for a radio in bootloader mode. */
   bool waitForDfu();
+  /** Another firmware runs (or none was found): its program cannot be read. Asks for the original
+   * firmware file or an explicit "continue without". Returns false to stop. */
+  bool keepForeignFirmware(int running);
+  /** After OpenRTX was written over another firmware: waits for it to start. */
+  bool waitForOpenRTX();
 
 protected:
   FirmwareLibrary _library;
   QTreeWidget *_list;
   bool _cancelled = false;
+  bool _firstBackupWanted = false;
   QPushButton *_writeButton, *_markButton, *_exportButton, *_removeButton;
 };
 

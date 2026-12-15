@@ -6,6 +6,9 @@
 #include "openrtx_xmodem.hh"
 #include "logger.hh"
 #include "usbaccess.hh"
+#include "firmwareplan.hh"
+#include "opengd77_interface.hh"
+#include "settings.hh"
 #include <memory>
 #include <QVBoxLayout>
 #include <QHBoxLayout>
@@ -408,8 +411,43 @@ FirmwareDialog::writeToRadio(int idx) {
     break;
   }
 
-  // 1. Keep the firmware that is on the radio now.
-  if (! OpenRTXXModemInterface::detect().isEmpty()) {
+  // 1. What runs on the radio now. Keep it, or say plainly that it cannot be kept.
+  QString radioIdent; bool ortxPort = false;
+  QList<USBDeviceDescriptor> ports = OpenRTXXModemInterface::detect();
+  if (! ports.isEmpty()) {
+    ortxPort = true;
+    OpenRTXXModemInterface dev(ports.first(), ErrorStack());
+    if (dev.isOpen()) {
+      radioIdent = dev.identify(1000);
+      dev.close();
+    }
+  }
+  FirmwarePlan::Running running = FirmwarePlan::classify(
+        radioIdent, ortxPort, ! OpenGD77Interface::detect().isEmpty(),
+        ! TyTFirmwareFlasher::detect().isEmpty());
+  logInfo() << "Firmware update: radio runs " << FirmwarePlan::runningName(running)
+            << (radioIdent.isEmpty() ? QString() : (" ('" + radioIdent + "')")) << ".";
+
+  QString fwIdent = FirmwarePlan::firmwareIdent(fw);
+  QString planText;
+  if (FirmwarePlan::Running::OpenRTX == running) {
+    // OpenRTX over OpenRTX: update, or does the new one lose data or functions?
+    FirmwarePlan::Check check = FirmwarePlan::compare(radioIdent, fwIdent);
+    planText = FirmwarePlan::describe(check, radioIdent, fwIdent);
+    if (FirmwarePlan::Update::OtherRadio == check.kind) {
+      QMessageBox::critical(this, tr("Cannot Write Firmware"), planText);
+      return false;
+    }
+    if ((FirmwarePlan::Update::LosesData == check.kind)
+        || (FirmwarePlan::Update::LosesFunctions == check.kind)
+        || (FirmwarePlan::Update::Unknown == check.kind)) {
+      if (QMessageBox::Yes != QMessageBox::warning(
+            this, (FirmwarePlan::Update::LosesData == check.kind)
+                  ? tr("Data on the Radio Will Not Be Read") : tr("Check the New Firmware"),
+            planText + "\n\n" + tr("Write it anyway?"),
+            QMessageBox::Yes | QMessageBox::No, QMessageBox::No))
+        return false;
+    }
     if (! backupFirmware(true)) {
       if (QMessageBox::Yes != QMessageBox::warning(
             this, tr("No Backup of the Current Firmware"),
@@ -419,14 +457,11 @@ FirmwareDialog::writeToRadio(int idx) {
         return false;
     }
   } else {
-    if (QMessageBox::Yes != QMessageBox::warning(
-          this, tr("No Backup of the Current Firmware"),
-          tr("No radio running OpenRTX was found, so the firmware currently on the radio cannot be "
-             "saved. This is the case with the original TYT/Retevis firmware: keep the vendor "
-             "firmware file to be able to go back.\n\nIf the radio runs OpenRTX, cancel, switch it "
-             "on normally, connect it and try again.\n\nContinue without a backup?"),
-          QMessageBox::Yes | QMessageBox::No, QMessageBox::No))
+    if (! keepForeignFirmware(int(running)))
       return false;
+    planText = tr("On the radio now: %1. After the first start of OpenRTX qRTX saves the "
+                  "complete memory of the radio, with its calibration.")
+        .arg(FirmwarePlan::runningName(running));
   }
 
   // 2. Bootloader mode.
@@ -475,10 +510,11 @@ FirmwareDialog::writeToRadio(int idx) {
                       tr("Write this firmware to the radio?"),
                       QMessageBox::Cancel, this);
   confirm.setInformativeText(
-        tr("Radio (bootloader): %1\nFirmware: %2\nType: %3\nSize: %4\nSHA-256: %5\n\n"
+        tr("Radio (bootloader): %1\nFirmware: %2\nType: %3\nSize: %4\nSHA-256: %5\n\n%6\n\n"
            "Do not disconnect or switch off the radio while writing. If writing fails, the radio "
            "stays in bootloader mode and the firmware can be written again.")
-        .arg(radio).arg(entry.name).arg(fw.modelName()).arg(formatSize(fw.size())).arg(entry.sha256));
+        .arg(radio).arg(entry.name).arg(fw.modelName()).arg(formatSize(fw.size())).arg(entry.sha256)
+        .arg(planText));
   QPushButton *write = confirm.addButton(tr("Write Firmware"), QMessageBox::AcceptRole);
   confirm.setDefaultButton(QMessageBox::Cancel);
   confirm.exec();
@@ -500,10 +536,121 @@ FirmwareDialog::writeToRadio(int idx) {
   flasher.reboot();
   flasher.close();
 
+  bool openrtxNow = (TyTFirmwareFlasher::FirmwareKind::OpenRTXUV3x0 == TyTFirmwareFlasher::firmwareKind(fw));
+  if (openrtxNow && (FirmwarePlan::Running::OpenRTX != running)) {
+    // First OpenRTX on this radio: the full backup (TYT data, calibration) comes before anything
+    // is written. Kept as pending until it was made.
+    _firstBackupWanted = true;
+    Settings().setValue("firmware/firstBackupPending", true);
+    if (waitForOpenRTX()) {
+      QMessageBox::information(this, tr("Firmware Written"),
+                               tr("OpenRTX runs. qRTX now saves the complete memory of the radio "
+                                  "(16 MB, with the calibration and the data of the previous "
+                                  "firmware). Afterwards it offers to remove that old data."));
+    } else {
+      QMessageBox::information(this, tr("Firmware Written"),
+                               tr("The firmware was written. Switch the radio off and on again, "
+                                  "connect it, then run Maintenance > Full Device Backup before "
+                                  "anything else: it keeps the calibration and the data of the "
+                                  "previous firmware."));
+      _firstBackupWanted = false;
+    }
+    return true;
+  }
+
   QMessageBox::information(this, tr("Firmware Written"),
                            tr("The firmware was written. Switch the radio off and on again.\n\n"
                               "If it works, mark it as working in the firmware library."));
   return true;
+}
+
+bool
+FirmwareDialog::firstBackupWanted() const {
+  return _firstBackupWanted;
+}
+
+bool
+FirmwareDialog::keepForeignFirmware(int r) {
+  FirmwarePlan::Running running = FirmwarePlan::Running(r);
+  // Is the original firmware already in the library?
+  bool haveVendor = false;
+  for (int i=0; i<_library.entries().size(); i++) {
+    const FirmwareLibrary::Entry &e = _library.entries().at(i);
+    if (FirmwareLibrary::Kind::Bootloader == e.kind)
+      continue;
+    QByteArray data; TyTFirmware f;
+    if (_library.read(i, data) && TyTFirmware::parse(data, f)
+        && (TyTFirmwareFlasher::FirmwareKind::Other == TyTFirmwareFlasher::firmwareKind(f)))
+      haveVendor = true;
+  }
+
+  while (true) {
+    QMessageBox box(QMessageBox::Warning, tr("Keep the Current Firmware"),
+                    tr("On the radio now: %1.").arg(FirmwarePlan::runningName(running)),
+                    QMessageBox::Cancel, this);
+    box.setInformativeText(
+          tr("This firmware cannot be read from the radio: neither the TYT bootloader nor the "
+             "original firmware give the program out over USB. To go back later you need the "
+             "firmware file, e.g. from the manufacturer (TYT/Retevis download page for your "
+             "model).\n\n"
+             "Import it into the firmware library now. The memory of the radio (channels, "
+             "contacts, calibration) is saved separately, as soon as OpenRTX runs.") +
+          (haveVendor ? tr("\n\nThe library already holds a non-OpenRTX firmware.") : QString()));
+    QPushButton *import = box.addButton(tr("Import Original Firmware..."), QMessageBox::ActionRole);
+    QPushButton *without = box.addButton(haveVendor ? tr("Continue") : tr("Continue Without"),
+                                         QMessageBox::DestructiveRole);
+    box.setDefaultButton(import);
+    box.exec();
+    if (box.clickedButton() == import) {
+      QString filename = QFileDialog::getOpenFileName(
+            this, tr("Import Original Firmware"), QString(),
+            tr("Firmware Files (*.bin *_wrap);;All Files (*)"));
+      if (filename.isEmpty())
+        continue;
+      int idx = importFile(filename);
+      if (idx >= 0) {
+        haveVendor = true;
+        updateList();
+      }
+      continue;
+    }
+    if (box.clickedButton() != without)
+      return false;
+    if (haveVendor)
+      return true;
+    return QMessageBox::Yes == QMessageBox::warning(
+          this, tr("No Original Firmware"),
+          tr("Without the original firmware file the radio cannot be returned to its original "
+             "state by qRTX. Continue without it?"),
+          QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
+  }
+}
+
+bool
+FirmwareDialog::waitForOpenRTX() {
+  QElapsedTimer timer; timer.start();
+  QProgressDialog wait(tr("Waiting for the radio to start OpenRTX. Switch it off and on again if "
+                          "it does not restart by itself..."), tr("Later"), 0, 0, this);
+  wait.setWindowModality(Qt::WindowModal);
+  wait.setMinimumDuration(0);
+  while (timer.elapsed() < 120000) {
+    if (wait.wasCanceled())
+      return false;
+    QList<USBDeviceDescriptor> ports = OpenRTXXModemInterface::detect();
+    if (! ports.isEmpty()) {
+      OpenRTXXModemInterface dev(ports.first(), ErrorStack());
+      if (dev.isOpen()) {
+        QString ident = dev.identify(1000);
+        dev.close();
+        if (OpenRTXXModemInterface::Compatibility::Supported
+            == OpenRTXXModemInterface::compatibility(ident))
+          return true;
+      }
+    }
+    QApplication::processEvents(QEventLoop::AllEvents, 200);
+    QThread::msleep(500);
+  }
+  return false;
 }
 
 void

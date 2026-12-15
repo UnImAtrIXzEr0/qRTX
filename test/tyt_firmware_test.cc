@@ -1,5 +1,6 @@
 #include "tyt_firmware_test.hh"
 #include "tyt_firmware.hh"
+#include "firmwareplan.hh"
 #include <QTest>
 #include <QCryptographicHash>
 #include <QtEndian>
@@ -80,6 +81,65 @@ TyTFirmwareTest::testFromFlashImage() {
   QCOMPARE(fw.regions().first().data.size(), 5120);
   QCOMPARE(fw.regions().first().data.left(5000), testFirmware());
   QVERIFY(fw.check(err));
+}
+
+
+
+static const char *Test34 = "OpenRTX MD-UV3x0 d858384 ORTXSEG1 FULL WL RTXC FW SET RANGE BOOT";
+
+void
+TyTFirmwareTest::testPlanClassify() {
+  // Identification per firmware kind, as seen on USB
+  QCOMPARE(FirmwarePlan::classify(Test34, true, false, false), FirmwarePlan::Running::OpenRTX);
+  QCOMPARE(FirmwarePlan::classify("OpenRTX MD-3x0 1234567 ORTXSEG1", true, false, false),
+           FirmwarePlan::Running::OpenRTXOtherRadio);
+  QCOMPARE(FirmwarePlan::classify("", true, false, false), FirmwarePlan::Running::UnknownSerial);
+  QCOMPARE(FirmwarePlan::classify("", false, true, false), FirmwarePlan::Running::OpenGD77);
+  QCOMPARE(FirmwarePlan::classify("", false, false, true),
+           FirmwarePlan::Running::VendorOrBootloader);
+  QCOMPARE(FirmwarePlan::classify("", false, false, false), FirmwarePlan::Running::Nothing);
+  // Only OpenRTX can send its own image
+  QVERIFY(! FirmwarePlan::cannotBackUp(FirmwarePlan::Running::OpenRTX));
+  QVERIFY(FirmwarePlan::cannotBackUp(FirmwarePlan::Running::VendorOrBootloader));
+  QVERIFY(FirmwarePlan::cannotBackUp(FirmwarePlan::Running::OpenGD77));
+}
+
+void
+TyTFirmwareTest::testPlanFirmwareIdent() {
+  QByteArray data = testFirmware();
+  QCOMPARE(FirmwarePlan::firmwareIdent(data), QString());
+  // A stray "OpenRTX " without ORTXSEG1 is skipped, the USB identification string is found
+  QByteArray id = QByteArray("OpenRTX MD-UV3x0 ") + QByteArray(1, '\0')
+      + QByteArray(Test34) + QByteArray(1, '\0');
+  data.replace(1000, id.size(), id);
+  QCOMPARE(FirmwarePlan::firmwareIdent(data), QString(Test34));
+
+  TyTFirmware fw(TyTFirmware::Model::UV3x0);
+  QVERIFY(fw.addRegion(0x0800C000, data));
+  QCOMPARE(FirmwarePlan::firmwareIdent(fw), QString(Test34));
+  QCOMPARE(FirmwarePlan::version(Test34), QString("d858384"));
+  QCOMPARE(FirmwarePlan::platform(Test34), QString("MD-UV3x0"));
+  QCOMPARE(FirmwarePlan::capabilities(Test34),
+           QStringList({"FULL", "WL", "RTXC", "FW", "SET", "RANGE", "BOOT"}));
+}
+
+void
+TyTFirmwareTest::testPlanCompare() {
+  using U = FirmwarePlan::Update;
+  QCOMPARE(FirmwarePlan::compare(Test34, Test34).kind, U::Reinstall);
+  QCOMPARE(FirmwarePlan::compare(Test34,
+             "OpenRTX MD-UV3x0 abcdef0 ORTXSEG1 FULL WL RTXC FW SET RANGE BOOT NEW").kind, U::Update);
+  FirmwarePlan::Check c = FirmwarePlan::compare(Test34,
+             "OpenRTX MD-UV3x0 abcdef0 ORTXSEG1 FULL WL RTXC FW SET RANGE");
+  QCOMPARE(c.kind, U::LosesFunctions);
+  QCOMPARE(c.missing, QStringList({"BOOT"}));
+  c = FirmwarePlan::compare(Test34, "OpenRTX MD-UV3x0 0000001 ORTXSEG1 FULL WL");
+  QCOMPARE(c.kind, U::LosesData);
+  QVERIFY(c.missing.contains("RTXC"));
+  QCOMPARE(FirmwarePlan::compare(Test34, "OpenRTX MD-3x0 abcdef0 ORTXSEG1 FULL WL RTXC").kind,
+           U::OtherRadio);
+  QCOMPARE(FirmwarePlan::compare(Test34, "").kind, U::Unknown);
+  QVERIFY(! FirmwarePlan::describe(c, Test34, "OpenRTX MD-UV3x0 0000001 ORTXSEG1 FULL WL").isEmpty());
 }
 
 QTEST_GUILESS_MAIN(TyTFirmwareTest)

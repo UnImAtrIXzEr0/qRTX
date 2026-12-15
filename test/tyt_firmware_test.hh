@@ -12,6 +12,9 @@ private slots:
   void testRoundTrip();
   void testRejectsBootloaderArea();
   void testFromFlashImage();
+  void testPlanClassify();
+  void testPlanFirmwareIdent();
+  void testPlanCompare();
 };
 
 #endif // TYTFIRMWARETEST_HH
