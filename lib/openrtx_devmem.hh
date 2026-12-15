@@ -66,6 +66,8 @@ public:
 
   /** Returns @c true if the area has no used slot. */
   static bool isEmpty(const QByteArray &area);
+  /** Number of used slots (valid magic and CRC). */
+  static unsigned int usedSlots(const QByteArray &area);
 
   /** CRC-CCITT as used by the firmware (polynomial 0x1021, start 0). */
   static uint16_t crc(const uint8_t *data, size_t size);

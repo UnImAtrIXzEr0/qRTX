@@ -74,7 +74,10 @@ protected:
   bool readDeviceMemory(QByteArray &area, QByteArray &templates, const ErrorStack &err);
   /** Before the device memory is replaced: fails if the radio holds saved channels that were
    * not read before (saved on the radio after the last read), so they are not lost unseen. */
-  bool checkDeviceMemoryUnchanged(const QByteArray &newArea);
+  /** Reads the device memory from the radio before writing it. Refuses if it changed since the
+   * last read. Keeps a dated copy of what was on the radio. @c same is set if the radio already
+   * holds @c newArea (nothing to write). */
+  bool checkDeviceMemoryUnchanged(const QByteArray &newArea, bool &same);
   /** Keeps a copy of the device memory as last read or written ("devmem-latest.bin"). */
   void saveDeviceMemorySnapshot(const QByteArray &area);
 

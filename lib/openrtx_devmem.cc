@@ -67,6 +67,18 @@ slotUsed(const uint8_t *rec) {
       == OpenRTXDeviceMemory::crc(rec+4, OpenRTXRTXC::ChannelSize);
 }
 
+unsigned int
+OpenRTXDeviceMemory::usedSlots(const QByteArray &area) {
+  if (area.size() < int(AreaSize))
+    return 0;
+  const uint8_t *ptr = (const uint8_t *)area.constData();
+  unsigned int n = 0;
+  for (unsigned int slot=0; slot<Slots; slot++)
+    if (slotUsed(ptr + slotAddress(slot) - Address))
+      n++;
+  return n;
+}
+
 bool
 OpenRTXDeviceMemory::isEmpty(const QByteArray &area) {
   if (area.size() < int(AreaSize))

@@ -430,6 +430,10 @@ OpenRTXUV390Test::testDeviceMemory() {
   QCOMPARE(uint8_t(area.at(2*162)), uint8_t(0xff));                    // slot 3 empty
   QVERIFY(! OpenRTXDeviceMemory::isEmpty(area));
   QVERIFY(OpenRTXDeviceMemory::isEmpty(QByteArray(OpenRTXDeviceMemory::AreaSize, '\xff')));
+  QCOMPARE(OpenRTXDeviceMemory::usedSlots(area), 2u);
+  QCOMPARE(OpenRTXDeviceMemory::usedSlots(QByteArray(OpenRTXDeviceMemory::AreaSize, '\xff')), 0u);
+  QByteArray broken = area; broken[10] = char(broken[10] ^ 0x01);  // CRC no longer matches
+  QCOMPARE(OpenRTXDeviceMemory::usedSlots(broken), 1u);
 
   // Without the device memory: the codeplug has neither the bank nor the saved-only channel
   Config plain;

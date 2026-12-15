@@ -383,9 +383,14 @@ OpenRTXUV390::upload() {
       return false;
     }
     const QByteArray &area = _codeplug.encodedDeviceMemory();
-    if (! checkDeviceMemoryUnchanged(area))
+    bool same = false;
+    if (! checkDeviceMemoryUnchanged(area, same))
       return false;
-    segments.append({OpenRTXDeviceMemory::Address, area});
+    // Only written if it differs from what is on the radio.
+    if (same)
+      logInfo() << "Channels saved on the radio unchanged, not written.";
+    else
+      segments.append({OpenRTXDeviceMemory::Address, area});
   }
 
   // Message templates, only if they changed since the last read
@@ -462,7 +467,8 @@ OpenRTXUV390::readDeviceMemory(QByteArray &area, QByteArray &templates, const Er
 
 
 bool
-OpenRTXUV390::checkDeviceMemoryUnchanged(const QByteArray &newArea) {
+OpenRTXUV390::checkDeviceMemoryUnchanged(const QByteArray &newArea, bool &same) {
+  same = false;
   emit transferStatus(tr("Checking the channels saved on the radio..."));
   QByteArray current;
   if (! _dev->readRange(current, OpenRTXDeviceMemory::Address, OpenRTXDeviceMemory::AreaSize,
@@ -476,7 +482,26 @@ OpenRTXUV390::checkDeviceMemoryUnchanged(const QByteArray &newArea) {
   if (file.open(QIODevice::ReadOnly))
     known = file.readAll();
 
-  if ((current != newArea) && (current != known) && (! OpenRTXDeviceMemory::isEmpty(current))) {
+  logInfo() << "Channels saved on the radio before writing: "
+            << OpenRTXDeviceMemory::usedSlots(current) << ", last read: "
+            << (known.isEmpty() ? QString("none") : QString::number(OpenRTXDeviceMemory::usedSlots(known)))
+            << ", to write: " << OpenRTXDeviceMemory::usedSlots(newArea) << ".";
+
+  // Keep a dated copy of what the radio holds before it is replaced.
+  if ((current != newArea) && (! OpenRTXDeviceMemory::isEmpty(current))) {
+    QString name = QDir(backupDirectory()).filePath(
+          QString("devmem-before-write-%1.bin")
+          .arg(QDateTime::currentDateTime().toString("yyyyMMdd-HHmmss")));
+    QFile copy(name);
+    if (copy.open(QIODevice::WriteOnly) && (current.size() == copy.write(current)))
+      logInfo() << "Saved the channels on the radio to " << name << ".";
+    else
+      logWarn() << "Cannot save the channels on the radio to " << name << ".";
+  }
+
+  if (current == newArea) {
+    same = true;
+  } else if ((current != known) && (! OpenRTXDeviceMemory::isEmpty(current))) {
     errMsg(_errorStack) << "The channels saved on the radio (memory bank '"
                         << OpenRTXDeviceMemory::bankName() << "') changed since they were "
                            "last read, e.g. by Save Channel on the radio. Nothing was written. "
