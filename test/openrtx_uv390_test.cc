@@ -167,6 +167,7 @@ OpenRTXUV390Test::testRTXCRoundTrip() {
   fmOrig->setRXTone(SelectiveCall(88.5));
   fmOrig->setTXTone(SelectiveCall(123.0));
   fmOrig->setBandwidth(FMChannel::Bandwidth::Wide);
+  original.channelList()->channel(1)->as<M17Channel>()->setMetaText("DB2OE Nordhessen");
 
   OpenRTXUV390Codeplug codeplug;
   codeplug.setRTXC(true);
@@ -214,6 +215,13 @@ OpenRTXUV390Test::testRTXCRoundTrip() {
   QCOMPARE(m17->power(), Channel::Power::Low);
   QVERIFY(nullptr != m17->contact());
   QCOMPARE(m17->contact()->call(), QString("M17-DEU B"));
+  QCOMPARE(m17->metaText(), QString("DB2OE Nordhessen"));
+
+  // Meta text: printable ASCII only, at most 52 characters.
+  M17Channel probe;
+  probe.setMetaText(QString("abc\tdef") + QString(60, 'x'));
+  QCOMPARE(probe.metaText().size(), M17Channel::MetaTextMaxLength);
+  QVERIFY(probe.metaText().startsWith("abcdef"));
 
   DMRChannel *dmr = config.channelList()->channel(2)->as<DMRChannel>();
   QVERIFY(nullptr != dmr);

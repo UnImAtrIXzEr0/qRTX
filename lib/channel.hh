@@ -578,8 +578,13 @@ class M17Channel: public DigitalChannel
   Q_PROPERTY(EncryptionMode encryptionMode READ encryptionMode WRITE setEncryptionMode)
   /** If enabled, positioning data is send along with voice and data. */
   Q_PROPERTY(bool aprs READ aprsEnabled WRITE enableAPRS)
+  /** Text sent along with a transmission (M17 meta text, up to 52 characters). */
+  Q_PROPERTY(QString metaText READ metaText WRITE setMetaText)
 
 public:
+  /** Longest meta text the radio sends. */
+  static constexpr int MetaTextMaxLength = 52;
+
   /** Possible channel modes. */
   enum class Mode {
     Voice, Data, VoiceAndData
@@ -632,6 +637,11 @@ public:
   /** Sets the encryption mode of the channel. */
   void setEncryptionMode(EncryptionMode mode);
 
+  /** Returns the meta text sent with a transmission. */
+  const QString &metaText() const;
+  /** Sets the meta text (printable ASCII, cut to MetaTextMaxLength characters). */
+  void setMetaText(const QString &text);
+
 public:
   YAML::Node serialize(const Context &context, const ErrorStack &err=ErrorStack());
 
@@ -646,6 +656,8 @@ protected:
   bool _gpsEnabled;
   /** Holds the encryption mode for the channel. */
   EncryptionMode _encryptionMode;
+  /** Meta text sent with a transmission. */
+  QString _metaText;
 };
 
 

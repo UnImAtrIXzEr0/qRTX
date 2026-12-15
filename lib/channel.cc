@@ -923,6 +923,7 @@ M17Channel::clear() {
   setContact(nullptr);
   enableAPRS(false);
   setEncryptionMode(EncryptionMode::None);
+  setMetaText(QString());
 }
 
 ConfigItem *
@@ -1016,6 +1017,24 @@ M17Channel::setEncryptionMode(EncryptionMode mode) {
   if (_encryptionMode == mode)
     return;
   _encryptionMode = mode;
+  emit modified(this);
+}
+
+const QString &
+M17Channel::metaText() const {
+  return _metaText;
+}
+
+void
+M17Channel::setMetaText(const QString &text) {
+  QString clean;
+  for (QChar c: text)
+    if ((c.unicode() >= 0x20) && (c.unicode() < 0x7f))
+      clean.append(c);
+  clean = clean.left(MetaTextMaxLength);
+  if (_metaText == clean)
+    return;
+  _metaText = clean;
   emit modified(this);
 }
 

@@ -136,6 +136,13 @@ DeviceSettingsView::DeviceSettingsView(QWidget *parent)
   m17->form()->addRow(QString(), _micFilter);
   m17->form()->addRow(QString(), _sendLocator);
   m17->form()->addRow(QString(), _canRx);
+  _metaText = new QLineEdit();
+  _metaText->setMaxLength(52);
+  _metaText->setPlaceholderText(tr("e.g. Name, QTH (up to 52 characters)"));
+  _metaText->setToolTip(tr("Sent with every M17 transmission. Changes the current channel and "
+                           "the VFO; memory channels keep the meta text of the codeplug."));
+  _metaText->setValidator(new QRegularExpressionValidator(QRegularExpression("[\\x20-\\x7e]{0,52}"), _metaText));
+  m17->form()->addRow(tr("Meta Text"), _metaText);
 
   // Voice and keys
   auto voice = new Card(tr("Voice and Keys"));
@@ -170,7 +177,7 @@ DeviceSettingsView::DeviceSettingsView(QWidget *parent)
     {"battery_icon", "0"}, {"timezone", "0"}, {"gps", "0"}, {"gps_time", "0"}, {"voice", "0"},
     {"phonetic", "0"}, {"macro_latch", "1"}, {"auto_shift", "0"}, {"step", "0"},
     {"tx_timeout", "0"}, {"m17_can_rx", "0"}, {"m17_mic_gain", "0"}, {"m17_mic_filter", "0"},
-    {"m17_send_loc", "0"} };
+    {"m17_send_loc", "0"}, {"meta_text", ""} };
   Settings settings;
   settings.beginGroup("deviceSettings");
   foreach (QString key, settings.childKeys())
@@ -197,6 +204,7 @@ DeviceSettingsView::values() const {
   v["m17_mic_filter"] = _micFilter->isChecked() ? "1" : "0";
   v["m17_send_loc"] = _sendLocator->isChecked() ? "1" : "0";
   v["m17_can_rx"] = _canRx->isChecked() ? "1" : "0";
+  v["meta_text"] = _metaText->text();
   v["voice"] = comboValue(_voice);
   v["phonetic"] = _phonetic->isChecked() ? "1" : "0";
   v["macro_latch"] = _macroLatch->isChecked() ? "1" : "0";
@@ -227,6 +235,7 @@ DeviceSettingsView::setValues(const QMap<QString, QString> &values) {
   _micFilter->setChecked("1" == values.value("m17_mic_filter"));
   _sendLocator->setChecked("1" == values.value("m17_send_loc"));
   _canRx->setChecked("1" == values.value("m17_can_rx"));
+  _metaText->setText(values.value("meta_text"));
   setComboValue(_voice, values.value("voice", "0"));
   _phonetic->setChecked("1" == values.value("phonetic"));
   _macroLatch->setChecked("1" == values.value("macro_latch", "1"));
@@ -391,6 +400,6 @@ DeviceSettingsView::shownKeys() {
   static const QStringList shown = {
     "callsign", "locator", "timezone", "brightness", "standby", "timer", "battery_icon", "step",
     "auto_shift", "tx_timeout", "m17_mic_gain", "m17_mic_filter", "m17_send_loc", "m17_can_rx",
-    "voice", "phonetic", "macro_latch", "gps", "gps_time" };
+    "voice", "phonetic", "macro_latch", "gps", "gps_time", "meta_text" };
   return shown;
 }

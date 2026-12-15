@@ -50,7 +50,7 @@ protected:
   bool findRadio(class USBDeviceDescriptor &port);
 
 protected:
-  QLineEdit *_callsign, *_locator;
+  QLineEdit *_callsign, *_locator, *_metaText;
   QComboBox *_timeZoneBox, *_timer, *_battery, *_step, *_autoShift, *_txTimeout, *_micGain, *_voice;
   QSlider *_brightness, *_standby;
   QLabel *_brightnessValue, *_standbyValue;

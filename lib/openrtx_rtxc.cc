@@ -49,6 +49,7 @@
 #define OPMODE_M17          3
 
 #define M17_DEST_SIZE       10
+#define M17_META_SIZE       53
 #define SQL_LEVEL_DEFAULT   3
 #define SQL_LEVEL_MAX       11
 
@@ -332,6 +333,7 @@ OpenRTXRTXC::encode(const Config *config, QByteArray &container, size_t size, co
         qToLittleEndian<quint16>(contactIndex[dest], cptr+CH_INFO+3);
         writeString(cptr+CH_M17_DEST, dest->call().trimmed().toUpper(), M17_DEST_SIZE);
       }
+      writeString(cptr+CH_M17_META, m17->metaText(), M17_META_SIZE);
     }
 
     cptr[CH_FLAGS] = (bandwidth & 0x03) | (c->rxOnly() ? 0x04 : 0x00) | ((can & 0x0f) << 3);
@@ -465,6 +467,7 @@ OpenRTXRTXC::decode(const uint8_t *data, size_t size, Config *config, const Erro
       m17->setMode(M17Channel::Mode::Voice);
       m17->setEncryptionMode(M17Channel::EncryptionMode::None);
       m17->enableAPRS(1 == cptr[CH_INFO+2]);
+      m17->setMetaText(readString(cptr+CH_M17_META, M17_META_SIZE));
       unsigned int ct = qFromLittleEndian<quint16>(cptr+CH_INFO+3);
       QString dest = readString(cptr+CH_M17_DEST, M17_DEST_SIZE);
       if (contacts.contains(ct) && contacts[ct]->is<M17Contact>()) {

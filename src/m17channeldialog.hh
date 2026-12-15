@@ -41,6 +41,7 @@ private:
   QSpinBox *_access;
   M17ContactSelect *_contact;
   QCheckBox *_aprs;
+  class QLineEdit *_metaText;
 };
 
 #endif // M17CHANNELDIALOG_HH

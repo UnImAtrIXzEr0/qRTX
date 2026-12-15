@@ -1,4 +1,5 @@
 #include "m17channeldialog.hh"
+#include <QLineEdit>
 #include "rxgrouplistdialog.hh"
 #include "channel.hh"
 #include "config.hh"
@@ -49,13 +50,19 @@ M17ChannelDialog::M17ChannelDialog(Config *config, QWidget *parent)
 
   ui->rightForm->addRow(tr("Channel mode"),
                         _mode = new M17ChannelModeSelect());
-  ui->rightForm->addRow(tr("Access number (CAN)"),
+  ui->rightForm->addRow(tr("CAN"),
                         _access = new QSpinBox());
+  _access->setToolTip(tr("Channel access number (0-15)."));
   _access->setRange(0,15);
   ui->rightForm->addRow(tr("Destination"),
                         _contact = new M17ContactSelect(config));
   ui->rightForm->addRow(tr("Send position"),
                         _aprs = new QCheckBox(""));
+  ui->rightForm->addRow(tr("Meta Text"), _metaText = new QLineEdit());
+  _metaText->setMaxLength(M17Channel::MetaTextMaxLength);
+  _metaText->setPlaceholderText(tr("e.g. Name, QTH (up to 52 characters)"));
+  _metaText->setToolTip(tr("Text sent with every transmission on this channel, shown by the "
+                           "receiving radio. Same as Settings > M17 > Meta Text on the radio."));
 
   // M17/FM view: the destination is chosen on the radio from the reflector list (F1 + channel
   // knob), not stored per channel.
@@ -78,6 +85,7 @@ M17ChannelDialog::setChannel(M17Channel *ch) {
   _access->setValue(_channel->accessNumber());
   _contact->setContact(_channel->contact());
   _aprs->setChecked(_channel->aprsEnabled());
+  _metaText->setText(_channel->metaText());
 }
 
 
@@ -87,6 +95,7 @@ M17ChannelDialog::accept() {
   _channel->setAccessNumber(_access->value());
   _channel->setContact(_contact->contact());
   _channel->enableAPRS(_aprs->isChecked());
+  _channel->setMetaText(_metaText->text());
 
   ChannelDialog::accept();
 }
