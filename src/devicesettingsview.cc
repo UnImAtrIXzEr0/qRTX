@@ -14,6 +14,7 @@
 #include <QFormLayout>
 #include <QScrollArea>
 #include <QMessageBox>
+#include <QPushButton>
 #include <QRegularExpressionValidator>
 
 
@@ -206,12 +207,8 @@ DeviceSettingsView::values() const {
 
 void
 DeviceSettingsView::setValues(const QMap<QString, QString> &values) {
-  static const QStringList shown = {
-    "callsign", "locator", "timezone", "brightness", "standby", "timer", "battery_icon", "step",
-    "auto_shift", "tx_timeout", "m17_mic_gain", "m17_mic_filter", "m17_send_loc", "m17_can_rx",
-    "voice", "phonetic", "macro_latch", "gps", "gps_time" };
   for (auto it=values.begin(); it!=values.end(); it++)
-    if (! shown.contains(it.key()))
+    if (! shownKeys().contains(it.key()))
       _other[it.key()] = it.value();
 
   _callsign->setText(values.value("callsign"));
@@ -305,18 +302,57 @@ DeviceSettingsView::writeToRadio() {
   if (! findRadio(port))
     return;
   store();
-  QMap<QString, QString> v = values();
-  // Empty text means "leave as is" on the radio.
-  if (v.value("callsign").isEmpty()) v.remove("callsign");
-  ErrorStack err;
-  bool ok = runJob(this, tr("Writing the radio settings..."), [&](const JobProgress &progress) {
+
+  // The page may show values that were never read from this radio (defaults, the last session,
+  // another radio). So ask the radio what it holds now and change only what differs, after the
+  // user has seen the list.
+  QMap<QString, QString> onRadio; ErrorStack err;
+  bool ok = runJob(this, tr("Reading the radio settings..."), [&](const JobProgress &) {
+    OpenRTXXModemInterface dev(port, err);
+    if (! dev.isOpen())
+      return false;
+    bool res = dev.readSettings(onRadio, err);
+    dev.close();
+    return res;
+  });
+  if (! ok) {
+    QMessageBox::critical(this, tr("Cannot Write Settings"),
+                          tr("The current settings could not be read from the radio, nothing was "
+                             "written.\n\n%1").arg(err.format()));
+    return;
+  }
+
+  QMap<QString, QString> changes = changedValues(values(), onRadio);
+  if (changes.isEmpty()) {
+    emit message(tr("The radio already has these settings, nothing was written."));
+    return;
+  }
+  QStringList lines;
+  for (auto it=changes.begin(); it!=changes.end(); it++)
+    lines.append(tr("%1: %2 \u2192 %3").arg(it.key(), onRadio.value(it.key()).isEmpty()
+                                            ? tr("(empty)") : onRadio.value(it.key()),
+                                            it.value().isEmpty() ? tr("(empty)") : it.value()));
+  QMessageBox confirm(QMessageBox::Question, tr("Write Settings"),
+                      tr("Change %n setting(s) on the radio?", "", changes.size()),
+                      QMessageBox::Cancel, this);
+  confirm.setInformativeText(tr("Setting: on the radio now \u2192 new value\n\n%1\n\nAll other "
+                                "settings of the radio stay as they are.").arg(lines.join("\n")));
+  QPushButton *write = confirm.addButton(tr("Write"), QMessageBox::AcceptRole);
+  confirm.setDefaultButton(write);
+  confirm.exec();
+  if (confirm.clickedButton() != write)
+    return;
+
+  QString failedKey;
+  ok = runJob(this, tr("Writing the radio settings..."), [&](const JobProgress &progress) {
     OpenRTXXModemInterface dev(port, err);
     if (! dev.isOpen())
       return false;
     int i = 0;
-    for (auto it=v.begin(); it!=v.end(); it++, i++) {
-      progress(100*i/v.size(), QString());
+    for (auto it=changes.begin(); it!=changes.end(); it++, i++) {
+      progress(100*i/changes.size(), QString());
       if (! dev.writeSetting(it.key(), it.value(), err)) {
+        failedKey = it.key();
         dev.close();
         return false;
       }
@@ -325,8 +361,36 @@ DeviceSettingsView::writeToRadio() {
     return true;
   });
   if (! ok) {
-    QMessageBox::critical(this, tr("Cannot Write Settings"), err.format());
+    QMessageBox::critical(this, tr("Cannot Write Settings"),
+                          failedKey.isEmpty() ? err.format()
+                          : tr("Writing stopped at '%1'; the settings listed before it were "
+                               "changed, the others were not.\n\n%2").arg(failedKey, err.format()));
     return;
   }
-  emit message(tr("Settings written, the radio uses them right away."));
+  emit message(tr("%n setting(s) written, the radio uses them right away.", "", changes.size()));
+}
+
+QMap<QString, QString>
+DeviceSettingsView::changedValues(const QMap<QString, QString> &page,
+                                  const QMap<QString, QString> &onRadio) {
+  QMap<QString, QString> changes;
+  for (auto it=page.begin(); it!=page.end(); it++) {
+    // Only what the page shows and this firmware knows; an empty callsign means "leave as is".
+    if ((! shownKeys().contains(it.key())) || (! onRadio.contains(it.key())))
+      continue;
+    if (("callsign" == it.key()) && it.value().isEmpty())
+      continue;
+    if (it.value() != onRadio.value(it.key()))
+      changes[it.key()] = it.value();
+  }
+  return changes;
+}
+
+const QStringList &
+DeviceSettingsView::shownKeys() {
+  static const QStringList shown = {
+    "callsign", "locator", "timezone", "brightness", "standby", "timer", "battery_icon", "step",
+    "auto_shift", "tx_timeout", "m17_mic_gain", "m17_mic_filter", "m17_send_loc", "m17_can_rx",
+    "voice", "phonetic", "macro_latch", "gps", "gps_time" };
+  return shown;
 }

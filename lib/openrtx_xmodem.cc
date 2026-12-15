@@ -5,6 +5,7 @@
 #include <QElapsedTimer>
 #include <QtEndian>
 #include <QDateTime>
+#include <QThread>
 #include <atomic>
 
 #define USB_VID 0x0483
@@ -62,6 +63,7 @@ OpenRTXXModemInterface::close() {
     lastClose = QDateTime::currentMSecsSinceEpoch();
   }
   _verified = false;
+  _ident.clear();
   QSerialPort::close();
 }
 
@@ -118,7 +120,42 @@ OpenRTXXModemInterface::verifyRadio(const ErrorStack &err) {
     return false;
   }
   _verified = true;
+  _ident = ident;
   return true;
+}
+
+const QString &
+OpenRTXXModemInterface::ident() const {
+  return _ident;
+}
+
+bool
+OpenRTXXModemInterface::hasCapability(const QString &cap) const {
+  return _ident.split(' ', Qt::SkipEmptyParts).contains(cap);
+}
+
+bool
+OpenRTXXModemInterface::waitForRadio(USBDeviceDescriptor &port, QString &ident, int timeout,
+                                     const std::function<bool()> &cancelled) {
+  QElapsedTimer timer; timer.start();
+  while (timer.elapsed() < timeout) {
+    if (cancelled && cancelled())
+      return false;
+    foreach (const USBDeviceDescriptor &candidate, detect()) {
+      OpenRTXXModemInterface dev(candidate);
+      if (! dev.isOpen())
+        continue;
+      QString id = dev.identify();
+      dev.close();
+      if (Compatibility::Supported == compatibility(id)) {
+        port = candidate;
+        ident = id;
+        return true;
+      }
+    }
+    QThread::msleep(500);
+  }
+  return false;
 }
 
 bool
@@ -453,11 +490,7 @@ OpenRTXXModemInterface::readFlash(QByteArray &image, qint64 size, const Progress
   clear();
 
   // Firmware listing "FULL" sends the security registers in front of the flash.
-  bool full = false;
-  if (secRegs) {
-    QStringList ident = identify().split(' ', Qt::SkipEmptyParts);
-    full = ident.contains("FULL");
-  }
+  bool full = secRegs && hasCapability("FULL");
   qint64 imageSize = size;
   if (full)
     size += SecRegBlockSize;
@@ -494,7 +527,7 @@ OpenRTXXModemInterface::readFirmware(QByteArray &image, uint32_t &address, QStri
     return false;
   clear();
 
-  if (! identify().split(' ', Qt::SkipEmptyParts).contains("FW")) {
+  if (! hasCapability("FW")) {
     errMsg(err) << "The firmware on the radio cannot send its own image (no 'FW' capability). "
                    "Update to a firmware with ORTX-READ-FW first.";
     return false;

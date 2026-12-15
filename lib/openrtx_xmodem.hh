@@ -106,6 +106,17 @@ public:
    * calls this first; on any other device it fails and nothing is sent. The result is kept for
    * this connection. */
   bool verifyRadio(const ErrorStack &err=ErrorStack());
+  /** The identification line verifyRadio() accepted on this connection, empty before that.
+   * Capabilities are taken from this one answer, so a later, lost reply cannot change what is
+   * done with the radio. */
+  const QString &ident() const;
+  /** True if the verified radio lists the capability @c cap (e.g. "RTXC", "FULL", "FW"). */
+  bool hasCapability(const QString &cap) const;
+  /** Waits up to @c timeout ms for a supported radio on USB, e.g. after it restarted at the end
+   * of a transfer. Every port found is asked. @c cancelled is polled between attempts. Blocks,
+   * call it from a worker thread. */
+  static bool waitForRadio(USBDeviceDescriptor &port, QString &ident, int timeout=45000,
+                           const std::function<bool()> &cancelled=nullptr);
   /** True if @c len bytes at @c address lie completely inside the flash areas qRTX may write
    * (TyT/OpenRTX codeplug areas and the former DMR database area, never settings, calibration
    * or device memory). Mirrors the whitelist of the firmware. */
@@ -146,6 +157,8 @@ protected:
 protected:
   /** Set once verifyRadio() succeeded on this connection. */
   bool _verified = false;
+  /** The identification accepted by verifyRadio(). */
+  QString _ident;
   /** True while this instance counts as an open connection. */
   bool _counted = false;
 };

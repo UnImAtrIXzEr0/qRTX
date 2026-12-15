@@ -289,6 +289,20 @@ OpenRTXUV390Test::testLegacyCleanupPlan() {
 
   QByteArray after = flash;
   cleanup.apply(after);
+
+  // Checks around the write: the start of the flash, read again, must be the image the plan was
+  // made from; afterwards the codeplug must be unchanged and the planned ranges erased.
+  uint32_t keep = cleanup.codeplugEnd();
+  QVERIFY((keep >= 0x110000 + rtxcLen) && (keep < 0x150000) && (0 == (keep % 0x1000)));
+  QVERIFY(cleanup.matchesBefore(flash, flash.left(keep)));
+  QVERIFY(! cleanup.matchesBefore(flash, flash.left(keep-1)));
+  QByteArray other = flash.left(keep);
+  other[0x110000 + 40] = char(other.at(0x110000 + 40) ^ 0x01);     // another codeplug
+  QVERIFY(! cleanup.matchesBefore(flash, other));
+  QVERIFY(cleanup.matchesAfter(flash, after.left(keep)));
+  QVERIFY(! cleanup.matchesAfter(flash, flash.left(keep)));          // nothing erased
+  QVERIFY(! cleanup.matchesAfter(flash, other));                     // codeplug damaged
+  QVERIFY(! OpenRTXCleanup().matchesBefore(flash, flash));           // no plan
   // RTXC kept, untouched areas kept, leftovers gone
   QCOMPARE(after.mid(0x110000, rtxcLen), flash.mid(0x110000, rtxcLen));
   QCOMPARE(uint8_t(after.at(0x0100)), uint8_t(0x55));

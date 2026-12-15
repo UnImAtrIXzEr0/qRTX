@@ -61,6 +61,9 @@ protected:
   bool download();
   /** Encodes and writes the codeplug. */
   bool upload();
+  /** Waits for the radio to restart after a write, reads the written areas back and compares
+   * them. */
+  bool verifyUpload(const QList<OpenRTXXModemInterface::Segment> &segments);
   /** Loads the codeplug regions from the latest backup, if there is one. */
   bool loadLatestBackup();
 

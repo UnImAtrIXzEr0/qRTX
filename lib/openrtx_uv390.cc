@@ -8,6 +8,7 @@
 #include <QFile>
 #include <QDateTime>
 #include <QStandardPaths>
+#include <QThread>
 
 RadioLimits *OpenRTXUV390::_limits = nullptr;
 
@@ -302,8 +303,11 @@ OpenRTXUV390::upload() {
 
   // Firmware with an RTXC reader gets the native OpenRTX codeplug in the former TyT channel
   // area. Older firmware keeps reading the TyT codeplug.
-  QStringList caps = _dev->identify().split(' ', Qt::SkipEmptyParts);
-  bool rtxc = caps.contains("RTXC");
+  // The format follows the one identification that was checked: a later reply that got lost must
+  // not turn an RTXC write into a TyT write.
+  if (! _dev->verifyRadio(_errorStack))
+    return false;
+  bool rtxc = _dev->hasCapability("RTXC");
   _codeplug.setRTXC(rtxc);
 
   if (rtxc) {
@@ -338,11 +342,53 @@ OpenRTXUV390::upload() {
     segments.append({el.address(), el.data()});
   }
 
-  if (! _dev->writeFlash(segments, [this](int p) { emit uploadProgress(p); }, 120000,
+  // Writing takes the first 60% of the progress, reading back the rest.
+  if (! _dev->writeFlash(segments, [this](int p) { emit uploadProgress(p*60/100); }, 120000,
                          _errorStack)) {
     errMsg(_errorStack) << "Cannot write codeplug to the radio.";
     return false;
   }
+  _dev->close();
 
+  return verifyUpload(segments);
+}
+
+bool
+OpenRTXUV390::verifyUpload(const QList<OpenRTXXModemInterface::Segment> &segments) {
+  // The radio confirms each block it received, not that the flash holds it. It restarts after
+  // the transfer: wait for it, read the codeplug area back and compare.
+  qint64 end = 0;
+  for (const OpenRTXXModemInterface::Segment &seg: segments)
+    end = qMax(end, qint64(seg.first) + seg.second.size());
+
+  // Give the radio time to leave the bus before looking for it again.
+  QThread::msleep(1500);
+  USBDeviceDescriptor port; QString ident;
+  if (! OpenRTXXModemInterface::waitForRadio(port, ident)) {
+    errMsg(_errorStack) << "The codeplug was sent, but the radio did not come back to check it. "
+                           "Read the codeplug from the radio to see what it holds.";
+    return false;
+  }
+  OpenRTXXModemInterface dev(port, _errorStack);
+  QByteArray image;
+  if ((! dev.isOpen())
+      || (! dev.readFlash(image, end, [this](int p) { emit uploadProgress(60 + p*40/100); },
+                          30000, _errorStack))) {
+    errMsg(_errorStack) << "The codeplug was sent, but could not be read back to check it. "
+                           "Read the codeplug from the radio to see what it holds.";
+    return false;
+  }
+  dev.close();
+
+  for (const OpenRTXXModemInterface::Segment &seg: segments) {
+    if (image.mid(seg.first, seg.second.size()) != seg.second) {
+      errMsg(_errorStack) << "The radio does not hold the codeplug that was written (difference "
+                             "in the area at 0x" << QString::number(seg.first, 16)
+                          << "). Write it again; if that fails too, the flash memory of the radio "
+                             "may be faulty.";
+      return false;
+    }
+  }
+  logInfo() << "Read the codeplug back from the radio, it matches.";
   return true;
 }

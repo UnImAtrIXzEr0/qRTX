@@ -35,17 +35,19 @@ waitForRadio(QWidget *parent, USBDeviceDescriptor &port, QString &ident) {
   while (timer.elapsed() < 45000) {
     if (wait.wasCanceled())
       return false;
-    QList<USBDeviceDescriptor> ports = OpenRTXXModemInterface::detect();
-    if (! ports.isEmpty()) {
+    // Ask every port: another device with the same USB ID must not be taken for the radio.
+    foreach (const USBDeviceDescriptor &candidate, OpenRTXXModemInterface::detect()) {
       ErrorStack err;
-      OpenRTXXModemInterface dev(ports.first(), err);
-      if (dev.isOpen()) {
-        ident = dev.identify();
-        dev.close();
-        if (! ident.isEmpty()) {
-          port = ports.first();
-          return true;
-        }
+      OpenRTXXModemInterface dev(candidate, err);
+      if (! dev.isOpen())
+        continue;
+      QString id = dev.identify();
+      dev.close();
+      if (OpenRTXXModemInterface::Compatibility::Supported
+          == OpenRTXXModemInterface::compatibility(id)) {
+        port = candidate;
+        ident = id;
+        return true;
       }
     }
     for (int i=0; i<50; i++) {
@@ -65,7 +67,8 @@ LegacyCleanupDialog::run(QWidget *parent) {
            "1. qRTX reads and saves a full device backup (16 MB and calibration). This takes a few "
            "minutes.\n"
            "2. You see what will be removed and confirm by typing %1.\n"
-           "3. qRTX overwrites these areas, the radio restarts.\n\n"
+           "3. qRTX checks that the same radio is still connected, overwrites these areas "
+           "and checks the result. The radio restarts a few times.\n\n"
            "The OpenRTX codeplug, the channels saved on the radio, the OpenRTX settings, the "
            "calibration and the firmware are not touched. Switch the radio on normally, connect it over USB and do not transmit.")
         .arg(ConfirmWord), QMessageBox::Ok | QMessageBox::Cancel))
@@ -143,10 +146,44 @@ LegacyCleanupDialog::run(QWidget *parent) {
   if (QDialog::Accepted != preview.exec())
     return;
 
-  // 4. The radio restarts after the backup: wait for it, then write.
+  // 4. The radio restarts after the backup. Before anything is written, read the start of the
+  // flash again: it must be the same radio (calibration) holding the same codeplug the plan was
+  // made from, not another radio or one that changed in between.
   if (! waitForRadio(parent, port, ident)) {
     QMessageBox::warning(parent, tr("Radio Not Found"),
                          tr("The radio did not come back after the backup. Nothing was changed."));
+    return;
+  }
+  QByteArray again, secRegsAgain;
+  auto readStart = [&](QByteArray &image, QByteArray &regs) {
+    return [&](const JobProgress &progress) {
+      OpenRTXXModemInterface dev(port, err);
+      if (! dev.isOpen())
+        return false;
+      bool res = dev.readFlash(image, plan.codeplugEnd(),
+                               [&progress](int p) { progress(p, QString()); }, 30000, err, &regs);
+      dev.close();
+      return res;
+    };
+  };
+  if (! runJob(parent, tr("Checking the radio..."), readStart(again, secRegsAgain))) {
+    QMessageBox::critical(parent, tr("Clean-Up Not Started"),
+                          tr("The radio could not be checked before writing. Nothing was changed.\n\n%1")
+                          .arg(err.format()));
+    return;
+  }
+  if (secRegs.isEmpty() || (secRegs != secRegsAgain) || (! plan.matchesBefore(flash, again))) {
+    QMessageBox::critical(parent, tr("Clean-Up Not Started"),
+                          tr("The radio connected now is not the one the backup was read from, or "
+                             "its content changed since. Nothing was changed. Connect only the "
+                             "radio to clean up and start again."));
+    return;
+  }
+
+  // 5. Write.
+  if (! waitForRadio(parent, port, ident)) {
+    QMessageBox::warning(parent, tr("Radio Not Found"),
+                         tr("The radio did not come back after the check. Nothing was changed."));
     return;
   }
   QList<OpenRTXXModemInterface::Segment> segments;
@@ -165,6 +202,26 @@ LegacyCleanupDialog::run(QWidget *parent) {
                           tr("Writing to the radio failed. The areas being written may be partly "
                              "erased; the OpenRTX codeplug and settings are not affected. The "
                              "full device backup is\n%1\n\n%2").arg(backupFile, err.format()));
+    return;
+  }
+
+  // 6. Read the start of the flash once more: the OpenRTX codeplug must be unchanged.
+  QByteArray after, secRegsAfter;
+  if ((! waitForRadio(parent, port, ident))
+      || (! runJob(parent, tr("Checking the result..."), readStart(after, secRegsAfter)))) {
+    QMessageBox::warning(parent, tr("Clean-Up Not Checked"),
+                         tr("The legacy data were removed, but the radio could not be read "
+                            "afterwards to check the result. Read the codeplug from the radio to "
+                            "see that it is complete. The full device backup from before is\n%1")
+                         .arg(backupFile));
+    return;
+  }
+  if (! plan.matchesAfter(flash, after)) {
+    QMessageBox::critical(parent, tr("Clean-Up Check Failed"),
+                          tr("After the clean-up the radio does not hold what was expected: the "
+                             "OpenRTX codeplug changed or data were not erased. Read the codeplug "
+                             "from the radio and write it again if channels are missing. The full "
+                             "device backup from before is\n%1").arg(backupFile));
     return;
   }
 

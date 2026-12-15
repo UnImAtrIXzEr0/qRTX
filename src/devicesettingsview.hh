@@ -4,6 +4,7 @@
 #include <QWidget>
 #include <QMap>
 #include <QHash>
+#include <QStringList>
 
 class QLineEdit;
 class QComboBox;
@@ -14,7 +15,8 @@ class QLabel;
 /** Settings of the radio itself (callsign, display, radio, M17, voice, GPS). They are not part
  * of the codeplug: the radio reads and changes them over USB ("ORTX-GET", "ORTX-SET", firmware
  * capability "SET"), the values take effect immediately. The last values are kept between
- * sessions, so the page can be prepared without a radio. */
+ * sessions, so the page can be prepared without a radio. Writing reads the radio first and
+ * changes only the settings that differ, after the user confirmed the list. */
 class DeviceSettingsView: public QWidget
 {
   Q_OBJECT
@@ -25,6 +27,14 @@ public:
   /** Current values of the page, keyed as the firmware names them. */
   QMap<QString, QString> values() const;
   void setValues(const QMap<QString, QString> &values);
+
+  /** The settings to send: those the page shows whose value differs from what the radio holds
+   * now. Settings the page does not show, settings this firmware does not know and an empty
+   * callsign are never sent. */
+  static QMap<QString, QString> changedValues(const QMap<QString, QString> &page,
+                                              const QMap<QString, QString> &onRadio);
+  /** Keys of the settings the page shows. */
+  static const QStringList &shownKeys();
 
 public slots:
   void readFromRadio();

@@ -1,6 +1,7 @@
 #include "openrtx_cleanup.hh"
 #include "openrtx_rtxc.hh"
 #include <QtEndian>
+#include <cstring>
 
 /* Areas of the SPI flash the firmware accepts for writing (segment whitelist, OpenRTX
  * backup.c) and what the TyT firmware kept there. */
@@ -15,6 +16,7 @@ bool
 OpenRTXCleanup::plan(const QByteArray &flash, const ErrorStack &err) {
   _areas.clear();
   _ranges.clear();
+  _codeplugEnd = 0;
 
   if (FlashSize != uint32_t(flash.size())) {
     errMsg(err) << "Expected a complete flash image of 16 MB, got " << flash.size() << " bytes.";
@@ -32,6 +34,7 @@ OpenRTXCleanup::plan(const QByteArray &flash, const ErrorStack &err) {
   uint32_t rtxcEnd = TyTChannelStart + OpenRTXRTXC::ContainerHeaderSize
       + qFromLittleEndian<quint32>(rtxc+8);
   rtxcEnd = ((rtxcEnd + SectorSize - 1) / SectorSize) * SectorSize;
+  _codeplugEnd = rtxcEnd;
 
   struct { const char *name; uint32_t start, end; } areas[] = {
     { "TyT codeplug (settings, contacts, zones, scan lists)", TyTCodeplugStart, TyTCodeplugEnd },
@@ -101,4 +104,31 @@ void
 OpenRTXCleanup::apply(QByteArray &flash) const {
   foreach (const Range &r, _ranges)
     memset(flash.data()+r.first, 0xff, r.second);
+}
+
+uint32_t
+OpenRTXCleanup::codeplugEnd() const {
+  return _codeplugEnd;
+}
+
+bool
+OpenRTXCleanup::matchesBefore(const QByteArray &before, const QByteArray &again) const {
+  if ((0 == _codeplugEnd) || (uint32_t(before.size()) < _codeplugEnd)
+      || (uint32_t(again.size()) < _codeplugEnd))
+    return false;
+  return 0 == memcmp(before.constData(), again.constData(), _codeplugEnd);
+}
+
+bool
+OpenRTXCleanup::matchesAfter(const QByteArray &before, const QByteArray &after) const {
+  if ((0 == _codeplugEnd) || (uint32_t(before.size()) < _codeplugEnd)
+      || (uint32_t(after.size()) < _codeplugEnd))
+    return false;
+  QByteArray expected = before.left(_codeplugEnd);
+  foreach (const Range &r, _ranges) {
+    if (r.first >= _codeplugEnd)
+      continue;
+    memset(expected.data()+r.first, 0xff, qMin(r.second, _codeplugEnd - r.first));
+  }
+  return 0 == memcmp(expected.constData(), after.constData(), _codeplugEnd);
 }

@@ -55,6 +55,15 @@ public:
   const QList<Range> &ranges() const;
   /** Total number of bytes to overwrite. */
   uint32_t total() const;
+  /** End (exclusive, 4 kB aligned) of the OpenRTX codeplug the plan keeps; the flash up to here
+   * is what is compared before and after the clean-up. 0 without a plan. */
+  uint32_t codeplugEnd() const;
+  /** Checks that the start of a flash image read again (at least up to codeplugEnd()) still is
+   * the one the plan was made from: same OpenRTX codeplug, same content everywhere else. */
+  bool matchesBefore(const QByteArray &before, const QByteArray &again) const;
+  /** Checks the start of a flash image read after the clean-up: the OpenRTX codeplug is
+   * unchanged and the planned ranges below codeplugEnd() are erased. */
+  bool matchesAfter(const QByteArray &before, const QByteArray &after) const;
 
   /** Applies the plan to a flash image (sets the ranges to 0xFF), e.g. to check the result. */
   void apply(QByteArray &flash) const;
@@ -66,6 +75,7 @@ protected:
 protected:
   QList<Area> _areas;
   QList<Range> _ranges;
+  uint32_t _codeplugEnd = 0;
 };
 
 #endif // OPENRTX_CLEANUP_HH
