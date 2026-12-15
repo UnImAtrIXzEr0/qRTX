@@ -9,6 +9,7 @@
 #define RADIO_HH
 
 #include <QThread>
+#include <QMutex>
 #include "radioinfo.hh"
 #include "radiointerface.hh"
 #include "codeplug.hh"
@@ -125,11 +126,23 @@ signals:
    * the codeplug...", "Waiting for the radio to restart..."). */
   void transferStatus(const QString &text);
 
+public:
+  /** The last text sent with transferStatus(). A dialog opened after the transfer started
+   * (the transfer runs in its own thread) shows it instead of missing the first step. */
+  QString lastTransferStatus() const;
+  /** Percentage of the last download or upload progress, -1 if none yet. */
+  int lastTransferProgress() const;
+
 protected:
   /** The current state/task. */
   Status _task;
   /** The error stack. */
   ErrorStack _errorStack;
+
+private:
+  mutable QMutex _statusLock;
+  QString _lastStatus;
+  int _lastProgress = -1;
 };
 
 #endif // RADIO_HH

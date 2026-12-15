@@ -263,6 +263,7 @@ OpenRTXUV390::download() {
       errMsg(_errorStack) << "Cannot save the full device backup in " << backupDirectory() << ".";
       return false;
     }
+    setProperty("deviceBackupFile", name);
     logInfo() << "Saved full device backup to " << name << (secRegs.isEmpty()
                  ? " (firmware cannot read the calibration, flash only)." : ".");
   }

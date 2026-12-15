@@ -39,6 +39,13 @@ RadioTransferDialog::RadioTransferDialog(const QString &title, Radio *radio, QWi
     connect(radio, &Radio::downloadProgress, this, &RadioTransferDialog::onProgress);
     connect(radio, &Radio::uploadProgress, this, &RadioTransferDialog::onProgress);
     connect(radio, &Radio::transferStatus, this, &RadioTransferDialog::onStatus);
+    // The transfer starts before this dialog: show the step and progress it has reached.
+    QString status = radio->lastTransferStatus();
+    if (! status.isEmpty())
+      onStatus(status);
+    int percent = radio->lastTransferProgress();
+    if (percent >= 0)
+      onProgress(percent);
   }
 }
 

@@ -782,6 +782,12 @@ Application::fullDeviceBackup() {
                          .filePath("openrtx-uv390-backups")));
 
   QMetaObject::invokeMethod(radio, "setFullBackup", Qt::DirectConnection, Q_ARG(bool, true));
+  radio->setProperty("qrtxFullBackup", true);
+  // Same end as a normal read: close the transfer dialog, show the codeplug or the error.
+  // Without these the dialog stayed open and the main window disabled after the backup.
+  connect(radio, SIGNAL(downloadError(Radio *)), this, SLOT(onCodeplugDownloadError(Radio *)));
+  connect(radio, SIGNAL(downloadFinished(Radio *, Codeplug *)),
+          this, SLOT(onCodeplugDownloaded(Radio *, Codeplug *)));
   TransferFlags flags; flags.setBlocking(false);
   ErrorStack err;
   if (radio->startDownload(flags, err)) {
@@ -830,6 +836,14 @@ Application::onCodeplugDownloaded(Radio *radio, Codeplug *codeplug) {
   }
 
   _mainWindow->setEnabled(true);
+
+  if (radio->property("qrtxFullBackup").toBool()) {
+    QString file = radio->property("deviceBackupFile").toString();
+    QMessageBox::information(
+          _mainWindow, tr("Full Device Backup"),
+          tr("The full device backup is complete and saved as\n%1\n\nThe codeplug read with it "
+             "is shown.").arg(QDir::toNativeSeparators(file)));
+  }
 
   if (radio->wait(250))
     radio->deleteLater();

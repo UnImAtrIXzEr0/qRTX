@@ -41,7 +41,29 @@
 Radio::Radio(QObject *parent)
   : QThread(parent), _task(StatusIdle)
 {
-  // pass...
+  // Remember the state of the transfer, the signals come from the transfer thread.
+  connect(this, &Radio::transferStatus, this, [this](const QString &text) {
+    QMutexLocker lock(&_statusLock); _lastStatus = text; }, Qt::DirectConnection);
+  auto progress = [this](int percent) {
+    QMutexLocker lock(&_statusLock); _lastProgress = percent; };
+  connect(this, &Radio::downloadProgress, this, progress, Qt::DirectConnection);
+  connect(this, &Radio::uploadProgress, this, progress, Qt::DirectConnection);
+  auto reset = [this]() {
+    QMutexLocker lock(&_statusLock); _lastStatus.clear(); _lastProgress = -1; };
+  connect(this, &Radio::downloadStarted, this, reset, Qt::DirectConnection);
+  connect(this, &Radio::uploadStarted, this, reset, Qt::DirectConnection);
+}
+
+QString
+Radio::lastTransferStatus() const {
+  QMutexLocker lock(&_statusLock);
+  return _lastStatus;
+}
+
+int
+Radio::lastTransferProgress() const {
+  QMutexLocker lock(&_statusLock);
+  return _lastProgress;
 }
 
 Radio::~Radio() {
