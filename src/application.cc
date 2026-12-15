@@ -1165,7 +1165,7 @@ Application::showAbout() {
       "<p>Before writing to a radio for the first time, create a full device backup "
       "(<i>Radio &gt; Full Device Backup</i>).</p>"
       "<p><b>DB2OE edition</b> maintained by Dennis, DB2OE<br/>"
-      "<a href=\"https://github.com/UnImAtrIXzEr0/qdmr\">github.com/UnImAtrIXzEr0/qdmr</a> "
+      "<a href=\"https://github.com/UnImAtrIXzEr0/qRTX\">github.com/UnImAtrIXzEr0/qRTX</a> "
       "&middot; Firmware: "
       "<a href=\"https://github.com/UnImAtrIXzEr0/OpenRTX\">github.com/UnImAtrIXzEr0/OpenRTX</a></p>")
       .arg(version));

@@ -94,7 +94,7 @@ applications that want to make use of libdmrconf.
 
 %files
 %license LICENSE
-%doc README.md
+%doc README.md README.qdmr.md
 %{_bindir}/dmrconf
 %{_bindir}/qdmr
 %{_udevrulesdir}/99-qdmr.rules
