@@ -22,6 +22,12 @@ with qRTX [here](https://github.com/UnImAtrIXzEr0/qRTX/issues), not to the qdmr 
 | Radio | Firmware | Status |
 | --- | --- | --- |
 | TYT MD-UV380 / MD-UV390, Retevis RT3S (MD-UV3x0) | OpenRTX, DB2OE edition | supported, tested on hardware |
+| Baofeng DM-1701 / Retevis RT84 | OpenRTX, DB2OE edition | **untested**: support is new, a first hardware test is under way |
+
+qRTX and the firmware changes are developed mainly on the MD-UV3x0. The firmware is also built for
+other radios, see the
+[firmware test status](https://github.com/UnImAtrIXzEr0/openrtx-releases#supported-radios);
+qRTX does not support those.
 
 qRTX checks the radio before every transfer. Other radios, the vendor firmware and other OpenRTX
 builds are detected and **never written**. The DMR radios of qdmr are not offered in qRTX; use
@@ -71,17 +77,21 @@ up. Demo of the firmware itself: see
 
 ## Download and guides
 
-Ready-to-run packages (Linux AppImage, Windows zip) are published as pre-releases named
-`qrtx-test-<date>-<commit>` in
-[openrtx-releases](https://github.com/UnImAtrIXzEr0/openrtx-releases/releases). They are built
-automatically from `main` of this repository and are not tested on a radio before publishing.
+qRTX and the firmware are separate projects that belong together. Their ready-to-run packages are
+published in one shared releases repository,
+[UnImAtrIXzEr0/openrtx-releases](https://github.com/UnImAtrIXzEr0/openrtx-releases/releases):
+qRTX as pre-releases named `qrtx-test-<date>-<commit>` (Linux AppImage, Windows zip), built
+automatically from `main` of this repository and not tested on a radio before publishing.
 
-Guides (in the releases repository):
+qRTX guides (in this repository):
 
-- [Installing qRTX](https://github.com/UnImAtrIXzEr0/openrtx-releases/blob/main/docs/install-qrtx.md)
+- [Installing qRTX](doc/guide/install.md): Linux and Windows, USB access.
+- [Updating the firmware with qRTX](doc/guide/firmware-update.md): download, check and write firmware.
+- [Backup and restore](doc/guide/backup-and-restore.md): codeplug, saved channels, full device backup, calibration.
+
+Firmware guides (in the releases repository):
+
 - [First installation of the firmware](https://github.com/UnImAtrIXzEr0/openrtx-releases/blob/main/docs/first-installation.md)
-- [Updating the firmware with qRTX](https://github.com/UnImAtrIXzEr0/openrtx-releases/blob/main/docs/update-with-qrtx.md)
-- [Backup and restore](https://github.com/UnImAtrIXzEr0/openrtx-releases/blob/main/docs/backup-and-restore.md)
 - [Bootloader mode](https://github.com/UnImAtrIXzEr0/openrtx-releases/blob/main/docs/bootloader-mode.md)
 - [Troubleshooting](https://github.com/UnImAtrIXzEr0/openrtx-releases/blob/main/docs/troubleshooting.md)
 
