@@ -121,6 +121,9 @@ signals:
 	void uploadError(Radio *radio);
   /** Gets emitted once the codeplug upload has been completed successfully. */
 	void uploadComplete(Radio *radio);
+  /** Gets emitted when a transfer enters a new step, with a text for the user (e.g. "Writing
+   * the codeplug...", "Waiting for the radio to restart..."). */
+  void transferStatus(const QString &text);
 
 protected:
   /** The current state/task. */

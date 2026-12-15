@@ -54,11 +54,15 @@ runJob(QWidget *parent, const QString &title, std::function<bool(const JobProgre
   progress.setMinimumDuration(0);
   progress.setAutoClose(false);
   progress.setValue(0);
-  JobProgress report = [&progress](int percent, const QString &text) {
-    QMetaObject::invokeMethod(&progress, [&progress, percent, text]() {
+  // Every job talks to the radio: say clearly that it must stay connected.
+  const QString warning = "\n\n" + QObject::tr("Do not disconnect or switch off the radio until "
+                                                 "this window closes.");
+  progress.setLabelText(title + warning);
+  JobProgress report = [&progress, warning](int percent, const QString &text) {
+    QMetaObject::invokeMethod(&progress, [&progress, percent, text, warning]() {
       progress.setValue(percent);
       if (! text.isEmpty())
-        progress.setLabelText(text);
+        progress.setLabelText(text + warning);
     }, Qt::QueuedConnection);
   };
   QFuture<bool> future = QtConcurrent::run([job, report]() { return job(report); });

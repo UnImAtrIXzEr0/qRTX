@@ -214,6 +214,8 @@ OpenRTXUV390::download() {
   QByteArray image, secRegs;
   bool full = _fullBackup;
   _fullBackup = false;
+  emit transferStatus(full ? tr("Reading the complete flash memory and the calibration...")
+                           : tr("Reading the codeplug from the radio..."));
   if (! _dev->readFlash(image, full ? FlashSize : ReadSize,
                         [this](int p) { emit downloadProgress(p); },
                         120000, _errorStack, &secRegs)) {
@@ -342,6 +344,7 @@ OpenRTXUV390::upload() {
     segments.append({el.address(), el.data()});
   }
 
+  emit transferStatus(tr("Writing the codeplug to the radio..."));
   // Writing takes the first 60% of the progress, reading back the rest.
   if (! _dev->writeFlash(segments, [this](int p) { emit uploadProgress(p*60/100); }, 120000,
                          _errorStack)) {
@@ -362,6 +365,7 @@ OpenRTXUV390::verifyUpload(const QList<OpenRTXXModemInterface::Segment> &segment
     end = qMax(end, qint64(seg.first) + seg.second.size());
 
   // Give the radio time to leave the bus before looking for it again.
+  emit transferStatus(tr("The radio restarts. Waiting for it to come back..."));
   QThread::msleep(1500);
   USBDeviceDescriptor port; QString ident;
   if (! OpenRTXXModemInterface::waitForRadio(port, ident)) {
@@ -369,6 +373,7 @@ OpenRTXUV390::verifyUpload(const QList<OpenRTXXModemInterface::Segment> &segment
                            "Read the codeplug from the radio to see what it holds.";
     return false;
   }
+  emit transferStatus(tr("Reading the codeplug back to check it..."));
   OpenRTXXModemInterface dev(port, _errorStack);
   QByteArray image;
   if ((! dev.isOpen())

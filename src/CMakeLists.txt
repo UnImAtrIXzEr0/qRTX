@@ -25,6 +25,7 @@ qt6_add_executable(qdmr WIN32
   legacycleanupdialog.cc legacycleanupdialog.hh
   qrtxui.cc qrtxui.hh devicesettingsview.cc devicesettingsview.hh
   testreportdialog.cc testreportdialog.hh
+  radiotransferdialog.cc radiotransferdialog.hh
   reflectordirectory.cc reflectordirectory.hh channelgeneratordialog.cc channelgeneratordialog.hh
   settings.cc settings.hh settingsdialog.ui
   dmrcontactdialog.cc dmrcontactdialog.hh dmrcontactdialog.ui

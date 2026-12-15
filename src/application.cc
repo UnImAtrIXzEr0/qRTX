@@ -30,6 +30,7 @@
 #include "mainwindow.hh"
 #include "radio.hh"
 #include "openrtx_xmodem.hh"
+#include "radiotransferdialog.hh"
 #include "radioidrepeatersource.hh"
 #include "radiolimits.hh"
 #include "radioselectiondialog.hh"
@@ -658,6 +659,7 @@ Application::downloadCodeplug() {
     _mainWindow->setEnabled(false);
     auto progress = _mainWindow->findChild<TaskProgressListView *>("progress");
     progress->addTask(new RadioTransferTaskProgress(tr("Read codeplug"), radio));
+    showTransferDialog(tr("Read codeplug"), radio);
   } else {
     ErrorMessageView(err).exec();
   }
@@ -705,6 +707,7 @@ Application::fullDeviceBackup() {
     _mainWindow->setEnabled(false);
     auto progress = _mainWindow->findChild<TaskProgressListView *>("progress");
     progress->addTask(new RadioTransferTaskProgress(tr("Full device backup"), radio));
+    showTransferDialog(tr("Full device backup"), radio);
   } else {
     ErrorMessageView(err).exec();
   }
@@ -712,6 +715,7 @@ Application::fullDeviceBackup() {
 
 void
 Application::onCodeplugDownloadError(Radio *radio) {
+  closeTransferDialog();
   _mainWindow->statusBar()->showMessage(tr("Read error"));
   ErrorMessageView(radio->errorStack()).exec();
   _mainWindow->setEnabled(true);
@@ -725,6 +729,7 @@ Application::onCodeplugDownloadError(Radio *radio) {
 
 void
 Application::onCodeplugDownloaded(Radio *radio, Codeplug *codeplug) {
+  closeTransferDialog();
   _config->clear();
   _mainWindow->setWindowModified(false);
 
@@ -784,6 +789,7 @@ Application::uploadCodeplug() {
     _mainWindow->setEnabled(false);
     auto progress = _mainWindow->findChild<TaskProgressListView *>("progress");
     progress->addTask(new RadioTransferTaskProgress(tr("Write codeplug"), radio));
+    showTransferDialog(tr("Write codeplug"), radio);
   } else {
     ErrorMessageView(err).exec();
   }
@@ -918,6 +924,7 @@ Application::uploadSatellites() {
 
 void
 Application::onCodeplugUploadError(Radio *radio) {
+  closeTransferDialog();
   _mainWindow->statusBar()->showMessage(tr("Write error"));
   ErrorMessageView(radio->errorStack()).exec();
   _mainWindow->setEnabled(true);
@@ -929,6 +936,7 @@ Application::onCodeplugUploadError(Radio *radio) {
 
 void
 Application::onCodeplugUploaded(Radio *radio) {
+  closeTransferDialog();
   _mainWindow->statusBar()->showMessage(tr("Write complete"));
   _mainWindow->setEnabled(true);
 
@@ -1165,4 +1173,18 @@ Application::onPaletteChanged(const QPalette &palette) {
   QIcon::setThemeName("light");
 }
 
+void
+Application::showTransferDialog(const QString &title, Radio *radio) {
+  closeTransferDialog();
+  // No parent: the main window is disabled during the transfer, the dialog must stay usable to
+  // look at. The dialog filter centres it over the main window.
+  _transferDialog = new RadioTransferDialog(title, radio);
+  _transferDialog->show();
+}
 
+void
+Application::closeTransferDialog() {
+  if (_transferDialog)
+    _transferDialog->finish();
+  _transferDialog = nullptr;
+}
