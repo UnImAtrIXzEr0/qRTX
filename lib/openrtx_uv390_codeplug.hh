@@ -53,6 +53,17 @@ public:
   void setRTXC(bool enable);
   /** Returns @c true if @c encode() writes a native OpenRTX codeplug. */
   bool rtxcEnabled() const;
+  /** Sets the device memory area as read from the radio (see @c OpenRTXDeviceMemory). If set,
+   * @c decode() adds the memory bank "Device Memory". An empty array means not read. */
+  void setDeviceMemory(const QByteArray &area);
+  /** The device memory area as read from the radio, empty if not read. */
+  const QByteArray &deviceMemory() const;
+  /** Returns @c true if the last @c encode() produced a device memory area to write: the
+   * configuration has the bank "Device Memory". */
+  bool writesDeviceMemory() const;
+  /** The device memory area produced by the last @c encode(). */
+  const QByteArray &encodedDeviceMemory() const;
+
   bool index(Config *config, Context &ctx, const ErrorStack &err=ErrorStack()) const override;
 
   bool encodeContacts(const Flags &flags, Context &ctx, const ErrorStack &err=ErrorStack()) override;
@@ -77,6 +88,10 @@ protected:
 protected:
   /** If @c true, encode a native OpenRTX codeplug. */
   bool _rtxc;
+  /** Device memory area read from the radio. */
+  QByteArray _deviceMemory;
+  /** Device memory area to write, produced by @c encode(). */
+  QByteArray _encodedDeviceMemory;
 };
 
 #endif // OPENRTX_UV390_CODEPLUG_HH

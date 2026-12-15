@@ -1,5 +1,6 @@
 #include "openrtx_uv390.hh"
 #include "openrtx_rtxc.hh"
+#include "openrtx_devmem.hh"
 #include <QtEndian>
 #include "uv390_limits.hh"
 #include "config.hh"
@@ -265,6 +266,28 @@ OpenRTXUV390::download() {
                  ? " (firmware cannot read the calibration, flash only)." : ".");
   }
 
+  // Channels saved on the radio (device memory): part of a full read, otherwise read on their
+  // own. Without them the codeplug is still complete, the device memory is then left alone.
+  _codeplug.setDeviceMemory(QByteArray());
+  if (image.size() >= qint64(OpenRTXDeviceMemory::Address + OpenRTXDeviceMemory::AreaSize)) {
+    QByteArray area = image.mid(OpenRTXDeviceMemory::Address, OpenRTXDeviceMemory::AreaSize);
+    saveDeviceMemorySnapshot(area);
+    _codeplug.setDeviceMemory(area);
+  } else if (_dev->hasCapability("RANGE")) {
+    QByteArray area; ErrorStack devmemErr;
+    if (reconnect(tr("The radio restarts. Waiting for it to read the saved channels..."),
+                  devmemErr)
+        && readDeviceMemory(area, devmemErr)) {
+      _codeplug.setDeviceMemory(area);
+    } else {
+      logWarn() << "Cannot read the channels saved on the radio (device memory), they are "
+                   "not shown and will not be changed: " << devmemErr.format(" ");
+    }
+  } else {
+    logInfo() << "The firmware cannot read a part of the flash (no RANGE), the channels saved "
+                 "on the radio are not read.";
+  }
+
   // Copy codeplug regions
   for (int n=0; n<_codeplug.image(0).numElements(); n++) {
     DFUFile::Element &el = _codeplug.image(0).element(n);
@@ -344,6 +367,20 @@ OpenRTXUV390::upload() {
     segments.append({el.address(), el.data()});
   }
 
+  // Channels saved on the radio, only if the configuration has the bank "Device Memory"
+  if (_codeplug.writesDeviceMemory()) {
+    if (! (rtxc && _dev->hasCapability("RANGE"))) {
+      errMsg(_errorStack) << "The firmware on the radio cannot write the memory bank '"
+                          << OpenRTXDeviceMemory::bankName() << "' (no 'RANGE' capability). "
+                             "Update the firmware or delete that bank.";
+      return false;
+    }
+    const QByteArray &area = _codeplug.encodedDeviceMemory();
+    if (! checkDeviceMemoryUnchanged(area))
+      return false;
+    segments.append({OpenRTXDeviceMemory::Address, area});
+  }
+
   emit transferStatus(tr("Writing the codeplug to the radio..."));
   // Writing takes the first 60% of the progress, reading back the rest.
   if (! _dev->writeFlash(segments, [this](int p) { emit uploadProgress(p*60/100); }, 120000,
@@ -353,15 +390,100 @@ OpenRTXUV390::upload() {
   }
   _dev->close();
 
-  return verifyUpload(segments);
+  if (! verifyUpload(segments))
+    return false;
+  if (_codeplug.writesDeviceMemory())
+    saveDeviceMemorySnapshot(_codeplug.encodedDeviceMemory());
+  return true;
+}
+
+
+void
+OpenRTXUV390::saveDeviceMemorySnapshot(const QByteArray &area) {
+  QDir dir(backupDirectory());
+  if (! dir.mkpath("."))
+    return;
+  QFile file(dir.filePath("devmem-latest.bin"));
+  if ((! file.open(QIODevice::WriteOnly)) || (area.size() != file.write(area)))
+    logWarn() << "Cannot save the device memory copy in " << backupDirectory() << ".";
+}
+
+
+bool
+OpenRTXUV390::reconnect(const QString &status, const ErrorStack &err) {
+  if (_dev) {
+    if (_dev->isOpen())
+      _dev->close();
+    _dev->deleteLater();
+    _dev = nullptr;
+  }
+  emit transferStatus(status);
+  // Give the radio time to leave the bus before looking for it again.
+  QThread::msleep(1500);
+  USBDeviceDescriptor port; QString ident;
+  if (! OpenRTXXModemInterface::waitForRadio(port, ident)) {
+    errMsg(err) << "The radio did not come back after its restart.";
+    return false;
+  }
+  _dev = new OpenRTXXModemInterface(port, err);
+  _dev->setParent(nullptr);
+  if (! _dev->isOpen())
+    return false;
+  return _dev->verifyRadio(err);
+}
+
+
+bool
+OpenRTXUV390::readDeviceMemory(QByteArray &area, const ErrorStack &err) {
+  emit transferStatus(tr("Reading the channels saved on the radio..."));
+  if (! _dev->readRange(area, OpenRTXDeviceMemory::Address, OpenRTXDeviceMemory::AreaSize,
+                        nullptr, err))
+    return false;
+  saveDeviceMemorySnapshot(area);
+  return true;
+}
+
+
+bool
+OpenRTXUV390::checkDeviceMemoryUnchanged(const QByteArray &newArea) {
+  emit transferStatus(tr("Checking the channels saved on the radio..."));
+  QByteArray current;
+  if (! _dev->readRange(current, OpenRTXDeviceMemory::Address, OpenRTXDeviceMemory::AreaSize,
+                        nullptr, _errorStack)) {
+    errMsg(_errorStack) << "Cannot read the channels saved on the radio to check them.";
+    return false;
+  }
+
+  QByteArray known;
+  QFile file(QDir(backupDirectory()).filePath("devmem-latest.bin"));
+  if (file.open(QIODevice::ReadOnly))
+    known = file.readAll();
+
+  if ((current != newArea) && (current != known) && (! OpenRTXDeviceMemory::isEmpty(current))) {
+    errMsg(_errorStack) << "The channels saved on the radio (memory bank '"
+                        << OpenRTXDeviceMemory::bankName() << "') changed since they were "
+                           "last read, e.g. by Save Channel on the radio. Nothing was written. "
+                           "Read from the radio first, then write again, so that they are not "
+                           "lost.";
+    return false;
+  }
+
+  // The range read restarted the radio: connect again for the write.
+  return reconnect(tr("The radio restarts. Waiting for it to write the codeplug..."),
+                   _errorStack);
 }
 
 bool
 OpenRTXUV390::verifyUpload(const QList<OpenRTXXModemInterface::Segment> &segments) {
   // The radio confirms each block it received, not that the flash holds it. It restarts after
   // the transfer: wait for it, read the codeplug area back and compare.
-  qint64 end = 0;
+  // The device memory lies at the end of the flash: it is read back on its own.
+  QList<OpenRTXXModemInterface::Segment> low, high;
   for (const OpenRTXXModemInterface::Segment &seg: segments)
+    ((qint64(seg.first) + seg.second.size()) <= ReadSize ? low : high).append(seg);
+
+  qint64 end = 0;
+  for (const OpenRTXXModemInterface::Segment &seg: low)
     end = qMax(end, qint64(seg.first) + seg.second.size());
 
   // Give the radio time to leave the bus before looking for it again.
@@ -385,7 +507,7 @@ OpenRTXUV390::verifyUpload(const QList<OpenRTXXModemInterface::Segment> &segment
   }
   dev.close();
 
-  for (const OpenRTXXModemInterface::Segment &seg: segments) {
+  for (const OpenRTXXModemInterface::Segment &seg: low) {
     if (image.mid(seg.first, seg.second.size()) != seg.second) {
       errMsg(_errorStack) << "The radio does not hold the codeplug that was written (difference "
                              "in the area at 0x" << QString::number(seg.first, 16)
@@ -395,5 +517,28 @@ OpenRTXUV390::verifyUpload(const QList<OpenRTXXModemInterface::Segment> &segment
     }
   }
   logInfo() << "Read the codeplug back from the radio, it matches.";
+
+  for (const OpenRTXXModemInterface::Segment &seg: high) {
+    if (! reconnect(tr("The radio restarts. Waiting for it to check the saved channels..."),
+                    _errorStack)) {
+      errMsg(_errorStack) << "The channels saved on the radio were sent, but could not be "
+                             "checked. Read from the radio to see what it holds.";
+      return false;
+    }
+    QByteArray back;
+    if (! _dev->readRange(back, seg.first, seg.second.size(), nullptr, _errorStack)) {
+      errMsg(_errorStack) << "The channels saved on the radio were sent, but could not be "
+                             "read back to check them.";
+      return false;
+    }
+    _dev->close();
+    if (back != seg.second) {
+      errMsg(_errorStack) << "The radio does not hold the saved channels that were written "
+                             "(area at 0x" << QString::number(seg.first, 16) << "). Write "
+                             "again.";
+      return false;
+    }
+    logInfo() << "Read the saved channels back from the radio, they match.";
+  }
   return true;
 }

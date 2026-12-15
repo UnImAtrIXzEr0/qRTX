@@ -66,6 +66,17 @@ protected:
   bool verifyUpload(const QList<OpenRTXXModemInterface::Segment> &segments);
   /** Loads the codeplug regions from the latest backup, if there is one. */
   bool loadLatestBackup();
+  /** Closes the connection, waits for the radio to come back after its restart at the end of a
+   * transfer and connects again. */
+  bool reconnect(const QString &status, const ErrorStack &err);
+  /** Reads the device memory (channels saved on the radio) with a range read and keeps a copy
+   * of it as "devmem-latest.bin" in the backup directory. */
+  bool readDeviceMemory(QByteArray &area, const ErrorStack &err);
+  /** Before the device memory is replaced: fails if the radio holds saved channels that were
+   * not read before (saved on the radio after the last read), so they are not lost unseen. */
+  bool checkDeviceMemoryUnchanged(const QByteArray &newArea);
+  /** Keeps a copy of the device memory as last read or written ("devmem-latest.bin"). */
+  void saveDeviceMemorySnapshot(const QByteArray &area);
 
 protected:
   QString _name;

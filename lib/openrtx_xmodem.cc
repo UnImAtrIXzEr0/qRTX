@@ -161,9 +161,11 @@ OpenRTXXModemInterface::waitForRadio(USBDeviceDescriptor &port, QString &ident, 
 bool
 OpenRTXXModemInterface::isWritableArea(uint32_t address, uint32_t len) {
   // Same areas as the firmware whitelist (core/backup.c): TyT codeplug part 1, TyT channel area
-  // (holds the OpenRTX codeplug), former DMR database area up to the device memory.
+  // (holds the OpenRTX codeplug), former DMR database area up to the device memory, device
+  // memory (channels and stations saved on the radio, its own region).
   static const uint32_t areas[][2] = {
-    { 0x002000, 0x040000 }, { 0x110000, 0x1A0000 }, { 0x200000, 0xFA0000 } };
+    { 0x002000, 0x040000 }, { 0x110000, 0x1A0000 }, { 0x200000, 0xFA0000 },
+    { 0xFA0000, 0xFB0000 } };
   if (0 == len)
     return false;
   for (auto &a: areas)
@@ -513,6 +515,40 @@ OpenRTXXModemInterface::readFlash(QByteArray &image, qint64 size, const Progress
     logInfo() << "Read calibration and hardware info registers (" << SecRegSize << " bytes).";
   }
   Q_ASSERT(image.size() == imageSize); Q_UNUSED(imageSize)
+  return true;
+}
+
+
+bool
+OpenRTXXModemInterface::readRange(QByteArray &data, uint32_t address, uint32_t len,
+                                  const Progress &progress, const ErrorStack &err)
+{
+  data.clear();
+  if (! verifyRadio(err))
+    return false;
+  if (! hasCapability("RANGE")) {
+    errMsg(err) << "The firmware on the radio cannot read a part of its flash (no 'RANGE' "
+                   "capability). Update the firmware.";
+    return false;
+  }
+  const uint32_t flashSize = 0x1000000; // 16 MB external flash
+  if ((0 == len) || (address >= flashSize) || (len > (flashSize - address))) {
+    errMsg(err) << "Invalid flash range 0x" << QString::number(address, 16) << ", "
+                << len << " bytes.";
+    return false;
+  }
+  clear();
+
+  // Decimal arguments: the commands contain no 'C' (XMODEM CRC request).
+  QByteArray cmd = QString("ORTX-READ-RANGE %1 %2").arg(address).arg(len).toLatin1();
+  if (1 != requestTransfer(cmd, err)) {
+    errMsg(err) << "The radio did not start reading the flash at 0x"
+                << QString::number(address, 16) << ".";
+    return false;
+  }
+  if (! receive(data, len, true, progress, 10000, err))
+    return false;
+  data.truncate(len);
   return true;
 }
 

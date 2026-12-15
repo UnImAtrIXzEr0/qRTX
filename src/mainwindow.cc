@@ -188,8 +188,9 @@ MainWindow::MainWindow(Config *config, QWidget *parent)
   }
   _zoneTab = new ZoneListView(config);
   _zonePage = new PageFrame(tr("Memory Banks"),
-      tr("Groups of channels. On the radio, select a bank under Banks, the channel knob then only "
-         "steps through its channels."), _zoneTab);
+      tr("Groups of channels. On the radio, select a bank under Memory Banks, the channel knob "
+         "then only steps through its channels. \"Device Memory\" holds the channels saved on "
+         "the radio with Save Channel."), _zoneTab);
   _contactList = new ContactListView(config);
   _contactPage = new PageFrame(tr("Destinations"),
       tr("Destinations menu on the radio: Reflectors (also on F1 held + "

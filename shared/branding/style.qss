@@ -158,6 +158,16 @@ QTableView::item {
   padding: 4px 6px;
 }
 
+QListView::item {
+  padding: 7px 8px;
+  border-bottom: 1px solid #edf0f3;
+}
+
+QListView::item:selected {
+  background: #dbe6f1;
+  color: #0f1720;
+}
+
 QHeaderView {
   background: transparent;
 }

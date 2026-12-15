@@ -5,6 +5,7 @@
 #include "openrtx_uv390_codeplug.hh"
 #include "errorstack.hh"
 #include "openrtx_rtxc.hh"
+#include "openrtx_devmem.hh"
 #include "openrtx_cleanup.hh"
 #include "openrtx_xmodem.hh"
 #include "tyt_firmware_flasher.hh"
@@ -379,9 +380,95 @@ OpenRTXUV390Test::testWritableAreas() {
   QVERIFY(! OpenRTXXModemInterface::isWritableArea(0x0, 0x1000));          // TyT header
   QVERIFY(! OpenRTXXModemInterface::isWritableArea(0x3F000, 0x2000));      // crosses 0x40000
   QVERIFY(! OpenRTXXModemInterface::isWritableArea(0x19F000, 0x2000));     // crosses 0x1A0000
-  QVERIFY(! OpenRTXXModemInterface::isWritableArea(0xFA0000, 0x1000));     // device memory
+  QVERIFY(OpenRTXXModemInterface::isWritableArea(0xFA0000, 0x3000));       // device memory
+  QVERIFY(! OpenRTXXModemInterface::isWritableArea(0xF9F000, 0x2000));     // crosses 0xFA0000
+  QVERIFY(! OpenRTXXModemInterface::isWritableArea(0xFAF000, 0x2000));     // crosses 0xFB0000
   QVERIFY(! OpenRTXXModemInterface::isWritableArea(0xFFB000, 0x1000));     // settings
   QVERIFY(! OpenRTXXModemInterface::isWritableArea(0x110000, 0));
+}
+
+void
+OpenRTXUV390Test::testDeviceMemory() {
+  // Layout and CRC as in the firmware (core/devmem.c, core/crc.c)
+  QCOMPARE(OpenRTXDeviceMemory::SlotsPerSector, 25U);
+  QCOMPARE(OpenRTXDeviceMemory::slotAddress(0), 0xFA0000U);
+  QCOMPARE(OpenRTXDeviceMemory::slotAddress(1), 0xFA0000U + 162);
+  QCOMPARE(OpenRTXDeviceMemory::slotAddress(25), 0xFA1000U);
+  QCOMPARE(OpenRTXDeviceMemory::slotAddress(63), 0xFA2000U + 13*162);
+  QCOMPARE(OpenRTXDeviceMemory::crc((const uint8_t *)"123456789", 9), uint16_t(0x31C3));
+
+  ErrorStack err;
+  Config original;
+  QVERIFY(original.readYAML(":/data/openrtx_uv390_m17.yaml", err));
+  // One channel only saved on the radio, one codeplug channel also saved there
+  FMChannel *saved = new FMChannel();
+  saved->setName("Saved 1");
+  saved->setRXFrequency(Frequency::fromMHz(145.500));
+  saved->setTXFrequency(Frequency::fromMHz(145.500));
+  saved->setPowerMilliwatts(500);
+  original.channelList()->add(saved);
+  Channel *both = original.channelList()->channel(1);
+  Zone *devmem = new Zone(OpenRTXDeviceMemory::bankName());
+  devmem->A()->add(saved);
+  devmem->A()->add(both);
+  original.zones()->add(devmem, 0);
+  int numZones = original.zones()->count();
+  QVERIFY(OpenRTXDeviceMemory::onlyInDeviceMemory(saved, &original));
+  QVERIFY(! OpenRTXDeviceMemory::onlyInDeviceMemory(original.channelList()->channel(0), &original));
+
+  OpenRTXUV390Codeplug codeplug;
+  codeplug.setRTXC(true);
+  Config *intermediate = codeplug.preprocess(&original, err);
+  QVERIFY(nullptr != intermediate);
+  if (! codeplug.encode(intermediate, Codeplug::Flags(), err))
+    QFAIL(QString("Cannot encode codeplug: %1").arg(err.format()).toStdString().c_str());
+  delete intermediate;
+  QVERIFY(codeplug.writesDeviceMemory());
+  QByteArray area = codeplug.encodedDeviceMemory();
+  QCOMPARE(area.size(), int(OpenRTXDeviceMemory::AreaSize));
+  QCOMPARE(qFromLittleEndian<quint16>(area.constData()), OpenRTXDeviceMemory::Magic);
+  QCOMPARE(uint8_t(area.at(2*162)), uint8_t(0xff));                    // slot 3 empty
+  QVERIFY(! OpenRTXDeviceMemory::isEmpty(area));
+  QVERIFY(OpenRTXDeviceMemory::isEmpty(QByteArray(OpenRTXDeviceMemory::AreaSize, '\xff')));
+
+  // Without the device memory: the codeplug has neither the bank nor the saved-only channel
+  Config plain;
+  QVERIFY(codeplug.decode(&plain, err));
+  QCOMPARE(plain.zones()->count(), numZones - 1);
+  QCOMPARE(plain.channelList()->count(), original.channelList()->count() - 1);
+  for (int i=0; i<plain.channelList()->count(); i++)
+    QVERIFY(plain.channelList()->channel(i)->name() != "Saved 1");
+
+  // With it: the bank comes last, holding both channels in order
+  codeplug.setDeviceMemory(area);
+  Config config;
+  QVERIFY(codeplug.decode(&config, err));
+  QCOMPARE(config.zones()->count(), numZones);
+  Zone *bank = config.zones()->zone(numZones - 1);
+  QVERIFY(OpenRTXDeviceMemory::isDeviceMemory(bank));
+  QCOMPARE(bank->A()->count(), 2);
+  Channel *c0 = bank->A()->get(0)->as<Channel>();
+  QCOMPARE(c0->name(), QString("Saved 1"));
+  QVERIFY(c0->is<FMChannel>());
+  QCOMPARE(c0->rxFrequency().inHz(), 145500000ULL);
+  QCOMPARE(c0->powerMilliwatts(), 500U);
+  QCOMPARE(bank->A()->get(1)->as<Channel>()->name(), both->name());
+  QVERIFY(bank->A()->get(1)->as<Channel>()->is<M17Channel>());
+
+  // At most 64 slots
+  Config tooMany;
+  Zone *full = new Zone(OpenRTXDeviceMemory::bankName());
+  for (unsigned int i=0; i<=OpenRTXDeviceMemory::Slots; i++) {
+    FMChannel *ch = new FMChannel();
+    ch->setName(QString("M%1").arg(i));
+    ch->setRXFrequency(Frequency::fromMHz(145.0));
+    ch->setTXFrequency(Frequency::fromMHz(145.0));
+    tooMany.channelList()->add(ch);
+    full->A()->add(ch);
+  }
+  tooMany.zones()->add(full);
+  QByteArray out;
+  QVERIFY(! OpenRTXDeviceMemory::encode(&tooMany, out, err));
 }
 
 QTEST_GUILESS_MAIN(OpenRTXUV390Test)

@@ -1,11 +1,14 @@
 #ifndef OPENRTX_RTXC_HH
 #define OPENRTX_RTXC_HH
 
+#include <QHash>
 #include <QByteArray>
 #include <QString>
 #include "errorstack.hh"
 
 class Config;
+class Channel;
+class Contact;
 
 /** Encodes and decodes the native OpenRTX codeplug format (RTXC, version 0.2, see
  * @c openrtx/include/core/cps.h of the firmware) in the flash container used by the MD-UV3x0.
@@ -52,6 +55,19 @@ public:
   /** Decodes the container at @c data into the (cleared) configuration. */
   static bool decode(const uint8_t *data, size_t size, Config *config,
                      const ErrorStack &err=ErrorStack());
+
+  /** Encodes one channel into @c ChannelSize bytes at @c out (OpenRTX @c channel_t). Contact
+   * references use @c contactIndex (1-based); without it, only the M17 destination text is
+   * stored. */
+  static void encodeChannel(const Channel *channel, const Config *config, uint8_t *out,
+                            const QHash<const Contact *, unsigned int> *contactIndex=nullptr);
+  /** Decodes one channel (@c ChannelSize bytes). Contact references are resolved with
+   * @c contacts (1-based) if given, otherwise the M17 destination text is looked up in the
+   * contacts of @c config. Returns @c nullptr for an unsupported mode; the channel is not
+   * added to @c config. */
+  static Channel *decodeChannel(const uint8_t *data, Config *config,
+                                QHash<unsigned int, Contact *> *contacts=nullptr,
+                                unsigned int index=0);
 
   /** CRC-32 as used by zlib. */
   static uint32_t crc32(const uint8_t *data, size_t size, uint32_t crc=0);

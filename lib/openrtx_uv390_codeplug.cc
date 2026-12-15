@@ -1,5 +1,6 @@
 #include "openrtx_uv390_codeplug.hh"
 #include "openrtx_rtxc.hh"
+#include "openrtx_devmem.hh"
 #include "config.hh"
 #include "channel.hh"
 #include "contact.hh"
@@ -41,9 +42,38 @@ OpenRTXUV390Codeplug::decode(Config *config, const ErrorStack &err) {
   if (hasRTXC()) {
     logInfo() << "Found native OpenRTX codeplug at "
               << Qt::hex << OpenRTXRTXC::FlashAddress << "h.";
-    return OpenRTXRTXC::decode(data(OpenRTXRTXC::FlashAddress), OpenRTXRTXC::FlashSize, config, err);
+    if (! OpenRTXRTXC::decode(data(OpenRTXRTXC::FlashAddress), OpenRTXRTXC::FlashSize, config, err))
+      return false;
+  } else if (! UV390Codeplug::decode(config, err)) {
+    return false;
   }
-  return UV390Codeplug::decode(config, err);
+
+  // Channels saved on the radio: an extra memory bank, as on the radio
+  if (! _deviceMemory.isEmpty()) {
+    if (0 > OpenRTXDeviceMemory::decode(_deviceMemory, config, err))
+      return false;
+  }
+  return true;
+}
+
+void
+OpenRTXUV390Codeplug::setDeviceMemory(const QByteArray &area) {
+  _deviceMemory = area;
+}
+
+const QByteArray &
+OpenRTXUV390Codeplug::deviceMemory() const {
+  return _deviceMemory;
+}
+
+bool
+OpenRTXUV390Codeplug::writesDeviceMemory() const {
+  return ! _encodedDeviceMemory.isEmpty();
+}
+
+const QByteArray &
+OpenRTXUV390Codeplug::encodedDeviceMemory() const {
+  return _encodedDeviceMemory;
 }
 
 bool
@@ -62,6 +92,14 @@ OpenRTXUV390Codeplug::encode(Config *config, const Flags &flags, const ErrorStac
   if (! OpenRTXRTXC::encode(config, container, OpenRTXRTXC::FlashSize, err))
     return false;
   memcpy(data(OpenRTXRTXC::FlashAddress), container.constData(), container.size());
+
+  // The device memory is only written if the configuration has its bank.
+  _encodedDeviceMemory.clear();
+  if (OpenRTXDeviceMemory::bank(config)
+      && (! OpenRTXDeviceMemory::encode(config, _encodedDeviceMemory, err))) {
+    _encodedDeviceMemory.clear();
+    return false;
+  }
   return true;
 }
 

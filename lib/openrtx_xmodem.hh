@@ -76,6 +76,11 @@ public:
 
   /** Writes the given segments to the flash. Start addresses and sizes must be multiples of 4kB.
    * Waits up to @c startTimeout ms for the user to start the restore on the radio. */
+  /** Reads @c len bytes of the flash from @c address ("ORTX-READ-RANGE", capability "RANGE").
+   * Read only; the radio restarts afterwards, like after every transfer. */
+  bool readRange(QByteArray &data, uint32_t address, uint32_t len,
+                 const Progress &progress=nullptr, const ErrorStack &err=ErrorStack());
+
   bool writeFlash(const QList<Segment> &segments, const Progress &progress=nullptr,
                   int startTimeout=120000, const ErrorStack &err=ErrorStack());
 
@@ -118,8 +123,8 @@ public:
   static bool waitForRadio(USBDeviceDescriptor &port, QString &ident, int timeout=45000,
                            const std::function<bool()> &cancelled=nullptr);
   /** True if @c len bytes at @c address lie completely inside the flash areas qRTX may write
-   * (TyT/OpenRTX codeplug areas and the former DMR database area, never settings, calibration
-   * or device memory). Mirrors the whitelist of the firmware. */
+   * (TyT/OpenRTX codeplug areas, the former DMR database area and the device memory, never
+   * settings or calibration). Mirrors the whitelist of the firmware. */
   static bool isWritableArea(uint32_t address, uint32_t len);
   /** True while any connection to a radio is open or was closed within the last @c ms
    * milliseconds (a job may be about to reopen it). Used to keep status polls off the port. */

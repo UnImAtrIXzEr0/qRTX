@@ -20,6 +20,7 @@ private slots:
   void testRTXCRoundTrip();
   void testRTXCInvalidFallsBackToTyT();
   void testLegacyCleanupPlan();
+  void testDeviceMemory();
 };
 
 #endif // OPENRTXUV390TEST_HH

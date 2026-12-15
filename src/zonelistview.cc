@@ -4,6 +4,9 @@
 #include "zonedialog.hh"
 #include <QMessageBox>
 #include "settings.hh"
+#include "openrtx_devmem.hh"
+#include "channel.hh"
+#include "zone.hh"
 
 
 ZoneListView::ZoneListView(Config *config, QWidget *parent)
@@ -67,9 +70,29 @@ ZoneListView::onRemZone() {
   QList<Zone *> lists; lists.reserve(rowcount);
   for(int row=rows.first; row<=rows.second; row++)
     lists.push_back(_config->zones()->zone(row));
+  // The device memory bank: its channels that are in no other bank go with it, the radio keeps
+  // its saved channels (they are only written while the bank exists).
+  QList<Channel *> devmemOnly;
+  foreach (Zone *zone, lists) {
+    if (! OpenRTXDeviceMemory::isDeviceMemory(zone))
+      continue;
+    if (QMessageBox::No == QMessageBox::question(
+          nullptr, tr("Delete Device Memory?"),
+          tr("Delete the bank 'Device Memory' from this file? The channels saved on the radio "
+             "stay as they are, qRTX does not change them any more until they are read again. "
+             "Channels that are only in this bank are deleted here.")))
+      return;
+    for (int i=0; i<zone->A()->count(); i++) {
+      Channel *ch = zone->A()->get(i)->as<Channel>();
+      if (ch && OpenRTXDeviceMemory::onlyInDeviceMemory(ch, _config))
+        devmemOnly.append(ch);
+    }
+  }
   // remove
   foreach (Zone *zone, lists)
     _config->zones()->del(zone);
+  foreach (Channel *ch, devmemOnly)
+    _config->channelList()->del(ch);
 }
 
 void

@@ -1,4 +1,8 @@
 #include "configitemwrapper.hh"
+#include "openrtx_devmem.hh"
+#include "settings.hh"
+#include <QFont>
+#include <QSize>
 #include "m17destination.hh"
 #include <cmath>
 #include "logger.hh"
@@ -550,9 +554,19 @@ ChannelRefListWrapper::ChannelRefListWrapper(ChannelRefList *list, QObject *pare
 
 QVariant
 ChannelRefListWrapper::data(const QModelIndex &index, int role) const {
-  if ((Qt::DisplayRole!=role) || (! index.isValid()) || (index.row()>=_list->count()))
+  if ((! index.isValid()) || (index.row()>=_list->count()))
     return QVariant();
-  return _list->get(index.row())->as<Channel>()->name();
+  Channel *ch = _list->get(index.row())->as<Channel>();
+  if (Qt::SizeHintRole == role)
+    return QSize(0, 32);
+  if (Qt::DisplayRole != role)
+    return QVariant();
+  if (Settings().showDMRFeatures())
+    return ch->name();
+  // M17/FM view: name, frequency and mode, as on the radio
+  QString mode = ch->is<M17Channel>() ? "M17" : (ch->is<FMChannel>() ? "FM" : "");
+  return QString("%1   \u2014   %2 MHz  %3").arg(ch->name())
+      .arg(ch->rxFrequency().inMHz(), 0, 'f', 4).arg(mode);
 }
 
 QVariant
@@ -800,10 +814,31 @@ ZoneListWrapper::ZoneListWrapper(ZoneList *list, QObject *parent)
 
 QVariant
 ZoneListWrapper::data(const QModelIndex &index, int role) const {
-  if ((Qt::DisplayRole!=role) || (index.row()>=_list->count()) || (0 != index.column()))
+  if ((index.row()>=_list->count()) || (0 != index.column()))
     return QVariant();
   Zone *zone = _list->get(index.row())->as<Zone>();
-  return zone->name();
+  int count = zone->A()->count() + zone->B()->count();
+  // The channels saved on the radio, as last entry of the bank list on the radio
+  bool devmem = OpenRTXDeviceMemory::isDeviceMemory(zone);
+  if (Qt::DisplayRole == role) {
+    if (Settings().showDMRFeatures())
+      return zone->name();
+    if (devmem)
+      return tr("%1   \u2014   saved on the radio, %2 of %3")
+          .arg(zone->name()).arg(count).arg(OpenRTXDeviceMemory::Slots);
+    if (1 == count)
+      return tr("%1   \u2014   1 channel").arg(zone->name());
+    return tr("%1   \u2014   %2 channels").arg(zone->name()).arg(count);
+  } else if ((Qt::ToolTipRole == role) && devmem) {
+    return tr("Channels saved on the radio with Save Channel. Double-click to edit, delete, or "
+              "move them into a memory bank.");
+  } else if ((Qt::FontRole == role) && devmem) {
+    QFont f; f.setItalic(true);
+    return f;
+  } else if (Qt::SizeHintRole == role) {
+    return QSize(0, 34);
+  }
+  return QVariant();
 }
 
 QVariant

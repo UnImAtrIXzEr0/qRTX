@@ -1,4 +1,5 @@
 #include "openrtx_rtxc.hh"
+#include "openrtx_devmem.hh"
 #include "config.hh"
 #include "channel.hh"
 #include "contact.hh"
@@ -164,6 +165,63 @@ OpenRTXRTXC::isContainer(const uint8_t *data, size_t size) {
 }
 
 
+void
+OpenRTXRTXC::encodeChannel(const Channel *c, const Config *config, uint8_t *cptr,
+                           const QHash<const Contact *, unsigned int> *contactIndex) {
+  memset(cptr, 0, ChannelSize);
+  unsigned int can = 0;
+  uint8_t bandwidth = 0; // 12.5 kHz
+  uint8_t sqlLevel = SQL_LEVEL_DEFAULT;
+  writeString(cptr+CH_NAME, c->name(), StringSize);
+  qToLittleEndian<quint32>(c->effectiveMilliwatts(config->settings()->power()), cptr+CH_POWER);
+  qToLittleEndian<quint32>(c->rxFrequency().inHz(), cptr+CH_RX_FREQ);
+  qToLittleEndian<quint32>(c->txFrequency().inHz(), cptr+CH_TX_FREQ);
+  qToLittleEndian<quint16>(500, cptr+CH_GEO+7); // altitude 0 m, stored +500
+
+  if (c->is<FMChannel>()) {
+    const FMChannel *fm = c->as<FMChannel>();
+    cptr[CH_MODE] = OPMODE_FM;
+    bandwidth = (FMChannel::Bandwidth::Wide == fm->bandwidth()) ? 1 : 0;
+    uint8_t en, idx;
+    encodeTone(fm->rxTone(), en, idx, c->name());
+    cptr[CH_INFO+0] = en | (idx << 1);
+    encodeTone(fm->txTone(), en, idx, c->name());
+    cptr[CH_INFO+1] = en | (idx << 1);
+    if (fm->squelchDisabled())
+      sqlLevel = 0;
+    else if (! fm->defaultSquelch())
+      sqlLevel = std::min<unsigned int>(fm->squelch().value(), SQL_LEVEL_MAX);
+  } else if (c->is<DMRChannel>()) {
+    const DMRChannel *dmr = c->as<DMRChannel>();
+    cptr[CH_MODE] = OPMODE_DMR;
+    cptr[CH_INFO+0] = (dmr->colorCode() & 0x0f) | ((dmr->colorCode() & 0x0f) << 4);
+    cptr[CH_INFO+1] = (DMRChannel::TimeSlot::TS2 == dmr->timeSlot()) ? 2 : 1;
+    unsigned int ct = (dmr->contact() && contactIndex && contactIndex->contains(dmr->contact()))
+        ? (*contactIndex)[dmr->contact()] : 0;
+    qToLittleEndian<quint16>(ct, cptr+CH_INFO+2);
+  } else {
+    const M17Channel *m17 = c->as<M17Channel>();
+    cptr[CH_MODE] = OPMODE_M17;
+    can = m17->accessNumber() & 0x0f;
+    cptr[CH_INFO+1] = 1; // voice, no encryption
+    cptr[CH_INFO+2] = m17->aprsEnabled() ? 1 : 0;
+    const M17Contact *dest = m17->contact();
+    if (dest && (! dest->isBroadcast())) {
+      // Without a contact table (device memory) only the destination text is stored.
+      if (contactIndex && contactIndex->contains(dest))
+        qToLittleEndian<quint16>((*contactIndex)[dest], cptr+CH_INFO+3);
+      writeString(cptr+CH_M17_DEST, dest->call().trimmed().toUpper(), M17_DEST_SIZE);
+    }
+    writeString(cptr+CH_M17_META, m17->metaText(), M17_META_SIZE);
+  }
+
+  cptr[CH_FLAGS] = (bandwidth & 0x03) | (c->rxOnly() ? 0x04 : 0x00) | ((can & 0x0f) << 3);
+  cptr[CH_SCANLIST] = 0;
+  cptr[CH_GROUPLIST] = 0;
+  cptr[CH_SQL_LEVEL] = sqlLevel;
+}
+
+
 bool
 OpenRTXRTXC::encode(const Config *config, QByteArray &container, size_t size, const ErrorStack &err) {
   // Contacts: DMR and M17 (broadcast contacts are not stored, an empty destination is broadcast)
@@ -182,6 +240,9 @@ OpenRTXRTXC::encode(const Config *config, QByteArray &container, size_t size, co
   QHash<const Channel *, unsigned int> channelIndex;
   for (int i=0; i<config->channelList()->count(); i++) {
     const Channel *c = config->channelList()->channel(i);
+    // Channels only saved on the radio go to the device memory, not into the codeplug
+    if (OpenRTXDeviceMemory::onlyInDeviceMemory(c, config))
+      continue;
     if (c->is<FMChannel>() || c->is<DMRChannel>() || c->is<M17Channel>()) {
       channelIndex[c] = channels.size(); // 0-based, as used by banks
       channels.append(c);
@@ -194,6 +255,8 @@ OpenRTXRTXC::encode(const Config *config, QByteArray &container, size_t size, co
   QList<QPair<QString, QList<uint32_t>>> banks;
   for (int i=0; i<config->zones()->count(); i++) {
     const Zone *zone = config->zones()->zone(i);
+    if (OpenRTXDeviceMemory::isDeviceMemory(zone))
+      continue;
     QList<uint32_t> members; QSet<uint32_t> seen;
     for (const ChannelRefList *list : {zone->A(), zone->B()}) {
       for (int j=0; j<list->count(); j++) {
@@ -270,55 +333,7 @@ OpenRTXRTXC::encode(const Config *config, QByteArray &container, size_t size, co
 
   // Channels
   for (const Channel *c : channels) {
-    memset(cptr, 0, ChannelSize);
-    unsigned int can = 0;
-    uint8_t bandwidth = 0; // 12.5 kHz
-    uint8_t sqlLevel = SQL_LEVEL_DEFAULT;
-    writeString(cptr+CH_NAME, c->name(), StringSize);
-    qToLittleEndian<quint32>(c->effectiveMilliwatts(config->settings()->power()), cptr+CH_POWER);
-    qToLittleEndian<quint32>(c->rxFrequency().inHz(), cptr+CH_RX_FREQ);
-    qToLittleEndian<quint32>(c->txFrequency().inHz(), cptr+CH_TX_FREQ);
-    qToLittleEndian<quint16>(500, cptr+CH_GEO+7); // altitude 0 m, stored +500
-
-    if (c->is<FMChannel>()) {
-      const FMChannel *fm = c->as<FMChannel>();
-      cptr[CH_MODE] = OPMODE_FM;
-      bandwidth = (FMChannel::Bandwidth::Wide == fm->bandwidth()) ? 1 : 0;
-      uint8_t en, idx;
-      encodeTone(fm->rxTone(), en, idx, c->name());
-      cptr[CH_INFO+0] = en | (idx << 1);
-      encodeTone(fm->txTone(), en, idx, c->name());
-      cptr[CH_INFO+1] = en | (idx << 1);
-      if (fm->squelchDisabled())
-        sqlLevel = 0;
-      else if (! fm->defaultSquelch())
-        sqlLevel = std::min<unsigned int>(fm->squelch().value(), SQL_LEVEL_MAX);
-    } else if (c->is<DMRChannel>()) {
-      const DMRChannel *dmr = c->as<DMRChannel>();
-      cptr[CH_MODE] = OPMODE_DMR;
-      cptr[CH_INFO+0] = (dmr->colorCode() & 0x0f) | ((dmr->colorCode() & 0x0f) << 4);
-      cptr[CH_INFO+1] = (DMRChannel::TimeSlot::TS2 == dmr->timeSlot()) ? 2 : 1;
-      unsigned int ct = (dmr->contact() && contactIndex.contains(dmr->contact()))
-          ? contactIndex[dmr->contact()] : 0;
-      qToLittleEndian<quint16>(ct, cptr+CH_INFO+2);
-    } else {
-      const M17Channel *m17 = c->as<M17Channel>();
-      cptr[CH_MODE] = OPMODE_M17;
-      can = m17->accessNumber() & 0x0f;
-      cptr[CH_INFO+1] = 1; // voice, no encryption
-      cptr[CH_INFO+2] = m17->aprsEnabled() ? 1 : 0;
-      const M17Contact *dest = m17->contact();
-      if (dest && (! dest->isBroadcast()) && contactIndex.contains(dest)) {
-        qToLittleEndian<quint16>(contactIndex[dest], cptr+CH_INFO+3);
-        writeString(cptr+CH_M17_DEST, dest->call().trimmed().toUpper(), M17_DEST_SIZE);
-      }
-      writeString(cptr+CH_M17_META, m17->metaText(), M17_META_SIZE);
-    }
-
-    cptr[CH_FLAGS] = (bandwidth & 0x03) | (c->rxOnly() ? 0x04 : 0x00) | ((can & 0x0f) << 3);
-    cptr[CH_SCANLIST] = 0;
-    cptr[CH_GROUPLIST] = 0;
-    cptr[CH_SQL_LEVEL] = sqlLevel;
+    encodeChannel(c, config, cptr, &contactIndex);
     cptr += ChannelSize;
   }
 
@@ -347,6 +362,81 @@ OpenRTXRTXC::encode(const Config *config, QByteArray &container, size_t size, co
             << channels.size() << " channels, " << banks.size() << " banks, "
             << data.size() << " bytes.";
   return true;
+}
+
+
+Channel *
+OpenRTXRTXC::decodeChannel(const uint8_t *cptr, Config *config,
+                           QHash<unsigned int, Contact *> *contacts, unsigned int index) {
+  QString name = readString(cptr+CH_NAME, StringSize);
+  Channel *obj = nullptr;
+  uint8_t mode = cptr[CH_MODE];
+  if (OPMODE_FM == mode) {
+    FMChannel *fm = new FMChannel();
+    fm->setBandwidth((cptr[CH_FLAGS] & 0x03) ? FMChannel::Bandwidth::Wide
+                                             : FMChannel::Bandwidth::Narrow);
+    uint8_t rx = cptr[CH_INFO+0], tx = cptr[CH_INFO+1];
+    if ((rx & 1) && ((rx>>1) < numCtcssTones))
+      fm->setRXTone(SelectiveCall(ctcssTones[rx>>1]/10.0));
+    if ((tx & 1) && ((tx>>1) < numCtcssTones))
+      fm->setTXTone(SelectiveCall(ctcssTones[tx>>1]/10.0));
+    uint8_t sql = cptr[CH_SQL_LEVEL];
+    if (0 == sql)
+      fm->setSquelch(Level::null());
+    else if (SQL_LEVEL_DEFAULT == sql)
+      fm->setSquelchDefault();
+    else
+      fm->setSquelch(Level::fromValue(std::min<unsigned int>(sql, 10)));
+    obj = fm;
+  } else if (OPMODE_DMR == mode) {
+    DMRChannel *dmr = new DMRChannel();
+    dmr->setColorCode(cptr[CH_INFO+0] & 0x0f);
+    dmr->setTimeSlot((2 == cptr[CH_INFO+1]) ? DMRChannel::TimeSlot::TS2
+                                            : DMRChannel::TimeSlot::TS1);
+    unsigned int ct = qFromLittleEndian<quint16>(cptr+CH_INFO+2);
+    if (contacts && contacts->contains(ct) && (*contacts)[ct]->is<DMRContact>())
+      dmr->setContact((*contacts)[ct]->as<DMRContact>());
+    obj = dmr;
+  } else if (OPMODE_M17 == mode) {
+    M17Channel *m17 = new M17Channel();
+    m17->setAccessNumber((cptr[CH_FLAGS] >> 3) & 0x0f);
+    m17->setMode(M17Channel::Mode::Voice);
+    m17->setEncryptionMode(M17Channel::EncryptionMode::None);
+    m17->enableAPRS(1 == cptr[CH_INFO+2]);
+    m17->setMetaText(readString(cptr+CH_M17_META, M17_META_SIZE));
+    unsigned int ct = qFromLittleEndian<quint16>(cptr+CH_INFO+3);
+    QString dest = readString(cptr+CH_M17_DEST, M17_DEST_SIZE);
+    if (contacts && contacts->contains(ct) && (*contacts)[ct]->is<M17Contact>()) {
+      m17->setContact((*contacts)[ct]->as<M17Contact>());
+    } else if (! dest.isEmpty()) {
+      // Destination without contact: find one, in a codeplug also create it
+      M17Contact *found = nullptr;
+      for (int j=0; j<config->contacts()->count(); j++) {
+        Contact *c = config->contacts()->contact(j);
+        if (c->is<M17Contact>() && (0 == c->as<M17Contact>()->call().compare(dest, Qt::CaseInsensitive)))
+          found = c->as<M17Contact>();
+      }
+      if ((nullptr == found) && contacts) {
+        found = new M17Contact(dest, false, dest);
+        config->contacts()->add(found);
+        contacts->insert(0x10000 + index, found);
+      }
+      if (found)
+        m17->setContact(found);
+    }
+    obj = m17;
+  } else {
+    logWarn() << "Skip channel '" << name << "' at index " << index << ": unsupported mode "
+              << mode << ".";
+    return nullptr;
+  }
+
+  obj->setName(name);
+  obj->setRXFrequency(Frequency::fromHz(qFromLittleEndian<quint32>(cptr+CH_RX_FREQ)));
+  obj->setTXFrequency(Frequency::fromHz(qFromLittleEndian<quint32>(cptr+CH_TX_FREQ)));
+  obj->setRXOnly(cptr[CH_FLAGS] & 0x04);
+  obj->setPowerMilliwatts(qFromLittleEndian<quint32>(cptr+CH_POWER));
+  return obj;
 }
 
 
@@ -411,71 +501,9 @@ OpenRTXRTXC::decode(const uint8_t *data, size_t size, Config *config, const Erro
   // Channels
   QHash<unsigned int, Channel *> channels; // 0-based
   for (unsigned int i=0; i<numChannels; i++, cptr += ChannelSize) {
-    QString name = readString(cptr+CH_NAME, StringSize);
-    Channel *obj = nullptr;
-    uint8_t mode = cptr[CH_MODE];
-    if (OPMODE_FM == mode) {
-      FMChannel *fm = new FMChannel();
-      fm->setBandwidth((cptr[CH_FLAGS] & 0x03) ? FMChannel::Bandwidth::Wide
-                                               : FMChannel::Bandwidth::Narrow);
-      uint8_t rx = cptr[CH_INFO+0], tx = cptr[CH_INFO+1];
-      if ((rx & 1) && ((rx>>1) < numCtcssTones))
-        fm->setRXTone(SelectiveCall(ctcssTones[rx>>1]/10.0));
-      if ((tx & 1) && ((tx>>1) < numCtcssTones))
-        fm->setTXTone(SelectiveCall(ctcssTones[tx>>1]/10.0));
-      uint8_t sql = cptr[CH_SQL_LEVEL];
-      if (0 == sql)
-        fm->setSquelch(Level::null());
-      else if (SQL_LEVEL_DEFAULT == sql)
-        fm->setSquelchDefault();
-      else
-        fm->setSquelch(Level::fromValue(std::min<unsigned int>(sql, 10)));
-      obj = fm;
-    } else if (OPMODE_DMR == mode) {
-      DMRChannel *dmr = new DMRChannel();
-      dmr->setColorCode(cptr[CH_INFO+0] & 0x0f);
-      dmr->setTimeSlot((2 == cptr[CH_INFO+1]) ? DMRChannel::TimeSlot::TS2
-                                              : DMRChannel::TimeSlot::TS1);
-      unsigned int ct = qFromLittleEndian<quint16>(cptr+CH_INFO+2);
-      if (contacts.contains(ct) && contacts[ct]->is<DMRContact>())
-        dmr->setContact(contacts[ct]->as<DMRContact>());
-      obj = dmr;
-    } else if (OPMODE_M17 == mode) {
-      M17Channel *m17 = new M17Channel();
-      m17->setAccessNumber((cptr[CH_FLAGS] >> 3) & 0x0f);
-      m17->setMode(M17Channel::Mode::Voice);
-      m17->setEncryptionMode(M17Channel::EncryptionMode::None);
-      m17->enableAPRS(1 == cptr[CH_INFO+2]);
-      m17->setMetaText(readString(cptr+CH_M17_META, M17_META_SIZE));
-      unsigned int ct = qFromLittleEndian<quint16>(cptr+CH_INFO+3);
-      QString dest = readString(cptr+CH_M17_DEST, M17_DEST_SIZE);
-      if (contacts.contains(ct) && contacts[ct]->is<M17Contact>()) {
-        m17->setContact(contacts[ct]->as<M17Contact>());
-      } else if (! dest.isEmpty()) {
-        // Destination without contact: find or create one
-        M17Contact *found = nullptr;
-        for (Contact *c : contacts)
-          if (c->is<M17Contact>() && (0 == c->as<M17Contact>()->call().compare(dest, Qt::CaseInsensitive)))
-            found = c->as<M17Contact>();
-        if (nullptr == found) {
-          found = new M17Contact(dest, false, dest);
-          config->contacts()->add(found);
-          contacts[0x10000 + i] = found;
-        }
-        m17->setContact(found);
-      }
-      obj = m17;
-    } else {
-      logWarn() << "Skip channel '" << name << "' at index " << i << ": unsupported mode "
-                << mode << ".";
+    Channel *obj = decodeChannel(cptr, config, &contacts, i);
+    if (nullptr == obj)
       continue;
-    }
-
-    obj->setName(name);
-    obj->setRXFrequency(Frequency::fromHz(qFromLittleEndian<quint32>(cptr+CH_RX_FREQ)));
-    obj->setTXFrequency(Frequency::fromHz(qFromLittleEndian<quint32>(cptr+CH_TX_FREQ)));
-    obj->setRXOnly(cptr[CH_FLAGS] & 0x04);
-    obj->setPowerMilliwatts(qFromLittleEndian<quint32>(cptr+CH_POWER));
     config->channelList()->add(obj);
     channels[i] = obj;
   }
