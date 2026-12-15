@@ -22,6 +22,12 @@ with qRTX [here](https://github.com/UnImAtrIXzEr0/qRTX/issues), not to the qdmr 
 | Radio | Firmware | Status |
 | --- | --- | --- |
 | TYT MD-UV380 / MD-UV390, Retevis RT3S (MD-UV3x0) | OpenRTX, DB2OE edition | supported, tested on hardware |
+| Baofeng DM-1701 / Retevis RT84 | OpenRTX, DB2OE edition | **untested**: support is new, a first hardware test is under way |
+
+qRTX and the firmware changes are developed mainly on the MD-UV3x0. The firmware is also built for
+other radios, see the
+[firmware test status](https://github.com/UnImAtrIXzEr0/openrtx-releases#supported-radios);
+qRTX does not support those.
 
 qRTX checks the radio before every transfer. Other radios, the vendor firmware and other OpenRTX
 builds are detected and **never written**. The DMR radios of qdmr are not offered in qRTX; use
@@ -40,19 +46,52 @@ qdmr for them.
 - Clean-up of codeplug leftovers of the vendor firmware.
 - Sets up USB access itself (udev rules on Linux, WinUSB driver for the bootloader on Windows).
 
+## Screenshots
+
+<p align="center">
+  <img src="doc/screenshots/channels.png" alt="qRTX main window with the channel list" width="820"><br>
+  <sub>Channels: FM and M17 side by side, repeater offset instead of a TX frequency, power in watts.
+  The sidebar follows the menu of the radio.</sub>
+</p>
+
+| Device settings | Destinations |
+| :---: | :---: |
+| <a href="doc/screenshots/device-settings.png"><img src="doc/screenshots/device-settings.png" alt="Device settings" width="400"></a> | <a href="doc/screenshots/destinations.png"><img src="doc/screenshots/destinations.png" alt="M17 destinations" width="400"></a> |
+| Callsign, display, M17 and radio settings, read and written directly. | M17 reflectors and stations as the radio shows them (up to 64). |
+| **Reflector directory** | **Message templates** |
+| <a href="doc/screenshots/reflector-directory.png"><img src="doc/screenshots/reflector-directory.png" alt="M17 reflector directory" width="400"></a> | <a href="doc/screenshots/message-templates.png"><img src="doc/screenshots/message-templates.png" alt="Message templates" width="400"></a> |
+| Pick reflectors from the official M17 host list, with search. | Ready-made texts for M17 messages on the radio. |
+| **Memory banks** | **Maintenance** |
+| <a href="doc/screenshots/memory-banks.png"><img src="doc/screenshots/memory-banks.png" alt="Memory banks" width="400"></a> | <a href="doc/screenshots/maintenance.png"><img src="doc/screenshots/maintenance.png" alt="Maintenance page" width="400"></a> |
+| Groups of channels, as selected on the radio under *Memory Banks*. | Firmware update, library, full backup, clean-up, test report, USB access. |
+| **Firmware library** | **Firmware download** |
+| <a href="doc/screenshots/firmware-library.png"><img src="doc/screenshots/firmware-library.png" alt="Firmware library" width="400"></a> | <a href="doc/screenshots/firmware-download.png"><img src="doc/screenshots/firmware-download.png" alt="Firmware download" width="400"></a> |
+| Downloaded, imported and backed-up firmware; mark one as known good. | New firmware from the releases repository, checked against `SHA256SUMS`. |
+| **Test report** | **About** |
+| <a href="doc/screenshots/test-report.png"><img src="doc/screenshots/test-report.png" alt="Test report" width="300"></a> | <a href="doc/screenshots/about.png"><img src="doc/screenshots/about.png" alt="About qRTX" width="340"></a> |
+| Model, firmware, hardware info and a short checklist, ready to paste. | Origin, license and supported radios. |
+
+Captured from `main` (34899b3) on Linux with a demo codeplug; callsigns other than DB2OE are made
+up. Demo of the firmware itself: see
+[openrtx-releases](https://github.com/UnImAtrIXzEr0/openrtx-releases#readme).
+
 ## Download and guides
 
-Ready-to-run packages (Linux AppImage, Windows zip) are published as pre-releases named
-`qrtx-test-<date>-<commit>` in
-[openrtx-releases](https://github.com/UnImAtrIXzEr0/openrtx-releases/releases). They are built
-automatically from `main` of this repository and are not tested on a radio before publishing.
+qRTX and the firmware are separate projects that belong together. Their ready-to-run packages are
+published in one shared releases repository,
+[UnImAtrIXzEr0/openrtx-releases](https://github.com/UnImAtrIXzEr0/openrtx-releases/releases):
+qRTX as pre-releases named `qrtx-test-<date>-<commit>` (Linux AppImage, Windows zip), built
+automatically from `main` of this repository and not tested on a radio before publishing.
 
-Guides (in the releases repository):
+qRTX guides (in this repository):
 
-- [Installing qRTX](https://github.com/UnImAtrIXzEr0/openrtx-releases/blob/main/docs/install-qrtx.md)
+- [Installing qRTX](doc/guide/install.md): Linux and Windows, USB access.
+- [Updating the firmware with qRTX](doc/guide/firmware-update.md): download, check and write firmware.
+- [Backup and restore](doc/guide/backup-and-restore.md): codeplug, saved channels, full device backup, calibration.
+
+Firmware guides (in the releases repository):
+
 - [First installation of the firmware](https://github.com/UnImAtrIXzEr0/openrtx-releases/blob/main/docs/first-installation.md)
-- [Updating the firmware with qRTX](https://github.com/UnImAtrIXzEr0/openrtx-releases/blob/main/docs/update-with-qrtx.md)
-- [Backup and restore](https://github.com/UnImAtrIXzEr0/openrtx-releases/blob/main/docs/backup-and-restore.md)
 - [Bootloader mode](https://github.com/UnImAtrIXzEr0/openrtx-releases/blob/main/docs/bootloader-mode.md)
 - [Troubleshooting](https://github.com/UnImAtrIXzEr0/openrtx-releases/blob/main/docs/troubleshooting.md)
 
