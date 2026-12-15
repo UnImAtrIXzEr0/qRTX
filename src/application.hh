@@ -87,6 +87,8 @@ public slots:
 private:
   /** Takes over settings and OpenRTX flash backups of an earlier install as "qdmr". */
   void migrateFromQdmr();
+  /** Copies the files below @c from that are missing below @c to. Returns the number copied. */
+  int copyMissingFiles(const QString &from, const QString &to);
   /** Sets application icon, widget style, accent colour and style sheet of qRTX. */
   void setupLook();
   void integrateAppImage();
@@ -133,6 +135,8 @@ protected:
 
   // Last detected device:
   USBDeviceDescriptor _lastDevice;
+  /** Data folders taken over from an earlier build, logged once the log file is open. */
+  QStringList _migrated;
 };
 
 #endif // APPLICATION_HH

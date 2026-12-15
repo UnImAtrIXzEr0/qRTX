@@ -44,6 +44,7 @@
 #include "task_progress.hh"
 #include <QSettings>
 #include <QDir>
+#include <QDirIterator>
 #include <QTimer>
 #include <QDateTime>
 #include <QFile>
@@ -63,23 +64,66 @@ inline QStringList getLanguages() {
  * settings and the OpenRTX flash backups are not lost by the rename. */
 void
 Application::migrateFromQdmr() {
+  // Earlier builds used the organisation "DM3MAT" (qdmr's). Paths and settings of those builds,
+  // and of qdmr itself, are found by switching the organisation name for a moment.
+  const QString OldOrganization = "DM3MAT";
+  const QList<QStandardPaths::StandardLocation> locations = {
+    QStandardPaths::AppDataLocation, QStandardPaths::AppLocalDataLocation,
+    QStandardPaths::AppConfigLocation, QStandardPaths::CacheLocation };
+  QStringList newPaths, oldPaths;
+  foreach (QStandardPaths::StandardLocation loc, locations)
+    newPaths.append(QStandardPaths::writableLocation(loc));
+  QString org = organizationName();
+  setOrganizationName(OldOrganization);
+  foreach (QStandardPaths::StandardLocation loc, locations)
+    oldPaths.append(QStandardPaths::writableLocation(loc));
+  setOrganizationName(org);
+
+  // Settings: from the old qRTX builds, else from qdmr.
   QSettings current;
   if (current.allKeys().isEmpty()) {
-    QSettings old(organizationName(), "qdmr");
+    QSettings oldQrtx(OldOrganization, applicationName());
+    QSettings oldQdmr(OldOrganization, "qdmr");
+    QSettings &old = oldQrtx.allKeys().isEmpty() ? oldQdmr : oldQrtx;
     foreach (QString key, old.allKeys())
       current.setValue(key, old.value(key));
+    current.sync();
   }
 
-  QDir data(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation));
-  // cleanPath: the new directory may not exist yet, so ".." cannot be resolved by the OS.
-  QDir oldData(QDir::cleanPath(data.absoluteFilePath("../qdmr")));
-  QString sub = "openrtx-uv390-backups";
-  if ((! data.exists(sub)) && oldData.exists(sub)) {
-    data.mkpath(sub);
-    QDir src(oldData.absoluteFilePath(sub));
-    foreach (QString name, src.entryList(QDir::Files))
-      QFile::copy(src.absoluteFilePath(name), data.absoluteFilePath(sub + "/" + name));
+  // Data (backups, firmware library, log, caches): copy every file that is not there yet. Never
+  // overwrite, never delete: the old folders stay as they are.
+  for (int i=0; i<locations.size(); i++) {
+    if (newPaths.at(i).isEmpty() || oldPaths.at(i).isEmpty() || (newPaths.at(i) == oldPaths.at(i)))
+      continue;
+    copyMissingFiles(oldPaths.at(i), newPaths.at(i));
   }
+
+  // qdmr's own backups of radios running OpenRTX.
+  QDir oldQdmrData(QDir::cleanPath(QDir(oldPaths.first()).absoluteFilePath("../qdmr")));
+  QString sub = "openrtx-uv390-backups";
+  if (oldQdmrData.exists(sub))
+    copyMissingFiles(oldQdmrData.absoluteFilePath(sub), QDir(newPaths.first()).absoluteFilePath(sub));
+}
+
+int
+Application::copyMissingFiles(const QString &from, const QString &to) {
+  QDir src(from);
+  if (! src.exists())
+    return 0;
+  int copied = 0;
+  QDirIterator it(from, QDir::Files | QDir::Hidden | QDir::NoSymLinks, QDirIterator::Subdirectories);
+  while (it.hasNext()) {
+    QString file = it.next();
+    QString target = QDir(to).absoluteFilePath(src.relativeFilePath(file));
+    if (QFileInfo::exists(target))
+      continue;
+    QDir().mkpath(QFileInfo(target).absolutePath());
+    if (QFile::copy(file, target))
+      copied++;
+  }
+  if (copied)
+    _migrated.append(QString("%1 -> %2 (%3 files)").arg(from, to).arg(copied));
+  return copied;
 }
 
 /* Started from an AppImage there is no installed desktop entry and no icon in the icon theme.
@@ -213,8 +257,10 @@ Application::Application(int &argc, char *argv[])
   // qRTX: fork of qdmr for radios running OpenRTX. Own name, so it can be installed next to qdmr.
   setApplicationName("qrtx");
   setApplicationDisplayName("qRTX");
-  setOrganizationName("DM3MAT");
-  setOrganizationDomain("hmatuschek.github.io");
+  // Own organisation name: settings and data live under "qRTX" (e.g. ~/.local/share/qRTX/qrtx),
+  // no longer under the call sign of the qdmr author. migrateFromQdmr() takes the old ones over.
+  setOrganizationName("qRTX");
+  setOrganizationDomain(QString());
   setApplicationVersion(VERSION_STRING);
   setDesktopFileName("qrtx");
   migrateFromQdmr();
@@ -226,6 +272,8 @@ Application::Application(int &argc, char *argv[])
   QString logdir = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
   // Log all messages to file
   Logger::get().addHandler(new FileLogHandler(logdir+"/qrtx.log", LogMessage::Level::DEBUG));
+  foreach (QString m, _migrated)
+    logInfo() << "Took over data of an earlier build: " << m << ".";
 
   // register icon themes
   QStringList iconPaths = QIcon::themeSearchPaths();
