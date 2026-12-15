@@ -318,6 +318,30 @@ OpenRTXUV390Test::testLegacyCleanupPlan() {
   QVERIFY(! cleanup.matchesAfter(flash, flash.left(keep)));          // nothing erased
   QVERIFY(! cleanup.matchesAfter(flash, other));                     // codeplug damaged
   QVERIFY(! OpenRTXCleanup().matchesBefore(flash, flash));           // no plan
+  // A sector that keeps its content after the erase (seen at 0x2F000 on an MD-UV380): accepted
+  // and reported when asked for, never anything else.
+  QList<uint32_t> unerased;
+  QVERIFY(cleanup.matchesAfter(flash, after.left(keep), &unerased));
+  QVERIFY(unerased.isEmpty());
+  QByteArray stuck = after.left(keep);
+  memcpy(stuck.data()+0x2000, flash.constData()+0x2000, 0x1000);    // first sector kept
+  QVERIFY(! cleanup.matchesAfter(flash, stuck));
+  QVERIFY(cleanup.matchesAfter(flash, stuck, &unerased));
+  QCOMPARE(unerased, QList<uint32_t>({0x2000}));
+  stuck[0x2041] = 0x99;                                               // neither erased nor kept
+  QVERIFY(! cleanup.matchesAfter(flash, stuck, &unerased));
+  QByteArray damaged = after.left(keep);
+  damaged[0x110000 + 40] = char(damaged.at(0x110000 + 40) ^ 0x01);
+  QVERIFY(! cleanup.matchesAfter(flash, damaged, &unerased));        // codeplug changed
+  // The next plan leaves a known stuck sector alone.
+  QByteArray leftover = flash;
+  cleanup.apply(leftover);
+  leftover[0x2040] = 0x12;                                            // what the flash kept
+  OpenRTXCleanup again;
+  QVERIFY(again.plan(leftover, err));
+  QCOMPARE(again.ranges().size(), 1);
+  QVERIFY(again.plan(leftover, QList<uint32_t>({0x2000}), err));
+  QVERIFY(again.ranges().isEmpty());
   // RTXC kept, untouched areas kept, leftovers gone
   QCOMPARE(after.mid(0x110000, rtxcLen), flash.mid(0x110000, rtxcLen));
   QCOMPARE(uint8_t(after.at(0x0100)), uint8_t(0x55));

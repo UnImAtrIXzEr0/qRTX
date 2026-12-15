@@ -38,6 +38,8 @@ public:
   /** A flash range to overwrite with 0xFF: address and length, 4 kB aligned. */
   typedef QPair<uint32_t, uint32_t> Range;
 
+  /** Size of a flash sector, the unit of an erase. */
+  static constexpr uint32_t SectorSize = 0x1000;
   /** Size of the chunks checked for data. */
   static constexpr uint32_t ChunkSize = 0x10000;
   /** Maximum number of ranges in one write (segments the firmware accepts). */
@@ -48,6 +50,10 @@ public:
    * codeplug at 0x110000: without it, removing the TyT codeplug would leave the radio without
    * channels. */
   bool plan(const QByteArray &flash, const ErrorStack &err=ErrorStack());
+  /** Same as above, but 4 kB sectors listed in @c keep are taken as erased: sectors that
+   * resisted an earlier clean-up (see matchesAfter()) are not planned again on their own. */
+  bool plan(const QByteArray &flash, const QList<uint32_t> &keep,
+            const ErrorStack &err=ErrorStack());
 
   /** The areas with the amount of data found. */
   const QList<Area> &areas() const;
@@ -62,15 +68,23 @@ public:
    * the one the plan was made from: same OpenRTX codeplug, same content everywhere else. */
   bool matchesBefore(const QByteArray &before, const QByteArray &again) const;
   /** Checks the start of a flash image read after the clean-up: the OpenRTX codeplug is
-   * unchanged and the planned ranges below codeplugEnd() are erased. */
-  bool matchesAfter(const QByteArray &before, const QByteArray &after) const;
+   * unchanged and the planned ranges below codeplugEnd() are erased.
+   *
+   * Some radios hold 4 kB sectors in the TyT area that keep their content after an erase
+   * (seen on an MD-UV380: one byte at 0x2F003 stays, before and after every clean-up). If
+   * @c unerased is given, a planned sector that is either erased or still exactly as before is
+   * accepted, and the unchanged ones are listed there. Any other difference fails. Without
+   * @c unerased every planned sector must be erased. */
+  bool matchesAfter(const QByteArray &before, const QByteArray &after,
+                    QList<uint32_t> *unerased=nullptr) const;
 
   /** Applies the plan to a flash image (sets the ranges to 0xFF), e.g. to check the result. */
   void apply(QByteArray &flash) const;
 
 protected:
   /** Adds the chunks of [start, end) that hold data. Returns the bytes added. */
-  uint32_t addUsed(const QByteArray &flash, uint32_t start, uint32_t end);
+  uint32_t addUsed(const QByteArray &flash, uint32_t start, uint32_t end,
+                   const QList<uint32_t> &keep);
 
 protected:
   QList<Area> _areas;

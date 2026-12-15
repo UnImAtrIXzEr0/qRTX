@@ -10,10 +10,15 @@ static const uint32_t TyTChannelStart  = 0x110000, TyTChannelEnd  = 0x1a0000;
 // The last 64 kB of the database area (0xFA0000-0xFAFFFF) hold the channels saved on the radio
 // (device memory) of newer firmware: never part of the clean-up.
 static const uint32_t TyTDatabaseStart = 0x200000, TyTDatabaseEnd = 0xfa0000;
-static const uint32_t FlashSize = 0x1000000, SectorSize = 0x1000;
+static const uint32_t FlashSize = 0x1000000;
 
 bool
 OpenRTXCleanup::plan(const QByteArray &flash, const ErrorStack &err) {
+  return plan(flash, QList<uint32_t>(), err);
+}
+
+bool
+OpenRTXCleanup::plan(const QByteArray &flash, const QList<uint32_t> &keep, const ErrorStack &err) {
   _areas.clear();
   _ranges.clear();
   _codeplugEnd = 0;
@@ -44,7 +49,7 @@ OpenRTXCleanup::plan(const QByteArray &flash, const ErrorStack &err) {
   for (const auto &a: areas) {
     if (a.start >= a.end)
       continue;
-    _areas.append(Area{ a.name, a.start, a.end, addUsed(flash, a.start, a.end) });
+    _areas.append(Area{ a.name, a.start, a.end, addUsed(flash, a.start, a.end, keep) });
   }
 
   // The firmware takes at most MaxRanges segments per write: join the ranges with the smallest
@@ -62,13 +67,19 @@ OpenRTXCleanup::plan(const QByteArray &flash, const ErrorStack &err) {
 }
 
 uint32_t
-OpenRTXCleanup::addUsed(const QByteArray &flash, uint32_t start, uint32_t end) {
+OpenRTXCleanup::addUsed(const QByteArray &flash, uint32_t start, uint32_t end,
+                        const QList<uint32_t> &keep) {
   uint32_t used = 0;
   for (uint32_t addr=start; addr<end; ) {
     uint32_t next = qMin(end, ((addr / ChunkSize) + 1) * ChunkSize);
     bool erased = true;
-    for (uint32_t i=addr; erased && (i<next); i++)
+    for (uint32_t i=addr; erased && (i<next); i++) {
+      if (keep.contains(i - (i % SectorSize))) {
+        i = i - (i % SectorSize) + SectorSize - 1;   // sector known to resist the erase
+        continue;
+      }
       erased = (0xff == uint8_t(flash.at(i)));
+    }
     if (! erased) {
       used += next-addr;
       // Join with the previous range if adjacent
@@ -120,15 +131,32 @@ OpenRTXCleanup::matchesBefore(const QByteArray &before, const QByteArray &again)
 }
 
 bool
-OpenRTXCleanup::matchesAfter(const QByteArray &before, const QByteArray &after) const {
+OpenRTXCleanup::matchesAfter(const QByteArray &before, const QByteArray &after,
+                             QList<uint32_t> *unerased) const {
   if ((0 == _codeplugEnd) || (uint32_t(before.size()) < _codeplugEnd)
       || (uint32_t(after.size()) < _codeplugEnd))
     return false;
+  if (unerased)
+    unerased->clear();
+
   QByteArray expected = before.left(_codeplugEnd);
   foreach (const Range &r, _ranges) {
     if (r.first >= _codeplugEnd)
       continue;
     memset(expected.data()+r.first, 0xff, qMin(r.second, _codeplugEnd - r.first));
   }
-  return 0 == memcmp(expected.constData(), after.constData(), _codeplugEnd);
+
+  for (uint32_t s=0; s<_codeplugEnd; s+=SectorSize) {
+    uint32_t len = qMin(SectorSize, _codeplugEnd - s);
+    if (0 == memcmp(expected.constData()+s, after.constData()+s, len))
+      continue;
+    // Only a planned sector may differ from what was expected, and only by keeping its content.
+    bool planned = false;
+    foreach (const Range &r, _ranges)
+      planned |= (s >= r.first) && (s < (r.first + r.second));
+    if ((! planned) || (! unerased) || (0 != memcmp(before.constData()+s, after.constData()+s, len)))
+      return false;
+    unerased->append(s);
+  }
+  return true;
 }

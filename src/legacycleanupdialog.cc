@@ -16,6 +16,7 @@
 #include <QApplication>
 #include <QThread>
 #include <QLocale>
+#include <QSettings>
 
 const QString LegacyCleanupDialog::ConfirmWord = "CLEAN";
 
@@ -129,8 +130,17 @@ LegacyCleanupDialog::run(QWidget *parent) {
   logInfo() << "Saved full device backup to '" << backupFile << "' before the clean-up.";
 
   // 3. Plan and preview
+  // Sectors that kept their content in an earlier clean-up are not planned again on their own.
+  QList<uint32_t> keep;
+  foreach (const QString &s, QSettings().value("cleanup/unerasableSectors").toStringList()) {
+    bool ok = false; uint32_t addr = s.toUInt(&ok, 16);
+    if (ok) keep.append(addr);
+  }
+  if (! keep.isEmpty())
+    logInfo() << "Clean-up ignores sectors that resisted an earlier erase: "
+              << QSettings().value("cleanup/unerasableSectors").toStringList().join(", ") << ".";
   OpenRTXCleanup plan;
-  if (! plan.plan(flash, err)) {
+  if (! plan.plan(flash, keep, err)) {
     QMessageBox::warning(parent, tr("Clean-Up Not Possible"),
                          tr("%1\n\nThe full device backup was saved as\n%2")
                          .arg(err.format(), backupFile));
@@ -216,12 +226,37 @@ LegacyCleanupDialog::run(QWidget *parent) {
                          .arg(backupFile));
     return;
   }
-  if (! plan.matchesAfter(flash, after)) {
+  QList<uint32_t> unerased;
+  if (! plan.matchesAfter(flash, after, &unerased)) {
     QMessageBox::critical(parent, tr("Clean-Up Check Failed"),
                           tr("After the clean-up the radio does not hold what was expected: the "
                              "OpenRTX codeplug changed or data were not erased. Read the codeplug "
                              "from the radio and write it again if channels are missing. The full "
                              "device backup from before is\n%1").arg(backupFile));
+    return;
+  }
+
+  if (! unerased.isEmpty()) {
+    // The flash kept these sectors as they were (seen on an MD-UV380 at 0x2F000). OpenRTX does
+    // not use them; remember them so that the next clean-up does not try again.
+    QStringList list = QSettings().value("cleanup/unerasableSectors").toStringList();
+    QStringList names;
+    foreach (uint32_t addr, unerased) {
+      QString hex = QString::number(addr, 16).toUpper();
+      names.append(hex + "h");
+      if (! list.contains(hex))
+        list.append(hex);
+    }
+    QSettings().setValue("cleanup/unerasableSectors", list);
+    logWarn() << "Clean-up: " << unerased.size() << " sector(s) kept their content after the "
+              << "erase: " << names.join(", ") << ". The OpenRTX codeplug is unchanged.";
+    QMessageBox::information(parent, tr("Clean-Up Done"),
+                             tr("The legacy data were removed, except %n sector(s) of 4 kB that "
+                                "the flash kept as they were (%1). OpenRTX does not use them, the "
+                                "radio works normally, and the next clean-up leaves them alone. "
+                                "The OpenRTX codeplug is unchanged. The radio restarts.\n\nThe "
+                                "full device backup from before is\n%2", "", unerased.size())
+                             .arg(names.join(", "), backupFile));
     return;
   }
 
