@@ -1,6 +1,7 @@
 #include "openrtx_uv390.hh"
 #include "openrtx_rtxc.hh"
 #include "openrtx_devmem.hh"
+#include "openrtx_msgtemplates.hh"
 #include <QtEndian>
 #include "uv390_limits.hh"
 #include "config.hh"
@@ -268,17 +269,22 @@ OpenRTXUV390::download() {
 
   // Channels saved on the radio (device memory): part of a full read, otherwise read on their
   // own. Without them the codeplug is still complete, the device memory is then left alone.
+  // The message templates follow them in the same area of the flash.
   _codeplug.setDeviceMemory(QByteArray());
-  if (image.size() >= qint64(OpenRTXDeviceMemory::Address + OpenRTXDeviceMemory::AreaSize)) {
+  _codeplug.setMessageTemplates(QByteArray());
+  if (image.size() >= qint64(OpenRTXMessageTemplates::Address + OpenRTXMessageTemplates::AreaSize)) {
     QByteArray area = image.mid(OpenRTXDeviceMemory::Address, OpenRTXDeviceMemory::AreaSize);
     saveDeviceMemorySnapshot(area);
     _codeplug.setDeviceMemory(area);
+    _codeplug.setMessageTemplates(image.mid(OpenRTXMessageTemplates::Address,
+                                            OpenRTXMessageTemplates::AreaSize));
   } else if (_dev->hasCapability("RANGE")) {
-    QByteArray area; ErrorStack devmemErr;
+    QByteArray area, templates; ErrorStack devmemErr;
     if (reconnect(tr("The radio restarts. Waiting for it to read the saved channels..."),
                   devmemErr)
-        && readDeviceMemory(area, devmemErr)) {
+        && readDeviceMemory(area, templates, devmemErr)) {
       _codeplug.setDeviceMemory(area);
+      _codeplug.setMessageTemplates(templates);
     } else {
       logWarn() << "Cannot read the channels saved on the radio (device memory), they are "
                    "not shown and will not be changed: " << devmemErr.format(" ");
@@ -381,6 +387,10 @@ OpenRTXUV390::upload() {
     segments.append({OpenRTXDeviceMemory::Address, area});
   }
 
+  // Message templates, only if they changed since the last read
+  if (rtxc && _dev->hasCapability("RANGE") && _codeplug.writesMessageTemplates())
+    segments.append({OpenRTXMessageTemplates::Address, _codeplug.encodedMessageTemplates()});
+
   emit transferStatus(tr("Writing the codeplug to the radio..."));
   // Writing takes the first 60% of the progress, reading back the rest.
   if (! _dev->writeFlash(segments, [this](int p) { emit uploadProgress(p*60/100); }, 120000,
@@ -434,11 +444,17 @@ OpenRTXUV390::reconnect(const QString &status, const ErrorStack &err) {
 
 
 bool
-OpenRTXUV390::readDeviceMemory(QByteArray &area, const ErrorStack &err) {
-  emit transferStatus(tr("Reading the channels saved on the radio..."));
-  if (! _dev->readRange(area, OpenRTXDeviceMemory::Address, OpenRTXDeviceMemory::AreaSize,
-                        nullptr, err))
+OpenRTXUV390::readDeviceMemory(QByteArray &area, QByteArray &templates, const ErrorStack &err) {
+  emit transferStatus(tr("Reading the channels and message templates saved on the radio..."));
+  // One read for both: every transfer restarts the radio.
+  const unsigned int size = OpenRTXMessageTemplates::Address + OpenRTXMessageTemplates::AreaSize
+      - OpenRTXDeviceMemory::Address;
+  QByteArray all;
+  if (! _dev->readRange(all, OpenRTXDeviceMemory::Address, size, nullptr, err))
     return false;
+  area = all.left(OpenRTXDeviceMemory::AreaSize);
+  templates = all.mid(OpenRTXMessageTemplates::Address - OpenRTXDeviceMemory::Address,
+                      OpenRTXMessageTemplates::AreaSize);
   saveDeviceMemorySnapshot(area);
   return true;
 }

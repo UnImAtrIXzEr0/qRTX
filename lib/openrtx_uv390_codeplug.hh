@@ -63,6 +63,14 @@ public:
   bool writesDeviceMemory() const;
   /** The device memory area produced by the last @c encode(). */
   const QByteArray &encodedDeviceMemory() const;
+  /** Sets the message template area as read from the radio (see @c OpenRTXMessageTemplates). If
+   * it holds templates, @c decode() puts them into the SMS templates. Empty means not read. */
+  void setMessageTemplates(const QByteArray &area);
+  /** Returns @c true if the last @c encode() produced a message template area that differs from
+   * the one read from the radio (or none was read): it has to be written. */
+  bool writesMessageTemplates() const;
+  /** The message template area produced by the last @c encode(). */
+  const QByteArray &encodedMessageTemplates() const;
 
   bool index(Config *config, Context &ctx, const ErrorStack &err=ErrorStack()) const override;
 
@@ -92,6 +100,10 @@ protected:
   QByteArray _deviceMemory;
   /** Device memory area to write, produced by @c encode(). */
   QByteArray _encodedDeviceMemory;
+  /** Message template area read from the radio. */
+  QByteArray _messageTemplates;
+  /** Message template area to write, produced by @c encode(). */
+  QByteArray _encodedMessageTemplates;
 };
 
 #endif // OPENRTX_UV390_CODEPLUG_HH

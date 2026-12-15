@@ -25,6 +25,7 @@
 #include "zonelistview.hh"
 #include "devicesettingsview.hh"
 #include "qrtxui.hh"
+#include "messagetemplatesview.hh"
 #include "openrtx_xmodem.hh"
 #include "testreportdialog.hh"
 #include "usbaccess.hh"
@@ -209,6 +210,10 @@ MainWindow::MainWindow(Config *config, QWidget *parent)
     connect(station, &QPushButton::clicked, _contactList, &ContactListView::onAddStation);
     _stationButton = station;
   }
+  auto templatesView = new MessageTemplatesView(config);
+  auto templatesPage = new PageFrame(tr("Message Templates"),
+      tr("Texts to pick on the radio when writing an M17 message."), templatesView);
+  templatesPage->addHeaderWidget(templatesView->addButton());
   auto toolsPage = new PageFrame(tr("Maintenance"),
       tr("Firmware, backups and clean-up of a radio running OpenRTX."), createToolsView());
 
@@ -253,6 +258,7 @@ MainWindow::MainWindow(Config *config, QWidget *parent)
   _channelItem = page(tr("Channels"), "channels", _channelPage);
   _zoneItem = page(tr("Memory Banks"), "banks", _zonePage);
   _contactItem = page(tr("Destinations"), "reflectors", _contactPage);
+  page(tr("Message Templates"), "message", templatesPage);
   section(tr("Tools"));
   page(tr("Maintenance"), "firmware", toolsPage);
   _dmrNavItems.append(section(tr("DMR and TyT")));

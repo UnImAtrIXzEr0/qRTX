@@ -1,6 +1,7 @@
 #include "openrtx_uv390_codeplug.hh"
 #include "openrtx_rtxc.hh"
 #include "openrtx_devmem.hh"
+#include "openrtx_msgtemplates.hh"
 #include "config.hh"
 #include "channel.hh"
 #include "contact.hh"
@@ -53,7 +54,35 @@ OpenRTXUV390Codeplug::decode(Config *config, const ErrorStack &err) {
     if (0 > OpenRTXDeviceMemory::decode(_deviceMemory, config, err))
       return false;
   }
+
+  // Message templates, if the radio has its own
+  if (! _messageTemplates.isEmpty())
+    OpenRTXMessageTemplates::decode(_messageTemplates, config, err);
   return true;
+}
+
+void
+OpenRTXUV390Codeplug::setMessageTemplates(const QByteArray &area) {
+  _messageTemplates = area;
+}
+
+bool
+OpenRTXUV390Codeplug::writesMessageTemplates() const {
+  if (_encodedMessageTemplates.isEmpty())
+    return false;
+  // Not read: write only if there are templates
+  if (_messageTemplates.isEmpty())
+    return OpenRTXMessageTemplates::isValid(_encodedMessageTemplates);
+  // Unchanged, or no templates on either side (any content without a valid record)
+  if (_messageTemplates == _encodedMessageTemplates)
+    return false;
+  return OpenRTXMessageTemplates::isValid(_messageTemplates)
+      || OpenRTXMessageTemplates::isValid(_encodedMessageTemplates);
+}
+
+const QByteArray &
+OpenRTXUV390Codeplug::encodedMessageTemplates() const {
+  return _encodedMessageTemplates;
 }
 
 void
@@ -98,6 +127,12 @@ OpenRTXUV390Codeplug::encode(Config *config, const Flags &flags, const ErrorStac
   if (OpenRTXDeviceMemory::bank(config)
       && (! OpenRTXDeviceMemory::encode(config, _encodedDeviceMemory, err))) {
     _encodedDeviceMemory.clear();
+    return false;
+  }
+
+  _encodedMessageTemplates.clear();
+  if (! OpenRTXMessageTemplates::encode(config, _encodedMessageTemplates, err)) {
+    _encodedMessageTemplates.clear();
     return false;
   }
   return true;

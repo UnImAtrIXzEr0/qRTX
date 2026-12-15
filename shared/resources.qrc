@@ -30,6 +30,7 @@
         <file alias="firmware.png">branding/icons/firmware.png</file>
         <file alias="globe.png">branding/icons/globe.png</file>
         <file alias="grid.png">branding/icons/grid.png</file>
+        <file alias="message.png">branding/icons/message.png</file>
         <file alias="new.png">branding/icons/new.png</file>
         <file alias="open.png">branding/icons/open.png</file>
         <file alias="plus.png">branding/icons/plus.png</file>
