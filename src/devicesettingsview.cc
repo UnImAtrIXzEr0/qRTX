@@ -119,6 +119,7 @@ DeviceSettingsView::DeviceSettingsView(QWidget *parent)
                            "frequency is entered. OFF: offset only by hand.")));
   radio->form()->addRow(tr("TX Timeout"), hint(_txTimeout,
                         tr("Transmitting stops after this time.")));
+  _radioForm = radio->form();
 
   // M17
   auto m17 = new Card(tr("M17"));
@@ -244,6 +245,16 @@ DeviceSettingsView::DeviceSettingsView(QWidget *parent)
            tr("Treble of received M17 audio."));
   addAudio(_spkCard, "fm_deemph", tr("De-emph"), onOff(new QCheckBox()),
            tr("FM de-emphasis of received audio."));
+  // Settings > Radio > Tail Elim. (MD-UV3x0 only): CTCSS phase shift at the end of a transmission.
+  auto tail = combo({{tr("OFF"), 0}, {QString::fromUtf8("120\u00b0"), 1},
+                     {QString::fromUtf8("180\u00b0"), 2}, {QString::fromUtf8("240\u00b0"), 3}});
+  _radioForm->addRow(tr("Tail Elim."), hint(tail,
+                     tr("CTCSS tail elimination: phase shift of the tone at the end of a "
+                        "transmission, so repeaters and radios close the squelch without a "
+                        "noise burst. OFF: no phase shift.")));
+  _radioForm->setRowVisible(tail, false);
+  _audio["ctcss_tail"] = tail;
+  _audioForm["ctcss_tail"] = _radioForm;
   _micCard->setVisible(false);
   _spkCard->setVisible(false);
 
@@ -365,7 +376,10 @@ DeviceSettingsView::setValues(const QMap<QString, QString> &values) {
   _micCard->form()->setRowVisible(_micFilterAudio, audioMenu);
   bool mic = audioMenu, spk = false;
   foreach (QString key, _audioPresent)
-    (_audioForm[key] == _micCard->form() ? mic : spk) = true;
+    if (_audioForm[key] == _micCard->form())
+      mic = true;
+    else if (_audioForm[key] == _spkCard->form())
+      spk = true;
   _micCard->setVisible(mic);
   _spkCard->setVisible(spk);
 }
@@ -535,7 +549,7 @@ DeviceSettingsView::shownKeys() {
     "voice", "phonetic", "macro_latch", "gps", "gps_time", "meta_text", "standby_led",
     "fm_mic_att_nfm", "fm_mic_att_fm", "m17_mic_db", "m17_tx_bass", "m17_tx_treble", "fm_preemph",
     "fm_compressor", "fm_comp_point", "fm_mic_agc", "fm_agc_level", "m17_rx_level", "m17_rx_bass",
-    "m17_rx_treble", "fm_deemph" };
+    "m17_rx_treble", "fm_deemph", "ctcss_tail" };
   return shown;
 }
 
@@ -544,6 +558,6 @@ DeviceSettingsView::audioKeys() {
   static const QStringList keys = {
     "fm_mic_att_nfm", "fm_mic_att_fm", "m17_mic_db", "m17_tx_bass", "m17_tx_treble", "fm_preemph",
     "fm_compressor", "fm_comp_point", "fm_mic_agc", "fm_agc_level", "m17_rx_level", "m17_rx_bass",
-    "m17_rx_treble", "fm_deemph" };
+    "m17_rx_treble", "fm_deemph", "ctcss_tail" };
   return keys;
 }

@@ -36,7 +36,7 @@ public:
                                               const QMap<QString, QString> &onRadio);
   /** Keys of the settings the page shows. */
   static const QStringList &shownKeys();
-  /** Keys of Settings > Audio, shown only if the firmware reports them. */
+  /** Keys of Settings > Audio (and Radio > Tail Elim.), shown only if the firmware reports them. */
   static const QStringList &audioKeys();
 
 public slots:
@@ -69,7 +69,7 @@ protected:
   /** Keys of _audio the radio (or the last session) reported. */
   QStringList _audioPresent;
   class Card *_micCard, *_spkCard;
-  QFormLayout *_m17Form;
+  QFormLayout *_m17Form, *_radioForm;
   /** Filter M17 in the Microphone card; mirrors _micFilter, which newer firmware moved there. */
   QCheckBox *_micFilterAudio;
   /** Settings the page does not show (e.g. contrast), kept as read. */
