@@ -77,6 +77,7 @@
     <addaction name="actionImport"/>
     <addaction name="separator"/>
     <addaction name="actionSettings"/>
+    <addaction name="actionShortcuts"/>
     <addaction name="separator"/>
     <addaction name="actionQuit"/>
    </widget>
@@ -105,6 +106,8 @@
      <string>&amp;Help</string>
     </property>
     <addaction name="actionHelp"/>
+    <addaction name="actionLog"/>
+    <addaction name="actionCheckUpdates"/>
     <addaction name="separator"/>
     <addaction name="actionAbout"/>
    </widget>
@@ -265,6 +268,30 @@
    </property>
    <property name="toolTip">
     <string>Write a firmware file to the radio. The firmware on the radio is saved first if it runs OpenRTX.</string>
+   </property>
+  </action>
+  <action name="actionShortcuts">
+   <property name="text">
+    <string>S&amp;hortcuts...</string>
+   </property>
+   <property name="toolTip">
+    <string>Create or remove the start menu entry and the desktop icon of qRTX.</string>
+   </property>
+  </action>
+  <action name="actionCheckUpdates">
+   <property name="text">
+    <string>Check for &amp;Updates...</string>
+   </property>
+   <property name="toolTip">
+    <string>Look for a newer qRTX in the releases repository and install it (asks first).</string>
+   </property>
+  </action>
+  <action name="actionLog">
+   <property name="text">
+    <string>&amp;Log...</string>
+   </property>
+   <property name="toolTip">
+    <string>Show everything qRTX logged since it was started, live, to copy or save for a report.</string>
    </property>
   </action>
   <action name="actionUsbAccess">

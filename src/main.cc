@@ -6,6 +6,9 @@
 #include "logger.hh"
 #include "settings.hh"
 #include "usbaccess.hh"
+#include "shortcuts.hh"
+#include "logwindow.hh"
+#include "selfupdate.hh"
 #include <QSplashScreen>
 #include <QElapsedTimer>
 #include <QTimer>
@@ -15,6 +18,8 @@
 
 int main(int argc, char *argv[])
 {
+  // Keep the log of this session for Help > Log, from the very start.
+  LogBuffer::install();
   QTextStream out(stderr);
   auto handler = new StreamLogHandler(out, LogMessage::Level::INFO);
   Logger::get().addHandler(handler);
@@ -75,6 +80,8 @@ int main(int argc, char *argv[])
       app.showAbout();
       settings.setShowDisclaimer(false);
     }
+    Shortcuts::askAtStart(mainWindow);
+    SelfUpdate::offerReplaceInstalled(mainWindow);
     UsbAccess::checkAtStart(mainWindow);
   });
 

@@ -21,6 +21,19 @@ if (GIT_FOUND AND EXISTS "${PROJECT_SOURCE_DIR}/.git")
   endif()
 endif()
 string(TIMESTAMP QRTX_BUILD_DATE "%Y-%m-%d")
+# Time of the source commit (Unix seconds): orders builds for the update check. Falls back to
+# the configure time without git.
+string(TIMESTAMP QRTX_BUILD_TIME "%s" UTC)
+if (GIT_FOUND AND EXISTS "${PROJECT_SOURCE_DIR}/.git")
+  execute_process(COMMAND "${GIT_EXECUTABLE}" -c "safe.directory=${PROJECT_SOURCE_DIR}"
+                          log -1 --format=%ct
+                  WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
+                  OUTPUT_VARIABLE QRTX_COMMIT_TIME OUTPUT_STRIP_TRAILING_WHITESPACE
+                  ERROR_QUIET)
+  if (QRTX_COMMIT_TIME MATCHES "^[0-9]+$")
+    set(QRTX_BUILD_TIME "${QRTX_COMMIT_TIME}")
+  endif()
+endif()
 configure_file(build_info.h.in "${CMAKE_CURRENT_BINARY_DIR}/build_info.h")
 
 qt6_add_resources(qdmr_RCC_SOURCES ../shared/resources.qrc)
@@ -32,6 +45,9 @@ qt6_add_executable(qdmr WIN32
   firmwarelibrary.cc firmwarelibrary.hh firmwaredialog.cc firmwaredialog.hh
   firmwaredownload.cc firmwaredownload.hh jobrunner.cc jobrunner.hh
   usbaccess.cc usbaccess.hh
+  shortcuts.cc shortcuts.hh
+  logwindow.cc logwindow.hh
+  selfupdate.cc selfupdate.hh
   legacycleanupdialog.cc legacycleanupdialog.hh
   batterygate.cc batterygate.hh
   qrtxui.cc qrtxui.hh devicesettingsview.cc devicesettingsview.hh messagetemplatesview.cc messagetemplatesview.hh
@@ -186,8 +202,9 @@ endif()
 target_link_libraries(qdmr PRIVATE Qt6::Core Qt6::Widgets Qt6::Network Qt6::Positioning Qt6::UiTools
   Qt6::Concurrent Qt6::Multimedia Qt6::SerialPort ${LIBUSB_1_LIBS} libdmrconf)
 if (WIN32)
-  # ShellExecuteEx for the WinUSB driver installation (usbaccess.cc).
-  target_link_libraries(qdmr PRIVATE shell32)
+  # ShellExecuteEx for the WinUSB driver installation (usbaccess.cc), IShellLink for the
+  # start menu and desktop shortcuts (shortcuts.cc).
+  target_link_libraries(qdmr PRIVATE shell32 ole32 uuid)
 endif()
 target_include_directories(qdmr PUBLIC "${CMAKE_CURRENT_BINARY_DIR}")
 # The GUI is installed as "qrtx" (qRTX, qdmr for OpenRTX), so it can live next to qdmr.
