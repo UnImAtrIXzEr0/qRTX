@@ -29,6 +29,8 @@
 #include "openrtx_xmodem.hh"
 #include "testreportdialog.hh"
 #include "usbaccess.hh"
+#include "shortcuts.hh"
+#include "logwindow.hh"
 #include "config.hh"
 #include "contact.hh"
 #include "userdatabase.hh"
@@ -152,6 +154,9 @@ MainWindow::MainWindow(Config *config, QWidget *parent)
   connect(ui->actionUpdateFirmware, SIGNAL(triggered()), app, SLOT(updateFirmware()));
   connect(ui->actionFirmwareLibrary, SIGNAL(triggered()), app, SLOT(showFirmwareLibrary()));
   connect(ui->actionUsbAccess, &QAction::triggered, this, [this]() { UsbAccess::showDialog(this); });
+  connect(ui->actionShortcuts, &QAction::triggered, this, [this]() { Shortcuts::showDialog(this); });
+  ui->actionShortcuts->setVisible(Shortcuts::supported());
+  connect(ui->actionLog, &QAction::triggered, this, [this]() { LogWindow::showWindow(this); });
   connect(ui->actionUpload, SIGNAL(triggered()), app, SLOT(uploadCodeplug()));
   connect(ui->actionWriteSatellites, SIGNAL(triggered()), app, SLOT(uploadSatellites()));
 

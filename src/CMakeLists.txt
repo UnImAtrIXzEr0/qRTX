@@ -32,6 +32,8 @@ qt6_add_executable(qdmr WIN32
   firmwarelibrary.cc firmwarelibrary.hh firmwaredialog.cc firmwaredialog.hh
   firmwaredownload.cc firmwaredownload.hh jobrunner.cc jobrunner.hh
   usbaccess.cc usbaccess.hh
+  shortcuts.cc shortcuts.hh
+  logwindow.cc logwindow.hh
   legacycleanupdialog.cc legacycleanupdialog.hh
   batterygate.cc batterygate.hh
   qrtxui.cc qrtxui.hh devicesettingsview.cc devicesettingsview.hh messagetemplatesview.cc messagetemplatesview.hh
@@ -186,8 +188,9 @@ endif()
 target_link_libraries(qdmr PRIVATE Qt6::Core Qt6::Widgets Qt6::Network Qt6::Positioning Qt6::UiTools
   Qt6::Concurrent Qt6::Multimedia Qt6::SerialPort ${LIBUSB_1_LIBS} libdmrconf)
 if (WIN32)
-  # ShellExecuteEx for the WinUSB driver installation (usbaccess.cc).
-  target_link_libraries(qdmr PRIVATE shell32)
+  # ShellExecuteEx for the WinUSB driver installation (usbaccess.cc), IShellLink for the
+  # start menu and desktop shortcuts (shortcuts.cc).
+  target_link_libraries(qdmr PRIVATE shell32 ole32 uuid)
 endif()
 target_include_directories(qdmr PUBLIC "${CMAKE_CURRENT_BINARY_DIR}")
 # The GUI is installed as "qrtx" (qRTX, qdmr for OpenRTX), so it can live next to qdmr.

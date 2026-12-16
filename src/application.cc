@@ -18,6 +18,7 @@
 #include "codeplug.hh"
 #include "config.h"
 #include "build_info.h"
+#include "shortcuts.hh"
 #include "firmwaredialog.hh"
 #include "legacycleanupdialog.hh"
 #include "configmergedialog.hh"
@@ -135,8 +136,8 @@ Application::copyMissingFiles(const QString &from, const QString &to) {
 void
 Application::integrateAppImage() {
 #if defined(Q_OS_LINUX)
-  QString appImage = QString::fromLocal8Bit(qgetenv("APPIMAGE"));
-  if (appImage.isEmpty() || (! QFileInfo(appImage).isFile()))
+  // AppImage and unpacked builds (tar.gz); a system-wide installation has its own icons.
+  if (! Shortcuts::supported())
     return;
   QString dataHome = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation);
   if (dataHome.isEmpty())
@@ -171,38 +172,7 @@ Application::integrateAppImage() {
     hicolor.setFileTime(QDateTime::currentDateTime(), QFileDevice::FileModificationTime);
   }
 
-  // A system-wide installation (make install, distribution package) already provides the desktop
-  // entry. Do not take it over, the user entry would hide it.
-  QString userEntry = dataHome + "/applications/qrtx.desktop";
-  foreach (QString dir, QStandardPaths::standardLocations(QStandardPaths::GenericDataLocation)) {
-    if (QDir::cleanPath(dir) == QDir::cleanPath(dataHome))
-      continue;
-    if (QFileInfo::exists(dir + "/applications/qrtx.desktop"))
-      return;
-  }
-  QFile existing(userEntry);
-  if (existing.exists() && existing.open(QIODevice::ReadOnly)
-      && (! existing.readAll().contains("X-qRTX-AppImage=true")))
-    return; // written by the user, keep it
-  existing.close();
-
-  QString exec = appImage;
-  exec.replace("\\", "\\\\").replace("\"", "\\\"");
-  QByteArray entry = QString(
-        "[Desktop Entry]\n"
-        "Type=Application\n"
-        "Name=qRTX\n"
-        "GenericName=Radio Programming Software\n"
-        "Comment=Program and back up radios running OpenRTX (MD-UV3x0, RT3S, DM-1701)\n"
-        "Exec=\"%1\" %f\n"
-        "TryExec=%2\n"
-        "Icon=qrtx\n"
-        "Terminal=false\n"
-        "Categories=Network;HamRadio;\n"
-        "StartupWMClass=qrtx\n"
-        "X-qRTX-AppImage=true\n").arg(exec, appImage).toUtf8();
-  if (writeIfChanged(userEntry, entry))
-    logInfo() << "Installed desktop entry '" << userEntry << "' for the AppImage.";
+  // Start menu entry (and desktop icon, if chosen) pointing to this AppImage: shortcuts.cc.
 #endif
 }
 
@@ -267,6 +237,8 @@ Application::Application(int &argc, char *argv[])
   migrateFromQdmr();
   setupLook();
   integrateAppImage();
+  // Start menu entry and desktop icon follow the program if it was moved (Linux and Windows).
+  Shortcuts::refresh();
   installEventFilter(this);
 
   // open logfile
