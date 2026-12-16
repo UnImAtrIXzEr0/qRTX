@@ -37,11 +37,28 @@ public:
   /** Folder of the desktop (in the user's language). */
   static QString desktopDir();
 
+  /** Path of the program that is running (AppImage, or qrtx / qrtx.exe). */
+  static QString runningProgram();
+  /** Path of the installed qRTX: the program the shortcuts start. Remembered in the settings;
+   * for older versions taken from the existing start menu entry. The running program if none
+   * is known or it no longer exists. */
+  static QString installedProgram();
+  /** Makes @c path the installed qRTX and points the shortcuts there. */
+  static void setInstalledProgram(const QString &path);
+  /** Build (git describe) and commit time of the installed qRTX, as recorded when it ran or
+   * was installed; empty and 0 if unknown (older versions). */
+  static QString installedBuild();
+  static qint64 installedBuildTime();
+  /** Records that the installed qRTX now is this build (after copying it there). */
+  static void setInstalledBuildToRunning();
+  /** @c true if both paths name the same file. */
+  static bool samePath(const QString &a, const QString &b);
+
 protected:
   /** Creates or removes the shortcuts and stores the choice. */
   static bool apply(bool startMenu, bool desktop, QString &error);
-  /** Path of the program the shortcuts start (AppImage or qrtx/qrtx.exe). */
-  static QString program();
+  /** Program a shortcut file starts, empty if unknown. */
+  static QString shortcutTarget(const QString &path);
   static QString startMenuPath();
   static QString desktopPath();
   static bool writeShortcut(const QString &path, bool desktop, QString &error);

@@ -8,6 +8,7 @@
 #include "usbaccess.hh"
 #include "shortcuts.hh"
 #include "logwindow.hh"
+#include "selfupdate.hh"
 #include <QSplashScreen>
 #include <QElapsedTimer>
 #include <QTimer>
@@ -80,6 +81,7 @@ int main(int argc, char *argv[])
       settings.setShowDisclaimer(false);
     }
     Shortcuts::askAtStart(mainWindow);
+    SelfUpdate::offerReplaceInstalled(mainWindow);
     UsbAccess::checkAtStart(mainWindow);
   });
 

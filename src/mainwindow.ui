@@ -107,6 +107,7 @@
     </property>
     <addaction name="actionHelp"/>
     <addaction name="actionLog"/>
+    <addaction name="actionCheckUpdates"/>
     <addaction name="separator"/>
     <addaction name="actionAbout"/>
    </widget>
@@ -275,6 +276,14 @@
    </property>
    <property name="toolTip">
     <string>Create or remove the start menu entry and the desktop icon of qRTX.</string>
+   </property>
+  </action>
+  <action name="actionCheckUpdates">
+   <property name="text">
+    <string>Check for &amp;Updates...</string>
+   </property>
+   <property name="toolTip">
+    <string>Look for a newer qRTX in the releases repository and install it (asks first).</string>
    </property>
   </action>
   <action name="actionLog">

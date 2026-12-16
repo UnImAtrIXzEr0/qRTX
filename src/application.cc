@@ -19,6 +19,7 @@
 #include "config.h"
 #include "build_info.h"
 #include "shortcuts.hh"
+#include "selfupdate.hh"
 #include "firmwaredialog.hh"
 #include "legacycleanupdialog.hh"
 #include "configmergedialog.hh"
@@ -239,6 +240,7 @@ Application::Application(int &argc, char *argv[])
   integrateAppImage();
   // Start menu entry and desktop icon follow the program if it was moved (Linux and Windows).
   Shortcuts::refresh();
+  SelfUpdate::cleanUp();
   installEventFilter(this);
 
   // open logfile

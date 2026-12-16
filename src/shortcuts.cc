@@ -1,6 +1,7 @@
 #include "shortcuts.hh"
 #include "settings.hh"
 #include "logger.hh"
+#include "build_info.h"
 
 #include <QCheckBox>
 #include <QCoreApplication>
@@ -26,6 +27,10 @@
 static const char *AskedKey     = "shortcuts/asked";
 static const char *StartMenuKey = "shortcuts/startMenu";
 static const char *DesktopKey   = "shortcuts/desktop";
+/** The installed qRTX (what the shortcuts start), its build and commit time. */
+static const char *InstallPathKey  = "install/path";
+static const char *InstallBuildKey = "install/build";
+static const char *InstallTimeKey  = "install/time";
 
 /** Marker in the desktop entries qRTX writes. Older versions wrote X-qRTX-AppImage. */
 static const char *Marker    = "X-qRTX-Shortcut=true";
@@ -41,13 +46,61 @@ tr(const char *text) {
  * Paths
  * ********************************************************************************************* */
 QString
-Shortcuts::program() {
+Shortcuts::runningProgram() {
 #if defined(Q_OS_LINUX)
   QString appImage = QString::fromLocal8Bit(qgetenv("APPIMAGE"));
   if ((! appImage.isEmpty()) && QFileInfo(appImage).isFile())
     return appImage;
 #endif
   return QDir::toNativeSeparators(QCoreApplication::applicationFilePath());
+}
+
+bool
+Shortcuts::samePath(const QString &a, const QString &b) {
+  QFileInfo fa(a), fb(b);
+  if (fa.exists() && fb.exists())
+    return fa.canonicalFilePath() == fb.canonicalFilePath();
+  return QDir::cleanPath(fa.absoluteFilePath()) == QDir::cleanPath(fb.absoluteFilePath());
+}
+
+QString
+Shortcuts::installedProgram() {
+  Settings settings;
+  QString path = settings.value(InstallPathKey).toString();
+  if ((! path.isEmpty()) && QFileInfo(path).isFile())
+    return path;
+  // Older qRTX versions did not remember it: the start menu entry they wrote points there.
+  path = shortcutTarget(startMenuPath());
+  if ((! path.isEmpty()) && QFileInfo(path).isFile())
+    return path;
+  return runningProgram();
+}
+
+void
+Shortcuts::setInstalledProgram(const QString &path) {
+  Settings settings;
+  settings.setValue(InstallPathKey, QDir::toNativeSeparators(path));
+  if (samePath(path, runningProgram())) {
+    settings.setValue(InstallBuildKey, QString(QRTX_BUILD_STRING));
+    settings.setValue(InstallTimeKey, qint64(QRTX_BUILD_TIME));
+  }
+}
+
+QString
+Shortcuts::installedBuild() {
+  return Settings().value(InstallBuildKey).toString();
+}
+
+qint64
+Shortcuts::installedBuildTime() {
+  return Settings().value(InstallTimeKey, 0).toLongLong();
+}
+
+void
+Shortcuts::setInstalledBuildToRunning() {
+  Settings settings;
+  settings.setValue(InstallBuildKey, QString(QRTX_BUILD_STRING));
+  settings.setValue(InstallTimeKey, qint64(QRTX_BUILD_TIME));
 }
 
 QString
@@ -137,6 +190,30 @@ Shortcuts::hasDesktop() {
 }
 
 
+#if defined(Q_OS_WIN)
+static QString linkTarget(const QString &linkPath);
+#endif
+
+QString
+Shortcuts::shortcutTarget(const QString &path) {
+  if (! isOurs(path))
+    return QString();
+#if defined(Q_OS_LINUX)
+  QFile f(path);
+  if (! f.open(QIODevice::ReadOnly))
+    return QString();
+  foreach (QByteArray line, f.readAll().split('\n'))
+    if (line.startsWith("TryExec="))
+      return QString::fromUtf8(line.mid(8)).trimmed();
+  return QString();
+#elif defined(Q_OS_WIN)
+  return linkTarget(path);
+#else
+  return QString();
+#endif
+}
+
+
 /* ********************************************************************************************* *
  * Writing
  * ********************************************************************************************* */
@@ -171,6 +248,34 @@ execQuoted(const QString &program) {
 #endif
 
 #if defined(Q_OS_WIN)
+/** Program a .lnk starts, empty if it cannot be read. */
+static QString
+linkTarget(const QString &linkPath) {
+  if (! QFileInfo::exists(linkPath))
+    return QString();
+  HRESULT init = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+  QString target;
+  IShellLinkW *link = nullptr;
+  IPersistFile *file = nullptr;
+  std::wstring wLink = QDir::toNativeSeparators(linkPath).toStdWString();
+  HRESULT hr = CoCreateInstance(CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER, IID_IShellLinkW,
+                                reinterpret_cast<void **>(&link));
+  if (SUCCEEDED(hr))
+    hr = link->QueryInterface(IID_IPersistFile, reinterpret_cast<void **>(&file));
+  if (SUCCEEDED(hr) && SUCCEEDED(file->Load(wLink.c_str(), STGM_READ))) {
+    wchar_t current[MAX_PATH] = {0};
+    if (SUCCEEDED(link->GetPath(current, MAX_PATH, nullptr, 0)))
+      target = QString::fromWCharArray(current);
+  }
+  if (file)
+    file->Release();
+  if (link)
+    link->Release();
+  if (SUCCEEDED(init))
+    CoUninitialize();
+  return target;
+}
+
 /** Creates or updates a .lnk with IShellLink. Rewritten only if the target changed. */
 static bool
 writeLink(const QString &linkPath, const QString &target, QString &error) {
@@ -230,7 +335,7 @@ Shortcuts::writeShortcut(const QString &path, bool desktop, QString &error) {
   if (QFileInfo::exists(path) && (! isOurs(path)))
     return true;
 #if defined(Q_OS_LINUX)
-  QString prog = program();
+  QString prog = installedProgram();
   QString icon = "qrtx";
   if (desktop) {
     // Desktop icons do not always follow the icon theme: name the file directly.
@@ -265,7 +370,7 @@ Shortcuts::writeShortcut(const QString &path, bool desktop, QString &error) {
   }
   return true;
 #elif defined(Q_OS_WIN)
-  return writeLink(path, program(), error);
+  return writeLink(path, installedProgram(), error);
 #else
   Q_UNUSED(desktop);
   error = tr("Not supported on this system.");
@@ -304,6 +409,14 @@ Shortcuts::refresh() {
   if (! supported())
     return;
   Settings settings;
+  // The installed qRTX is the one the shortcuts start. The first copy started becomes it; another
+  // copy (e.g. a newer download) does not take the shortcuts over, SelfUpdate offers to copy
+  // itself there instead.
+  QString installed = installedProgram();
+  if (samePath(installed, runningProgram()))
+    setInstalledProgram(runningProgram());
+  else
+    logInfo() << "Running '" << runningProgram() << "', installed qRTX is '" << installed << "'.";
   // Linux AppImage: the start menu entry is also what gives it its task bar icon, so it is
   // kept up to date unless the user said no (as in earlier versions). Windows: only after the user chose it.
 #if defined(Q_OS_LINUX)

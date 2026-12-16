@@ -31,6 +31,7 @@
 #include "usbaccess.hh"
 #include "shortcuts.hh"
 #include "logwindow.hh"
+#include "selfupdate.hh"
 #include "config.hh"
 #include "contact.hh"
 #include "userdatabase.hh"
@@ -156,6 +157,7 @@ MainWindow::MainWindow(Config *config, QWidget *parent)
   connect(ui->actionUsbAccess, &QAction::triggered, this, [this]() { UsbAccess::showDialog(this); });
   connect(ui->actionShortcuts, &QAction::triggered, this, [this]() { Shortcuts::showDialog(this); });
   ui->actionShortcuts->setVisible(Shortcuts::supported());
+  connect(ui->actionCheckUpdates, &QAction::triggered, this, [this]() { SelfUpdate::checkForUpdates(this); });
   connect(ui->actionLog, &QAction::triggered, this, [this]() { LogWindow::showWindow(this); });
   connect(ui->actionUpload, SIGNAL(triggered()), app, SLOT(uploadCodeplug()));
   connect(ui->actionWriteSatellites, SIGNAL(triggered()), app, SLOT(uploadSatellites()));
