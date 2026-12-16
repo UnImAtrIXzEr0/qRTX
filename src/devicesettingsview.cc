@@ -152,6 +152,7 @@ DeviceSettingsView::DeviceSettingsView(QWidget *parent)
   m17->form()->addRow(tr("Mic Gain"), hint(_micGain, tr("Microphone gain for M17.")));
   m17->form()->addRow(tr("Mic Filter"), hint(_micFilter,
                       tr("Voice band filter for the microphone (150 Hz to 3.2 kHz).")));
+  _m17Form = m17->form();
   m17->form()->addRow(tr("CAN RX Check"), hint(_canRx,
                       tr("Only play transmissions with the channel access number (CAN) of the channel.")));
 
@@ -182,15 +183,81 @@ DeviceSettingsView::DeviceSettingsView(QWidget *parent)
   access->form()->addRow(tr("Macro Latch"), hint(_macroLatch,
                          tr("The macro menu (MONI) stays open after releasing the key.")));
 
+  // Audio (Settings > Audio > Microphone / Speaker on newer firmware). The rows appear only for
+  // the settings the radio reports, with the labels and values of the radio menu.
+  auto dbItems = [](int from, int to, int sign, bool plus) {
+    QList<QPair<QString, int>> items;
+    for (int v=from; v<=to; v++) {
+      int db = sign*v;
+      items.append({QString("%1%2 dB").arg((plus && db>0) ? "+" : "").arg(db), v});
+    }
+    return items;
+  };
+  QList<QPair<QString, int>> eq;
+  for (int v=0; v<=12; v++)
+    eq.append({QString("%1%2 dB").arg(v>6 ? "+" : "").arg(v-6), v});
+  QList<QPair<QString, int>> m17Gain = {{tr("Default"), 0}};
+  m17Gain.append(dbItems(6, 31, 1, false));
+  QList<QPair<QString, int>> compPoint, agcLevel;
+  for (int v=0; v<=15; v++) compPoint.append({QString::number(v), v});
+  for (int v=0; v<=7; v++) agcLevel.append({QString::number(v+1), v});
+
+  _micCard = new Card(tr("Microphone"), tr("Settings > Audio > Microphone on the radio."));
+  _spkCard = new Card(tr("Speaker"), tr("Settings > Audio > Speaker on the radio."));
+  _micFilterAudio = onOff(new QCheckBox());
+  connect(_micFilterAudio, &QCheckBox::toggled, _micFilter, &QCheckBox::setChecked);
+  connect(_micFilter, &QCheckBox::toggled, _micFilterAudio, &QCheckBox::setChecked);
+  auto addAudio = [&](Card *card, const QString &key, const QString &label, QWidget *w,
+                      const QString &tip) {
+    card->form()->addRow(label, hint(w, tip));
+    card->form()->setRowVisible(w, false);
+    _audio[key] = w;
+    _audioForm[key] = card->form();
+  };
+  addAudio(_micCard, "fm_mic_att_nfm", tr("Gain NFM"), combo(dbItems(0, 15, -1, false)),
+           tr("Microphone gain for FM on 12.5 kHz channels."));
+  addAudio(_micCard, "fm_mic_att_fm", tr("Gain FM"), combo(dbItems(0, 15, -1, false)),
+           tr("Microphone gain for FM on 25 kHz channels."));
+  addAudio(_micCard, "m17_mic_db", tr("Gain M17"), combo(m17Gain),
+           tr("Microphone gain for M17. Default: the gain of the radio model."));
+  _micCard->form()->addRow(tr("Filter M17"), hint(_micFilterAudio,
+                           tr("Voice band filter for the microphone (150 Hz to 3.2 kHz).")));
+  _micCard->form()->setRowVisible(_micFilterAudio, false);
+  addAudio(_micCard, "m17_tx_bass", tr("Bass M17"), combo(eq), tr("Bass of the M17 transmission."));
+  addAudio(_micCard, "m17_tx_treble", tr("Treble M17"), combo(eq),
+           tr("Treble of the M17 transmission."));
+  addAudio(_micCard, "fm_preemph", tr("Pre-emph"),
+           combo({{tr("double"), 0}, {tr("single"), 1}, {tr("OFF"), 2}}),
+           tr("FM pre-emphasis: double (both chips, as before), single or OFF."));
+  addAudio(_micCard, "fm_compressor", tr("Compressor"), onOff(new QCheckBox()),
+           tr("2:1 compressor for FM transmissions."));
+  addAudio(_micCard, "fm_comp_point", tr("Comp Point"), combo(compPoint),
+           tr("Level at which the FM compressor starts."));
+  addAudio(_micCard, "fm_mic_agc", tr("Mic AGC"), onOff(new QCheckBox()),
+           tr("Automatic microphone level for FM."));
+  addAudio(_micCard, "fm_agc_level", tr("AGC Level"), combo(agcLevel),
+           tr("Target level of the FM microphone AGC."));
+  addAudio(_spkCard, "m17_rx_level", tr("Level M17"), combo(dbItems(0, 15, 1, true)),
+           tr("Volume of received M17 audio."));
+  addAudio(_spkCard, "m17_rx_bass", tr("Bass M17"), combo(eq), tr("Bass of received M17 audio."));
+  addAudio(_spkCard, "m17_rx_treble", tr("Treble M17"), combo(eq),
+           tr("Treble of received M17 audio."));
+  addAudio(_spkCard, "fm_deemph", tr("De-emph"), onOff(new QCheckBox()),
+           tr("FM de-emphasis of received audio."));
+  _micCard->setVisible(false);
+  _spkCard->setVisible(false);
+
   grid->addWidget(display, 0, 0);
   grid->addWidget(radio, 0, 1);
   grid->addWidget(m17, 1, 0, 2, 1);
   grid->addWidget(gps, 1, 1);
   grid->addWidget(time, 2, 1);
   grid->addWidget(access, 3, 0);
+  grid->addWidget(_micCard, 3, 1, 2, 1);
+  grid->addWidget(_spkCard, 4, 0);
   grid->setColumnStretch(0, 1);
   grid->setColumnStretch(1, 1);
-  grid->setRowStretch(4, 1);
+  grid->setRowStretch(5, 1);
 
   // Defaults of the firmware, then the last values.
   QMap<QString, QString> values = {
@@ -233,6 +300,13 @@ DeviceSettingsView::values() const {
   v["gps_time"] = _gpsTime->isChecked() ? "1" : "0";
   if (_hasStandbyLed)
     v["standby_led"] = _standbyLed->isChecked() ? "1" : "0";
+  foreach (QString key, _audioPresent) {
+    QWidget *w = _audio[key];
+    if (auto box = qobject_cast<QCheckBox *>(w))
+      v[key] = box->isChecked() ? "1" : "0";
+    else if (auto box = qobject_cast<QComboBox *>(w))
+      v[key] = comboValue(box);
+  }
   return v;
 }
 
@@ -268,6 +342,32 @@ DeviceSettingsView::setValues(const QMap<QString, QString> &values) {
   _hasStandbyLed = values.contains("standby_led");
   _standbyLed->setChecked("0" != values.value("standby_led", "1"));
   _displayForm->setRowVisible(_standbyLed, _hasStandbyLed);
+
+  // Settings > Audio of newer firmware: rows only for the keys the radio reports.
+  _audioPresent.clear();
+  foreach (QString key, audioKeys()) {
+    bool present = values.contains(key);
+    if (present) {
+      _audioPresent.append(key);
+      QWidget *w = _audio[key];
+      if (auto box = qobject_cast<QCheckBox *>(w))
+        box->setChecked("0" != values.value(key));
+      else if (auto box = qobject_cast<QComboBox *>(w))
+        setComboValue(box, values.value(key));
+    }
+    _audioForm[key]->setRowVisible(_audio[key], present);
+  }
+  // Firmware with "m17_mic_db" has Gain M17 and Filter M17 in Settings > Audio > Microphone;
+  // older firmware has Mic Gain and Mic Filter in Settings > M17.
+  bool audioMenu = values.contains("m17_mic_db");
+  _m17Form->setRowVisible(_micGain, ! audioMenu);
+  _m17Form->setRowVisible(_micFilter, ! audioMenu);
+  _micCard->form()->setRowVisible(_micFilterAudio, audioMenu);
+  bool mic = audioMenu, spk = false;
+  foreach (QString key, _audioPresent)
+    (_audioForm[key] == _micCard->form() ? mic : spk) = true;
+  _micCard->setVisible(mic);
+  _spkCard->setVisible(spk);
 }
 
 void
@@ -279,6 +379,9 @@ DeviceSettingsView::store() const {
     settings.setValue(it.key(), it.value());
   if (! _hasStandbyLed)
     settings.remove("standby_led");
+  foreach (QString key, audioKeys())
+    if (! _audioPresent.contains(key))
+      settings.remove(key);
   settings.endGroup();
 }
 
@@ -429,6 +532,18 @@ DeviceSettingsView::shownKeys() {
   static const QStringList shown = {
     "callsign", "locator", "timezone", "brightness", "standby", "timer", "battery_icon", "step",
     "auto_shift", "tx_timeout", "m17_mic_gain", "m17_mic_filter", "m17_send_loc", "m17_can_rx",
-    "voice", "phonetic", "macro_latch", "gps", "gps_time", "meta_text", "standby_led" };
+    "voice", "phonetic", "macro_latch", "gps", "gps_time", "meta_text", "standby_led",
+    "fm_mic_att_nfm", "fm_mic_att_fm", "m17_mic_db", "m17_tx_bass", "m17_tx_treble", "fm_preemph",
+    "fm_compressor", "fm_comp_point", "fm_mic_agc", "fm_agc_level", "m17_rx_level", "m17_rx_bass",
+    "m17_rx_treble", "fm_deemph" };
   return shown;
+}
+
+const QStringList &
+DeviceSettingsView::audioKeys() {
+  static const QStringList keys = {
+    "fm_mic_att_nfm", "fm_mic_att_fm", "m17_mic_db", "m17_tx_bass", "m17_tx_treble", "fm_preemph",
+    "fm_compressor", "fm_comp_point", "fm_mic_agc", "fm_agc_level", "m17_rx_level", "m17_rx_bass",
+    "m17_rx_treble", "fm_deemph" };
+  return keys;
 }
