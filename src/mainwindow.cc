@@ -164,7 +164,7 @@ MainWindow::MainWindow(Config *config, QWidget *parent)
 
   _deviceSettings = new DeviceSettingsView();
   auto devicePage = new PageFrame(tr("Device Settings"),
-      tr("Callsign, display, radio and M17 settings of the radio. They are exchanged with the radio "
+      tr("Callsign, display, radio, M17 and audio settings of the radio. They are exchanged with the radio "
          "directly and take effect right away, independent of the codeplug."), _deviceSettings);
   {
     auto read = new QPushButton(qrtxIcon("read", QColor("#3c4853")), tr("Read from Radio"));
