@@ -8,6 +8,7 @@
 #include <QtEndian>
 #include <QDateTime>
 #include <QHash>
+#include <algorithm>
 #include <QSet>
 #include <cstring>
 
@@ -53,6 +54,12 @@
 #define M17_META_SIZE       53
 #define SQL_LEVEL_DEFAULT   3
 #define SQL_LEVEL_MAX       11
+// Firmware squelch setting (channel byte CH_SQL_LEVEL): 0 = off, 1..15 =
+// S-level (threshold -127 + 6 * level dBm), SQL_DBM_TOP..SQL_DBM_BOTTOM =
+// threshold in dBm as positive value (109 = -109 dBm), set on the radio
+// in 3 dB steps.
+#define SQL_DBM_TOP         55
+#define SQL_DBM_BOTTOM      121
 
 static const uint16_t ctcssTones[] = {
   670, 693, 719, 744, 770, 797, 825, 854, 885, 915, 948, 974, 1000, 1035,
@@ -62,6 +69,20 @@ static const uint16_t ctcssTones[] = {
 };
 static const int numCtcssTones = sizeof(ctcssTones)/sizeof(ctcssTones[0]);
 
+
+/** Level (1..10) of a firmware squelch setting. A threshold in dBm set on
+ * the radio is mapped to the nearest S-level (6 dB steps), so it may move
+ * by up to 3 dB when the codeplug is written back. */
+static unsigned int
+decodeSquelch(uint8_t sql) {
+  int dbm;
+  if ((sql >= SQL_DBM_TOP) && (sql <= SQL_DBM_BOTTOM))
+    dbm = -int(sql);
+  else
+    dbm = -127 + 6*int(std::min<unsigned int>(sql, SQL_LEVEL_MAX));
+  int level = (dbm + 127 + 3) / 6;
+  return (unsigned int) std::max(1, std::min(10, level));
+}
 
 uint32_t
 OpenRTXRTXC::crc32(const uint8_t *data, size_t size, uint32_t crc) {
@@ -386,7 +407,7 @@ OpenRTXRTXC::decodeChannel(const uint8_t *cptr, Config *config,
     else if (SQL_LEVEL_DEFAULT == sql)
       fm->setSquelchDefault();
     else
-      fm->setSquelch(Level::fromValue(std::min<unsigned int>(sql, 10)));
+      fm->setSquelch(Level::fromValue(decodeSquelch(sql)));
     obj = fm;
   } else if (OPMODE_DMR == mode) {
     DMRChannel *dmr = new DMRChannel();
