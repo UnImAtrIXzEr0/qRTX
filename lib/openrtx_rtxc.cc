@@ -59,7 +59,7 @@
 // threshold in dBm as positive value (109 = -109 dBm), set on the radio
 // in 3 dB steps.
 #define SQL_DBM_TOP         55
-#define SQL_DBM_BOTTOM      121
+#define SQL_DBM_BOTTOM      124
 
 static const uint16_t ctcssTones[] = {
   670, 693, 719, 744, 770, 797, 825, 854, 885, 915, 948, 974, 1000, 1035,
