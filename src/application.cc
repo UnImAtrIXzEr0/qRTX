@@ -616,6 +616,13 @@ Application::importCodeplug() {
 Radio *
 Application::autoDetect(const ErrorStack &err) {
   Settings settings;
+  // Other devices (e.g. a tinySA) use the radio's USB ID. Take the port that answers as OpenRTX,
+  // whatever was used before; ask the user only if no port answers.
+  if (! settings.disableAutoDetect()) {
+    USBDeviceDescriptor found; QString ident;
+    if (OpenRTXXModemInterface::findRadio(found, ident))
+      _lastDevice = found;
+  }
   // If the last detected device is still valid
   //  -> skip interface detection and selection
   if ((! _lastDevice.isValid()) || settings.disableAutoDetect()) {
@@ -662,6 +669,9 @@ Application::autoDetect(const ErrorStack &err) {
     radio = Radio::detect(_lastDevice, radioInfo, err);
   }
   if (nullptr == radio) {
+    // Let the next attempt search again (and offer the port selection) instead of reusing a
+    // port that did not work.
+    _lastDevice = USBDeviceDescriptor();
     QMessageBox::critical(nullptr, tr("Cannot connect to radio"),
                           tr("Cannot connect to radio: %1").arg(err.format()));
     return nullptr;

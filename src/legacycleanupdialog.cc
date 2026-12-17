@@ -78,21 +78,24 @@ LegacyCleanupDialog::run(QWidget *parent) {
 
   // 1. Find the radio and check that its firmware supports everything needed.
   USBDeviceDescriptor port; QString ident;
-  QList<USBDeviceDescriptor> ports = OpenRTXXModemInterface::detect();
-  if (ports.isEmpty()) {
+  if (OpenRTXXModemInterface::detect().isEmpty()) {
     QMessageBox::information(parent, tr("No Radio Found"),
                              tr("No radio running OpenRTX was found. Switch the radio on normally "
                                 "and connect it over USB."));
     return;
   }
-  port = ports.first();
-  {
-    ErrorStack err;
-    OpenRTXXModemInterface dev(port, err);
-    if (dev.isOpen()) {
-      ident = dev.identify();
-      dev.close();
-    }
+  // Ask every port with the radio's USB ID: other devices (e.g. a tinySA) use the same ID.
+  OpenRTXXModemInterface::findRadio(port, ident);
+  if (ident.isEmpty()) {
+    QStringList asked;
+    foreach (const USBDeviceDescriptor &p, OpenRTXXModemInterface::detect())
+      asked.append(p.device().toString());
+    QMessageBox::warning(parent, LegacyCleanupDialog::tr("No Answer from the Radio"),
+                         LegacyCleanupDialog::tr("No radio answered on %1. Check that it is "
+                            "switched on normally (not in bootloader mode, no menu open) and that "
+                            "no other program uses the port, then try again. Details are in Help > "
+                            "Log.").arg(asked.join(", ")));
+    return;
   }
   // Not offered on radios that were never tested with qRTX (DM-1701): the full device backup is
   // enough to keep their data, removing it is not needed for OpenRTX to work.

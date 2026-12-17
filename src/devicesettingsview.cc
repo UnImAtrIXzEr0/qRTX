@@ -401,22 +401,24 @@ DeviceSettingsView::store() const {
 
 bool
 DeviceSettingsView::findRadio(USBDeviceDescriptor &port) {
-  QList<USBDeviceDescriptor> ports = OpenRTXXModemInterface::detect();
-  if (ports.isEmpty()) {
+  if (OpenRTXXModemInterface::detect().isEmpty()) {
     QMessageBox::information(this, tr("No Radio Found"),
                              tr("No radio running OpenRTX was found. Switch the radio on normally "
                                 "and connect it over USB."));
     return false;
   }
-  port = ports.first();
+  // Ask every port with the radio's USB ID: other devices (e.g. a tinySA) use the same ID.
   QString ident;
-  {
-    ErrorStack err;
-    OpenRTXXModemInterface dev(port, err);
-    if (dev.isOpen()) {
-      ident = dev.identify();
-      dev.close();
-    }
+  OpenRTXXModemInterface::findRadio(port, ident);
+  if (ident.isEmpty()) {
+    QStringList asked;
+    foreach (const USBDeviceDescriptor &p, OpenRTXXModemInterface::detect())
+      asked.append(p.device().toString());
+    QMessageBox::warning(this, tr("No Answer from the Radio"),
+                         tr("No radio answered on %1. Check that it is switched on normally (not in "
+                              "bootloader mode, no menu open) and that no other program uses the "
+                              "port, then try again. Details are in Help > Log.").arg(asked.join(", ")));
+    return false;
   }
   if (! ident.split(' ', Qt::SkipEmptyParts).contains("SET")) {
     QMessageBox::warning(this, tr("Firmware Too Old"),

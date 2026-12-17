@@ -47,8 +47,14 @@ public:
 
   /** Returns the USB device info of the radio. */
   static USBDeviceInfo interfaceInfo();
-  /** Finds the serial ports of connected radios (USB 0483:5740). */
+  /** Finds the serial ports with the radio's USB ID (0483:5740). Other STM32 devices (for example
+   * a tinySA) use the same ID, so ports that answered as OpenRTX before come first, ports that
+   * did not answer come last. */
   static QList<USBDeviceDescriptor> detect(bool saveOnly=true);
+  /** Asks every port found by detect() who it is and returns the first one that answers as
+   * OpenRTX in @c port and @c ident. Returns false if no port answers; then @c port is the
+   * first port found (if any) and @c ident is empty. Blocks up to @c timeout ms per port. */
+  static bool findRadio(USBDeviceDescriptor &port, QString &ident, int timeout=500);
 
   /** Size of the SPI flash security register block (calibration + hardware info) sent by
    * "ORTX-READ-FULL". */

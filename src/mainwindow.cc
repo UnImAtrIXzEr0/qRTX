@@ -1,6 +1,8 @@
 #include "mainwindow.hh"
 #include "ui_mainwindow.h"
 #include <QCloseEvent>
+#include <QDateTime>
+#include <algorithm>
 #include <QMessageBox>
 #include <QStyleHints>
 
@@ -382,17 +384,24 @@ MainWindow::updateRadioStatus() {
     return;
   }
 
-  // Ask a newly connected device once who it is. Never while a job uses the port (or just
-  // released it, the radio restarts after each transfer).
-  QString port = ports.first().device().toString();
-  if (((! _probed) || (port != _probedPort)) && (! OpenRTXXModemInterface::recentlyBusy(8000))) {
-    OpenRTXXModemInterface dev(ports.first());
-    if (dev.isOpen()) {
-      _probedIdent = dev.identify();
-      dev.close();
-      _probedPort = port;
-      _probed = true;
-    }
+  // Ask newly connected devices once who they are. Never while a job uses the port (or just
+  // released it, the radio restarts after each transfer). Other devices (e.g. a tinySA) use the
+  // same USB ID, so every port is asked until one answers as OpenRTX.
+  QStringList names;
+  foreach (const USBDeviceDescriptor &p, ports)
+    names.append(p.device().toString());
+  std::sort(names.begin(), names.end());
+  QString port = names.join(",");
+  // A port that did not answer (radio still starting, menu open) is asked again every 10 s.
+  bool retry = _probed && _probedIdent.isEmpty()
+      && (QDateTime::currentMSecsSinceEpoch() - _probedAt > 10000);
+  if (((! _probed) || retry || (port != _probedPort))
+      && (! OpenRTXXModemInterface::recentlyBusy(8000))) {
+    USBDeviceDescriptor found;
+    OpenRTXXModemInterface::findRadio(found, _probedIdent);
+    _probedPort = port;
+    _probedAt = QDateTime::currentMSecsSinceEpoch();
+    _probed = true;
   }
 
   if (! _probed) {
@@ -400,8 +409,10 @@ MainWindow::updateRadioStatus() {
     return;
   }
   auto compat = OpenRTXXModemInterface::compatibility(_probedIdent);
-  // A device that is known to be unsuitable cannot be read or written at all.
-  bool ok = (OpenRTXXModemInterface::Compatibility::Supported == compat);
+  // A device that is known to be unsuitable cannot be read or written at all. A port that did not
+  // answer is not locked: Read and Write ask again and say what is wrong.
+  bool ok = (OpenRTXXModemInterface::Compatibility::Supported == compat)
+      || (OpenRTXXModemInterface::Compatibility::NoAnswer == compat);
   ui->actionDownload->setEnabled(ok);
   ui->actionUpload->setEnabled(ok);
   _radioStatus->setToolTip(OpenRTXXModemInterface::compatibilityText(compat, _probedIdent));
@@ -409,6 +420,9 @@ MainWindow::updateRadioStatus() {
     QStringList t = _probedIdent.split(' ', Qt::SkipEmptyParts);
     _radioStatus->setText(tr("<span style='color:#3ecf6e'>&#9679;</span>&nbsp; MD-UV3x0, OpenRTX %1")
                           .arg(t.value(2).toHtmlEscaped()));
+  } else if (OpenRTXXModemInterface::Compatibility::NoAnswer == compat) {
+    _radioStatus->setText(tr("<span style='color:#e0a030'>&#9679;</span>&nbsp; Radio does not answer (%1)")
+                          .arg(names.join(", ").toHtmlEscaped()));
   } else if (OpenRTXXModemInterface::Compatibility::FirmwareTooOld == compat) {
     _radioStatus->setText(tr("<span style='color:#e0a030'>&#9679;</span>&nbsp; Firmware too old, locked"));
   } else {
