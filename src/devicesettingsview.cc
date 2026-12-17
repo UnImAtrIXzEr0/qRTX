@@ -418,6 +418,13 @@ DeviceSettingsView::findRadio(USBDeviceDescriptor &port) {
       dev.close();
     }
   }
+  if (ident.isEmpty()) {
+    QMessageBox::warning(this, tr("No Answer from the Radio"),
+                         tr("The radio on %1 did not answer. Check that it is switched on normally (not in "
+                              "bootloader mode, no menu open) and that no other program uses the "
+                              "port, then try again. Details are in Help > Log.").arg(port.description()));
+    return false;
+  }
   if (! ident.split(' ', Qt::SkipEmptyParts).contains("SET")) {
     QMessageBox::warning(this, tr("Firmware Too Old"),
                          tr("The firmware on the radio cannot exchange its settings over USB yet. "

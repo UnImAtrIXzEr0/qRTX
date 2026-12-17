@@ -313,6 +313,10 @@ OpenRTXXModemInterface::openPort(const QString &portName, const ErrorStack &err)
   setParity(QSerialPort::NoParity);
   setStopBits(QSerialPort::OneStop);
   setFlowControl(QSerialPort::NoFlowControl);
+  // Linux raises DTR and RTS when a port is opened, Windows does not. Raise them everywhere, so
+  // the radio sees the same port state on every system.
+  setDataTerminalReady(true);
+  setRequestToSend(true);
   clear();
   if (! _counted) {
     _counted = true;
@@ -407,7 +411,10 @@ OpenRTXXModemInterface::identify(int timeout) {
       logDebug() << "Radio identified as '" << QString::fromLatin1(line) << "'.";
       return QString::fromLatin1(line);
     }
+    logDebug() << "Ignored reply on " << portName() << ": '" << QString::fromLatin1(line) << "'.";
   }
+  logWarn() << "No identification from the radio on " << portName() << " within " << timeout
+            << " ms (" << bytesAvailable() << " bytes pending, port error: " << errorString() << ").";
   return QString();
 }
 

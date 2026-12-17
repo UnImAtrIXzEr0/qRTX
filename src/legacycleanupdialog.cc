@@ -94,6 +94,14 @@ LegacyCleanupDialog::run(QWidget *parent) {
       dev.close();
     }
   }
+  if (ident.isEmpty()) {
+    QMessageBox::warning(parent, LegacyCleanupDialog::tr("No Answer from the Radio"),
+                         LegacyCleanupDialog::tr("The radio on %1 did not answer. Check that it is "
+                            "switched on normally (not in bootloader mode, no menu open) and that "
+                            "no other program uses the port, then try again. Details are in Help > "
+                            "Log.").arg(port.description()));
+    return;
+  }
   // Not offered on radios that were never tested with qRTX (DM-1701): the full device backup is
   // enough to keep their data, removing it is not needed for OpenRTX to work.
   QString platform = OpenRTXXModemInterface::platformOf(ident);
