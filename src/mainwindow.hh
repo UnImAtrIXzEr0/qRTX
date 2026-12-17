@@ -54,6 +54,7 @@ private:
    * was checked (the card only asks a radio once, when it appears). */
   QString _probedPort, _probedIdent;
   bool _probed = false;
+  qint64 _probedAt = 0;
   QWidget *_zoneTab;
   class ChannelListView *_channelList;
   class ContactListView *_contactList;

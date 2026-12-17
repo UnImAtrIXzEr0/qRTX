@@ -7,6 +7,10 @@
 #include <QDateTime>
 #include <QThread>
 #include <atomic>
+#include <algorithm>
+#include <QHash>
+#include <QSet>
+#include <QMutex>
 
 #define USB_VID 0x0483
 #define USB_PID 0x5740
@@ -280,10 +284,67 @@ OpenRTXXModemInterface::interfaceInfo() {
   return USBDeviceInfo(USBDeviceInfo::Class::Serial, USB_VID, USB_PID, true);
 }
 
+/** What the last identification on each port gave: true = OpenRTX answered, false = no OpenRTX
+ * answer. Ports missing here were never asked. Used to put the radio first when another device
+ * with the same USB ID is connected. */
+static QHash<QString, bool> &probeResults() {
+  static QHash<QString, bool> results;
+  return results;
+}
+static QMutex probeResultsLock;
+
+static void
+rememberProbe(const QString &port, bool isOpenRTX) {
+  QMutexLocker lock(&probeResultsLock);
+  probeResults().insert(port, isOpenRTX);
+}
+
 QList<USBDeviceDescriptor>
 OpenRTXXModemInterface::detect(bool saveOnly) {
   Q_UNUSED(saveOnly);
-  return USBSerial::detect(USB_VID, USB_PID, true);
+  QList<USBDeviceDescriptor> ports = USBSerial::detect(USB_VID, USB_PID, true);
+  QMutexLocker lock(&probeResultsLock);
+  // Forget unplugged ports, a different device may get the same name next time.
+  QSet<QString> present;
+  foreach (const USBDeviceDescriptor &p, ports)
+    present.insert(p.device().toString());
+  for (auto it=probeResults().begin(); it!=probeResults().end();) {
+    if (present.contains(it.key()))
+      it++;
+    else
+      it = probeResults().erase(it);
+  }
+  auto rank = [](const USBDeviceDescriptor &p) {
+    auto it = probeResults().constFind(p.device().toString());
+    if (probeResults().constEnd() == it)
+      return 1;
+    return it.value() ? 0 : 2;
+  };
+  std::stable_sort(ports.begin(), ports.end(), [&rank](const USBDeviceDescriptor &a,
+                   const USBDeviceDescriptor &b) { return rank(a) < rank(b); });
+  return ports;
+}
+
+bool
+OpenRTXXModemInterface::findRadio(USBDeviceDescriptor &port, QString &ident, int timeout) {
+  ident.clear();
+  QList<USBDeviceDescriptor> ports = detect();
+  port = ports.isEmpty() ? USBDeviceDescriptor() : ports.first();
+  foreach (const USBDeviceDescriptor &candidate, ports) {
+    OpenRTXXModemInterface dev(candidate);
+    if (! dev.isOpen())
+      continue;
+    QString id = dev.identify(timeout);
+    dev.close();
+    if (! id.isEmpty()) {
+      port = candidate;
+      ident = id;
+      return true;
+    }
+  }
+  if (ports.count() > 1)
+    logWarn() << "None of the " << ports.count() << " ports with USB ID 0483:5740 answered as OpenRTX.";
+  return false;
 }
 
 bool
@@ -408,13 +469,15 @@ OpenRTXXModemInterface::identify(int timeout) {
     if (! readLine(line, timeout - timer.elapsed()))
       break;
     if (line.startsWith("OpenRTX ")) {
-      logDebug() << "Radio identified as '" << QString::fromLatin1(line) << "'.";
+      logDebug() << "Radio on " << portName() << " identified as '" << QString::fromLatin1(line) << "'.";
+      rememberProbe(portName(), true);
       return QString::fromLatin1(line);
     }
     logDebug() << "Ignored reply on " << portName() << ": '" << QString::fromLatin1(line) << "'.";
   }
   logWarn() << "No identification from the radio on " << portName() << " within " << timeout
             << " ms (" << bytesAvailable() << " bytes pending, port error: " << errorString() << ").";
+  rememberProbe(portName(), false);
   return QString();
 }
 
