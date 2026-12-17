@@ -189,7 +189,9 @@ jobs:
         EXE=$(find build -iname 'qrtx.exe' | head -n 1)
         echo "Executable: ${EXE:-not found}"; find build -maxdepth 3 -iname '*.exe' | head -n 20
         cp "$EXE" qRTX/
-        cp build/lib/*.dll qRTX/ 2>/dev/null || true
+        # The qdmr library (dmrconf.dll) is built next to qrtx.exe, not in build/lib.
+        find build -maxdepth 3 -iname '*dmrconf*.dll' -exec cp {} qRTX/ \;
+        test -f qRTX/dmrconf.dll
         WDQ=$(command -v windeployqt6 || command -v windeployqt-qt6 || command -v windeployqt)
         "$WDQ" --release --no-translations --compiler-runtime qRTX/qrtx.exe
         # Every other DLL qrtx.exe and the Qt plugins need (libusb, yaml-cpp, ICU, ...)
@@ -218,6 +220,8 @@ jobs:
         MD
         cp dist/qrtx/README-windows.txt qRTX/
         test -f qRTX/qrtx-usb-driver.exe
+        # Every DLL qrtx.exe needs must be in the package (or be a Windows system DLL).
+        if ldd qRTX/qrtx.exe | grep -i "not found"; then echo "::error::qrtx.exe misses DLLs"; exit 1; fi
         test -f qRTX/THIRD-PARTY.md && test -d qRTX/licenses
         zip -r qRTX-windows-x64.zip qRTX
 
