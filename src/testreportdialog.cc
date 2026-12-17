@@ -136,14 +136,14 @@ TestReportDialog::printableText(const QByteArray &data) {
 
 void
 TestReportDialog::readRadio() {
-  QList<USBDeviceDescriptor> ports = OpenRTXXModemInterface::detect();
-  if (ports.isEmpty()) {
+  // The port that answers as OpenRTX: other devices may share its USB ID.
+  USBDeviceDescriptor port; QString foundIdent;
+  if (! OpenRTXXModemInterface::findRadio(port, foundIdent, 1000)) {
     QMessageBox::information(this, tr("No Radio Found"),
                              tr("No radio running OpenRTX was found. Switch it on normally and "
                                 "connect it over USB."));
     return;
   }
-  USBDeviceDescriptor port = ports.first();
   bool hw = _readHwInfo->isChecked();
   QString ident; QByteArray secRegs;
   ErrorStack err;
