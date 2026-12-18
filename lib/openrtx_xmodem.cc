@@ -190,6 +190,30 @@ OpenRTXXModemInterface::readBattery(BatteryCheck::Reading &reading, const ErrorS
 }
 
 bool
+OpenRTXXModemInterface::readStatus(RadioStatus::Values &values, const ErrorStack &err) {
+  values.clear();
+  if (! verifyRadio(err))
+    return false;
+  if (! hasCapability("STAT")) {
+    errMsg(err) << "The firmware of the radio cannot report live values (no ORTX-STAT).";
+    return false;
+  }
+  clear();
+  if (! writeAll("ORTX-STAT\r\n", err))
+    return false;
+  QByteArray line;
+  QElapsedTimer timer; timer.start();
+  while (timer.elapsed() < 1000) {
+    if (! readLine(line, 1000 - timer.elapsed()))
+      break;
+    if (RadioStatus::parse(line, values))
+      return true;
+  }
+  errMsg(err) << "The radio did not report its live values.";
+  return false;
+}
+
+bool
 OpenRTXXModemInterface::requestBootloader(const std::function<bool()> &cancelled,
                                           const ErrorStack &err) {
   if (! verifyRadio(err))

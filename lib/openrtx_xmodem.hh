@@ -10,6 +10,7 @@
 #include <QPair>
 #include <functional>
 #include "batterycheck.hh"
+#include "radiostatus.hh"
 #include "errorstack.hh"
 #include "usbdevice.hh"
 
@@ -137,6 +138,10 @@ public:
   /** Reads the battery state ("ORTX-BATT", capability "BATT"). Firmware without it gives an unknown
    * reading and @c true; @c false only if the radio cannot be verified or does not answer. */
   bool readBattery(BatteryCheck::Reading &reading, const ErrorStack &err=ErrorStack());
+  /** Reads the live values of the radio ("ORTX-STAT", capability "STAT"), also while it transmits.
+   * Fails if the radio cannot be verified, lacks the capability or does not answer. The radio
+   * waits for each reply to be read, so poll at most 1-2 times per second. */
+  bool readStatus(RadioStatus::Values &values, const ErrorStack &err=ErrorStack());
   /** Asks the radio to switch to the TYT bootloader (firmware update mode, capability "BOOT",
    * command "ORTX-BOOTLOADER"). The radio asks the user on its display first; this waits up to
    * 40 s for the answer. On success the radio erases the first sector of its firmware and

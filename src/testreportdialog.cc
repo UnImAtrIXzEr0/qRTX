@@ -37,7 +37,8 @@ TestReportDialog::TestReportDialog(QWidget *parent)
 
   auto intro = new QLabel(
         tr("Tell us how the OpenRTX firmware works on your radio. qRTX asks the radio for its "
-           "firmware and hardware info, you add the model and what you tried. Copy the report "
+           "firmware and hardware info, its settings and live values, you add the model and what "
+           "you tried. Copy the report "
            "into a \"Device report\" on the release page, or save it as a file. Nothing is "
            "written to the radio."));
   intro->setWordWrap(true);
@@ -53,6 +54,10 @@ TestReportDialog::TestReportDialog(QWidget *parent)
   _readHwInfo->setToolTip(tr("Reads the hardware info register of the radio. The radio restarts "
                              "after reading. Calibration data is not included."));
   _readHwInfo->setChecked(true);
+  _includePersonal = new QCheckBox(tr("Include callsign, locator and M17 text"));
+  _includePersonal->setToolTip(tr("Reports are posted publicly. Without this, the settings in the "
+                                  "report leave out what identifies you."));
+  _includePersonal->setChecked(false);
   auto readButton = new QPushButton(tr("Read from Radio"));
   readButton->setObjectName("primary");
   connect(readButton, &QPushButton::clicked, this, &TestReportDialog::readRadio);
@@ -62,6 +67,7 @@ TestReportDialog::TestReportDialog(QWidget *parent)
   readRow->addStretch(1);
   readRow->addWidget(readButton);
   radioCard->form()->addRow(QString(), readRow);
+  radioCard->form()->addRow(QString(), _includePersonal);
 
   _model = new QComboBox();
   _model->setEditable(true);
@@ -117,6 +123,11 @@ TestReportDialog::TestReportDialog(QWidget *parent)
   layout->addWidget(buttons);
 }
 
+bool
+TestReportDialog::isPersonalSetting(const QString &key) {
+  return ("callsign" == key) || ("locator" == key) || ("meta_text" == key);
+}
+
 QString
 TestReportDialog::printableText(const QByteArray &data) {
   QStringList runs; QString run;
@@ -146,6 +157,7 @@ TestReportDialog::readRadio() {
   USBDeviceDescriptor port = ports.first();
   bool hw = _readHwInfo->isChecked();
   QString ident; QByteArray secRegs;
+  QMap<QString, QString> settings; RadioStatus::Values status;
   ErrorStack err;
   bool ok = runJob(this, tr("Reading the radio..."), [&](const JobProgress &progress) {
     OpenRTXXModemInterface dev(port, err);
@@ -155,6 +167,12 @@ TestReportDialog::readRadio() {
     if (! dev.verifyRadio(err))
       return false;
     ident = dev.identify();
+    // Settings and live values first: reading the hardware info restarts the radio. Both are
+    // optional, older firmware does not have them.
+    if (dev.hasCapability("SET"))
+      dev.readSettings(settings);
+    if (dev.hasCapability("STAT"))
+      dev.readStatus(status);
     bool res = true;
     if (hw) {
       QByteArray image;
@@ -164,8 +182,11 @@ TestReportDialog::readRadio() {
     dev.close();
     return res;
   });
-  if (! ident.isEmpty())
+  if (! ident.isEmpty()) {
     _ident = ident;
+    _settings = settings;
+    _status = status;
+  }
   // Third security register (0x3000): hardware info. The first two hold the calibration.
   if (secRegs.size() >= OpenRTXXModemInterface::SecRegSize)
     _hwInfo = secRegs.mid(512, 256);
@@ -200,6 +221,23 @@ TestReportDialog::report() const {
     if (1 == c.result->currentIndex()) res = "✅ " + res;
     else if (2 == c.result->currentIndex()) res = "❌ " + res;
     r += QString("| %1 | %2 |\n").arg(c.title, res);
+  }
+  if (! _status.isEmpty()) {
+    r += "\n### Live values\n\n| Value | Reading |\n|---|---|\n";
+    for (const auto &kv: _status)
+      r += QString("| %1 | %2 |\n").arg(RadioStatus::label(kv.first),
+                                         RadioStatus::format(kv.first, kv.second));
+  }
+  if (! _settings.isEmpty()) {
+    bool personal = _includePersonal->isChecked();
+    r += "\n<details><summary>Radio settings</summary>\n\n```\n";
+    for (auto it=_settings.constBegin(); it!=_settings.constEnd(); it++) {
+      if (isPersonalSetting(it.key()) && (! personal))
+        r += it.key() + "=(not included)\n";
+      else
+        r += it.key() + "=" + it.value() + "\n";
+    }
+    r += "```\n</details>\n";
   }
   QString notes = _notes->toPlainText().trimmed();
   r += "\n### Notes\n\n" + (notes.isEmpty() ? QString("-") : notes) + "\n";

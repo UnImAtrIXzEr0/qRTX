@@ -146,3 +146,7 @@ add_test(NAME DM32UV    COMMAND dm32uv_test)
 qt_add_executable(batterycheck_test batterycheck_test.cc batterycheck_test.hh)
 target_link_libraries(batterycheck_test PRIVATE Qt6::Core Qt6::Test libdmrconf ${ADDITIONAL_LIBS})
 add_test(NAME BatteryCheck COMMAND batterycheck_test)
+
+qt_add_executable(radiostatus_test radiostatus_test.cc radiostatus_test.hh)
+target_link_libraries(radiostatus_test PRIVATE Qt6::Core Qt6::Test libdmrconf ${ADDITIONAL_LIBS})
+add_test(NAME RadioStatus COMMAND radiostatus_test)
