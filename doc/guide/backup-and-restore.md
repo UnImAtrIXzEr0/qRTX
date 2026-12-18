@@ -12,12 +12,23 @@ running the OpenRTX firmware, DB2OE edition. qRTX starts each transfer itself, n
 
 Where qRTX stores them:
 
-* Linux: `~/.local/share/qRTX/qrtx/` (backups in `openrtx-uv390-backups/`, firmware in `firmware/`)
-* Windows: `%APPDATA%\qRTX\qrtx\`
+* Backups of the radio (flash and calibration of each read, full device backups, saved channels
+  before they were replaced): `Documents/qRTX/Backups` in your home folder. Change it under
+  *File > Preferences > Backups*; *Open* there and *Open Folder* after a full device backup show
+  the folder.
+* Firmware library: Linux `~/.local/share/qRTX/qrtx/firmware/`, Windows
+  `%APPDATA%\qRTX\qrtx\firmware\`.
+
+qRTX versions before December 17, 2026 saved the backups in `openrtx-uv390-backups/` inside the
+application data folder (Linux `~/.local/share/qRTX/qrtx/`, Windows `%APPDATA%\qRTX\qrtx\`).
+They stay there, qRTX neither moves nor deletes them; the preferences show that folder while it
+holds backups. qRTX still keeps its working copies there (`latest.bin`, `devmem-latest.bin`),
+they are compared with before the next write.
 
 Older qRTX versions used a `DM3MAT` folder instead of `qRTX`. The current version copies
 that data over on its first start and leaves the old folder in place.
 
-The first calibration backup is also kept as `calibration-first.bin` and never overwritten.
+The first calibration backup in a backup folder is also kept as `calibration-first.bin` and never
+overwritten.
 Before saved channels are replaced, the old ones are kept as `devmem-before-write-<date>.bin`.
 Copy this folder somewhere safe after the first installation.

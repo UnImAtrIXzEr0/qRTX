@@ -209,14 +209,9 @@ void
 FirmwareDialog::onDownload() {
   // Preselect the radio that is connected and running OpenRTX, if any.
   QString platform;
-  QList<USBDeviceDescriptor> ports = OpenRTXXModemInterface::detect();
-  if (! ports.isEmpty()) {
-    OpenRTXXModemInterface dev(ports.first(), ErrorStack());
-    if (dev.isOpen()) {
-      platform = OpenRTXXModemInterface::platformOf(dev.identify(1000));
-      dev.close();
-    }
-  }
+  USBDeviceDescriptor port; QString ident;
+  if (OpenRTXXModemInterface::findRadio(port, ident, 1000))
+    platform = OpenRTXXModemInterface::platformOf(ident);
   if (! OpenRTXXModemInterface::isSupportedPlatform(platform))
     platform.clear();
   FirmwareDownloadDialog dialog(platform, this);
@@ -229,8 +224,9 @@ FirmwareDialog::onDownload() {
 
 bool
 FirmwareDialog::backupFirmware(bool beforeUpdate) {
-  QList<USBDeviceDescriptor> ports = OpenRTXXModemInterface::detect();
-  if (ports.isEmpty()) {
+  // The port that answers as OpenRTX: other devices may share its USB ID.
+  USBDeviceDescriptor port; QString foundIdent;
+  if (! OpenRTXXModemInterface::findRadio(port, foundIdent, 1000)) {
     if (! beforeUpdate)
       QMessageBox::information(
             this, tr("No Radio Found"),
@@ -238,7 +234,6 @@ FirmwareDialog::backupFirmware(bool beforeUpdate) {
                "over USB."));
     return false;
   }
-  USBDeviceDescriptor port = ports.first();
 
   QByteArray image; uint32_t address = 0; QString ident;
   ErrorStack err;
@@ -443,15 +438,10 @@ FirmwareDialog::writeToRadio(int idx) {
 
   // 1. What runs on the radio now. Keep it, or say plainly that it cannot be kept.
   QString radioIdent; bool ortxPort = false;
-  QList<USBDeviceDescriptor> ports = OpenRTXXModemInterface::detect();
-  if (! ports.isEmpty()) {
-    ortxPort = true;
-    OpenRTXXModemInterface dev(ports.first(), ErrorStack());
-    if (dev.isOpen()) {
-      radioIdent = dev.identify(1000);
-      dev.close();
-    }
-  }
+  // Ask every port with the USB ID of OpenRTX, other devices may share it.
+  USBDeviceDescriptor radioPort;
+  OpenRTXXModemInterface::findRadio(radioPort, radioIdent, 1000);
+  ortxPort = radioPort.isValid();
   FirmwarePlan::Running running = FirmwarePlan::classify(
         radioIdent, ortxPort, ! OpenGD77Interface::detect().isEmpty(),
         ! TyTFirmwareFlasher::detect().isEmpty());
@@ -461,7 +451,7 @@ FirmwareDialog::writeToRadio(int idx) {
   // Battery: read while OpenRTX still runs, the bootloader cannot report it.
   BatteryCheck::Reading battery;
   if (FirmwarePlan::Running::OpenRTX == running)
-    battery = BatteryGate::read(ports.first());
+    battery = BatteryGate::read(radioPort);
   if (! BatteryGate::confirm(this, battery, tr("Writing the firmware")))
     return false;
 
@@ -682,17 +672,11 @@ FirmwareDialog::waitForOpenRTX() {
   while (timer.elapsed() < 120000) {
     if (wait.wasCanceled())
       return false;
-    QList<USBDeviceDescriptor> ports = OpenRTXXModemInterface::detect();
-    if (! ports.isEmpty()) {
-      OpenRTXXModemInterface dev(ports.first(), ErrorStack());
-      if (dev.isOpen()) {
-        QString ident = dev.identify(1000);
-        dev.close();
-        if (OpenRTXXModemInterface::Compatibility::Supported
-            == OpenRTXXModemInterface::compatibility(ident))
-          return true;
-      }
-    }
+    USBDeviceDescriptor port; QString ident;
+    if (OpenRTXXModemInterface::findRadio(port, ident, 1000)
+        && (OpenRTXXModemInterface::Compatibility::Supported
+            == OpenRTXXModemInterface::compatibility(ident)))
+      return true;
     QApplication::processEvents(QEventLoop::AllEvents, 200);
     QThread::msleep(500);
   }

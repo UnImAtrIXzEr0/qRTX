@@ -9,6 +9,13 @@
 #include <QPushButton>
 #include <QTabBar>
 #include "reflectordirectory.hh"
+#include "openrtx_uv390.hh"
+#include <QFileDialog>
+#include <QDesktopServices>
+#include <QHBoxLayout>
+#include <QLabel>
+#include <QMessageBox>
+#include <QUrl>
 
 
 /* ********************************************************************************************* *
@@ -534,10 +541,66 @@ SettingsDialog::SettingsDialog(QWidget *parent)
   reflectorForm->addRow(QString(), resetUrls);
   verticalLayout_2->insertWidget(verticalLayout_2->indexOf(radioProgrammingBox)+1, _reflectorBox);
 
+  // Folder of the backups (flash, calibration, full device backups).
+  _backupBox = new QGroupBox(tr("Backups"));
+  auto backupForm = new QFormLayout(_backupBox);
+  _backupDir = new QLineEdit(QDir::toNativeSeparators(OpenRTXUV390::backupDirectory()));
+  _backupDir->setToolTip(tr("Folder where qRTX saves the backups of the radio. Created when "
+                            "needed."));
+  auto browseBackup = new QPushButton(tr("Choose..."));
+  connect(browseBackup, &QPushButton::clicked, this, [this]() {
+    QString dir = QFileDialog::getExistingDirectory(
+          this, tr("Backup Folder"), QDir::fromNativeSeparators(_backupDir->text().trimmed()));
+    if (! dir.isEmpty())
+      _backupDir->setText(QDir::toNativeSeparators(dir));
+  });
+  auto openBackup = new QPushButton(tr("Open"));
+  connect(openBackup, &QPushButton::clicked, this, [this]() {
+    QString dir = QDir::fromNativeSeparators(_backupDir->text().trimmed());
+    if (dir.isEmpty())
+      dir = OpenRTXUV390::defaultBackupDirectory();
+    QDir().mkpath(dir);
+    QDesktopServices::openUrl(QUrl::fromLocalFile(dir));
+  });
+  auto defaultBackup = new QPushButton(tr("Default"));
+  connect(defaultBackup, &QPushButton::clicked, this, [this]() {
+    _backupDir->setText(QDir::toNativeSeparators(OpenRTXUV390::defaultBackupDirectory()));
+  });
+  auto backupRow = new QHBoxLayout();
+  backupRow->addWidget(_backupDir, 1);
+  backupRow->addWidget(browseBackup);
+  backupRow->addWidget(openBackup);
+  backupRow->addWidget(defaultBackup);
+  backupForm->addRow(tr("Folder"), backupRow);
+  // Backups of earlier versions stay where they are, qRTX does not move them.
+  QDir legacy(OpenRTXUV390::legacyBackupDirectory());
+  QStringList oldBackups = legacy.entryList(
+        {"flash-*.bin", "calibration-*.bin", "device-*.ortxdev", "devmem-before-write-*.bin"},
+        QDir::Files);
+  if ((! oldBackups.isEmpty())
+      && (QDir::cleanPath(legacy.absolutePath())
+          != QDir::cleanPath(QDir(OpenRTXUV390::backupDirectory()).absolutePath()))) {
+    auto oldLabel = new QLabel(tr("%1 backups of earlier qRTX versions stay in\n%2")
+                               .arg(oldBackups.count())
+                               .arg(QDir::toNativeSeparators(legacy.absolutePath())));
+    oldLabel->setWordWrap(true);
+    oldLabel->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    auto openOld = new QPushButton(tr("Open"));
+    connect(openOld, &QPushButton::clicked, this, [legacy]() {
+      QDesktopServices::openUrl(QUrl::fromLocalFile(legacy.absolutePath()));
+    });
+    auto oldRow = new QHBoxLayout();
+    oldRow->addWidget(oldLabel, 1);
+    oldRow->addWidget(openOld, 0, Qt::AlignTop);
+    backupForm->addRow(tr("Earlier"), oldRow);
+  }
+  verticalLayout_2->insertWidget(verticalLayout_2->indexOf(_reflectorBox)+1, _backupBox);
+
   connect(Ui::SettingsDialog::showDMRFeatures, &QCheckBox::toggled,
           this, &SettingsDialog::updateDMRVisibility);
   // Keep the boxes compact, the free space goes below them.
-  for (auto box: QList<QGroupBox *>{radioInterfaceBox, radioProgrammingBox, callSignDBBox, _reflectorBox})
+  for (auto box: QList<QGroupBox *>{radioInterfaceBox, radioProgrammingBox, callSignDBBox,
+                                    _reflectorBox, _backupBox})
     box->setSizePolicy(QSizePolicy::MinimumExpanding, QSizePolicy::Maximum);
   verticalLayout_2->addStretch(1);
   updateDMRVisibility(Ui::SettingsDialog::showDMRFeatures->isChecked());
@@ -617,6 +680,21 @@ SettingsDialog::onUseUserDMRIdToggled(bool enable) {
 void
 SettingsDialog::accept() {
   Settings settings;
+  // Backup folder: the default is not stored, so that it follows the documents folder.
+  QString backup = QDir::cleanPath(QDir::fromNativeSeparators(_backupDir->text().trimmed()));
+  if (backup.isEmpty() || (backup == "."))
+    backup = OpenRTXUV390::defaultBackupDirectory();
+  if (! QDir().mkpath(backup)) {
+    QMessageBox::warning(this, tr("Backup Folder"),
+                         tr("The folder %1 cannot be created. Choose another one.")
+                         .arg(QDir::toNativeSeparators(backup)));
+    return;
+  }
+  if (backup == QDir::cleanPath(OpenRTXUV390::defaultBackupDirectory()))
+    settings.remove(OpenRTXUV390::backupDirectoryKey());
+  else
+    settings.setValue(OpenRTXUV390::backupDirectoryKey(), backup);
+
   settings.setQueryPosition(queryLocation->isChecked());
   settings.setLocator(locatorEntry->text().simplified());
   settings.setRepeaterSearchRadius(Ui::SettingsDialog::searchRadius->value());

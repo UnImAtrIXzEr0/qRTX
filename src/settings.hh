@@ -165,6 +165,8 @@ protected:
   QLineEdit *_dvrefUrl;
   QLineEdit *_hostFileUrl;
   class QCheckBox *_holdTx;
+  QGroupBox *_backupBox;
+  QLineEdit *_backupDir;
 };
 
 #endif // SETTINGS_HH

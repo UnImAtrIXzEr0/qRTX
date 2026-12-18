@@ -10,6 +10,7 @@
 #include <QFile>
 #include <QDateTime>
 #include <QStandardPaths>
+#include <QSettings>
 #include <QThread>
 
 RadioLimits *OpenRTXUV390::_limits = nullptr;
@@ -79,10 +80,36 @@ OpenRTXUV390::defaultRadioInfo() {
         });
 }
 
+const char *
+OpenRTXUV390::backupDirectoryKey() {
+  return "backup/directory";
+}
+
+QString
+OpenRTXUV390::defaultBackupDirectory() {
+  return QDir(QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation))
+      .filePath("qRTX/Backups");
+}
+
 QString
 OpenRTXUV390::backupDirectory() {
+  QString dir = QSettings().value(backupDirectoryKey()).toString().trimmed();
+  if (dir.isEmpty())
+    return defaultBackupDirectory();
+  return QDir::cleanPath(dir);
+}
+
+QString
+OpenRTXUV390::legacyBackupDirectory() {
   return QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation))
       .filePath("openrtx-uv390-backups");
+}
+
+/* Working copies (latest read, channels on the radio at the last read) stay in the application
+ * data folder: they are compared with on the next write and must not get lost when the user picks
+ * another backup folder. */
+static QString workDirectory() {
+  return OpenRTXUV390::legacyBackupDirectory();
 }
 
 
@@ -237,7 +264,9 @@ OpenRTXUV390::download() {
 
   // Keep a backup of the flash content
   QDir dir(backupDirectory());
-  if (dir.mkpath(".")) {
+  if (! dir.mkpath("."))
+    logWarn() << "Cannot create the backup folder " << dir.absolutePath() << ".";
+  if (dir.exists()) {
     QString filename = dir.filePath(
           QString("flash-%1.bin").arg(QDateTime::currentDateTime().toString("yyyyMMdd-HHmmss")));
     QFile file(filename);
@@ -246,8 +275,11 @@ OpenRTXUV390::download() {
     if (file.open(QIODevice::WriteOnly) && (part.size() == file.write(part))) {
       logInfo() << "Saved flash backup to " << filename << ".";
       file.close();
-      QFile::remove(dir.filePath("latest.bin"));
-      QFile::copy(filename, dir.filePath("latest.bin"));
+      QDir work(workDirectory());
+      if (work.mkpath(".")) {
+        QFile::remove(work.filePath("latest.bin"));
+        QFile::copy(filename, work.filePath("latest.bin"));
+      }
     } else {
       logWarn() << "Cannot save flash backup to " << filename << ".";
     }
@@ -321,7 +353,7 @@ OpenRTXUV390::download() {
 
 bool
 OpenRTXUV390::loadLatestBackup() {
-  QFile file(QDir(backupDirectory()).filePath("latest.bin"));
+  QFile file(QDir(workDirectory()).filePath("latest.bin"));
   if (! file.open(QIODevice::ReadOnly))
     return false;
   QByteArray image = file.readAll();
@@ -354,7 +386,7 @@ OpenRTXUV390::upload() {
 
   if (rtxc) {
     // Replacing the TyT codeplug needs a backup of it first (any read creates one).
-    if (! QFile::exists(QDir(backupDirectory()).filePath("latest.bin"))) {
+    if (! QFile::exists(QDir(workDirectory()).filePath("latest.bin"))) {
       errMsg(_errorStack) << "Read the codeplug from the radio first: writing an OpenRTX "
                              "codeplug replaces the TyT channels, a backup is needed.";
       return false;
@@ -364,7 +396,7 @@ OpenRTXUV390::upload() {
   } else if (_codeplugFlags.updateCodeplug()) {
     // Keep settings unknown to qdmr: start from the latest read, if requested.
     if (loadLatestBackup())
-      logInfo() << "Update codeplug from latest flash backup in " << backupDirectory() << ".";
+      logInfo() << "Update codeplug from latest flash backup in " << workDirectory() << ".";
     else
       logInfo() << "No flash backup found, write a new codeplug.";
   }
@@ -426,12 +458,12 @@ OpenRTXUV390::upload() {
 
 void
 OpenRTXUV390::saveDeviceMemorySnapshot(const QByteArray &area) {
-  QDir dir(backupDirectory());
+  QDir dir(workDirectory());
   if (! dir.mkpath("."))
     return;
   QFile file(dir.filePath("devmem-latest.bin"));
   if ((! file.open(QIODevice::WriteOnly)) || (area.size() != file.write(area)))
-    logWarn() << "Cannot save the device memory copy in " << backupDirectory() << ".";
+    logWarn() << "Cannot save the device memory copy in " << workDirectory() << ".";
 }
 
 
@@ -488,7 +520,7 @@ OpenRTXUV390::checkDeviceMemoryUnchanged(const QByteArray &newArea, bool &same) 
   }
 
   QByteArray known;
-  QFile file(QDir(backupDirectory()).filePath("devmem-latest.bin"));
+  QFile file(QDir(workDirectory()).filePath("devmem-latest.bin"));
   if (file.open(QIODevice::ReadOnly))
     known = file.readAll();
 
@@ -499,6 +531,7 @@ OpenRTXUV390::checkDeviceMemoryUnchanged(const QByteArray &newArea, bool &same) 
 
   // Keep a dated copy of what the radio holds before it is replaced.
   if ((current != newArea) && (! OpenRTXDeviceMemory::isEmpty(current))) {
+    QDir().mkpath(backupDirectory());
     QString name = QDir(backupDirectory()).filePath(
           QString("devmem-before-write-%1.bin")
           .arg(QDateTime::currentDateTime().toString("yyyyMMdd-HHmmss")));

@@ -13,6 +13,7 @@
 #include <QStyleFactory>
 #include <QTextBrowser>
 #include <QLabel>
+#include <QPushButton>
 
 #include "chirpformat.hh"
 #include "codeplug.hh"
@@ -32,6 +33,7 @@
 #include "mainwindow.hh"
 #include "radio.hh"
 #include "openrtx_xmodem.hh"
+#include "openrtx_uv390.hh"
 #include "radiotransferdialog.hh"
 #include "radioidrepeatersource.hh"
 #include "radiolimits.hh"
@@ -817,8 +819,8 @@ Application::fullDeviceBackup() {
         nullptr, tr("Full device backup"),
         tr("The complete flash (16 MB) and, with current firmware, the calibration data are read "
            "and saved in\n%1\n\nThis takes a few minutes. The codeplug is shown afterwards as "
-           "usual.").arg(QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation))
-                         .filePath("openrtx-uv390-backups")));
+           "usual. The folder can be changed in the preferences.")
+        .arg(QDir::toNativeSeparators(OpenRTXUV390::backupDirectory())));
 
   QMetaObject::invokeMethod(radio, "setFullBackup", Qt::DirectConnection, Q_ARG(bool, true));
   radio->setProperty("qrtxFullBackup", true);
@@ -878,10 +880,17 @@ Application::onCodeplugDownloaded(Radio *radio, Codeplug *codeplug) {
 
   if (radio->property("qrtxFullBackup").toBool()) {
     QString file = radio->property("deviceBackupFile").toString();
-    QMessageBox::information(
-          _mainWindow, tr("Full Device Backup"),
-          tr("The full device backup is complete and saved as\n%1\n\nThe codeplug read with it "
-             "is shown.").arg(QDir::toNativeSeparators(file)));
+    QMessageBox done(QMessageBox::Information, tr("Full Device Backup"),
+                     tr("The full device backup is complete and saved as\n%1\n\nThe codeplug "
+                        "read with it is shown.").arg(QDir::toNativeSeparators(file)),
+                     QMessageBox::Ok, _mainWindow);
+    QPushButton *open = done.addButton(tr("Open Folder"), QMessageBox::ActionRole);
+    done.setDefaultButton(QMessageBox::Ok);
+    done.exec();
+    if (done.clickedButton() == open)
+      QDesktopServices::openUrl(QUrl::fromLocalFile(
+                                  file.isEmpty() ? OpenRTXUV390::backupDirectory()
+                                                 : QFileInfo(file).absolutePath()));
     // First backup after OpenRTX replaced another firmware: offer to remove its old data.
     Settings settings;
     if (settings.value("firmware/firstBackupPending", false).toBool() && (! file.isEmpty())) {
