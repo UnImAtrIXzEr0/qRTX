@@ -309,5 +309,6 @@ jobs:
         gh api "repos/$GH_REPO/releases?per_page=100" \
           --jq '[.[] | select(.tag_name | startswith("qrtx-test-"))] | sort_by(.tag_name) | reverse | .['"$KEEP_QRTX_RELEASES"':][] | .tag_name' |
         while read -r tag; do
+          echo "Deleting old test release $tag"
           gh release delete "$tag" --cleanup-tag --yes
         done
