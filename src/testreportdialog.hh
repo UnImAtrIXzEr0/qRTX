@@ -29,9 +29,6 @@ public:
 
   /** Printable text found in a hardware info register (runs of at least 3 characters). */
   static QString printableText(const QByteArray &data);
-  /** True for settings that identify the owner (callsign, locator, M17 text). They are only put
-   * into a report if the user asks for it, reports are posted publicly. */
-  static bool isPersonalSetting(const QString &key);
 
 protected slots:
   void readRadio();

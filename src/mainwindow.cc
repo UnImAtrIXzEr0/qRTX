@@ -188,8 +188,19 @@ MainWindow::MainWindow(Config *config, QWidget *parent)
     auto read = new QPushButton(qrtxIcon("read", QColor("#3c4853")), tr("Read from Radio"));
     auto write = new QPushButton(qrtxIcon("write", Qt::white), tr("Write to Radio"));
     write->setObjectName("primary");
+    auto exportProfile = new QPushButton(tr("Save Profile..."));
+    exportProfile->setToolTip(tr("Save these settings to a file, e.g. for another radio."));
+    auto importProfile = new QPushButton(tr("Load Profile..."));
+    importProfile->setToolTip(tr("Load settings from a file into this page. Write to Radio "
+                                 "sends them."));
+    devicePage->addHeaderWidget(exportProfile);
+    devicePage->addHeaderWidget(importProfile);
     devicePage->addHeaderWidget(read);
     devicePage->addHeaderWidget(write);
+    connect(exportProfile, &QPushButton::clicked, _deviceSettings,
+            &DeviceSettingsView::exportProfile);
+    connect(importProfile, &QPushButton::clicked, _deviceSettings,
+            &DeviceSettingsView::importProfile);
     connect(read, &QPushButton::clicked, _deviceSettings, &DeviceSettingsView::readFromRadio);
     connect(write, &QPushButton::clicked, _deviceSettings, &DeviceSettingsView::writeToRadio);
     connect(_deviceSettings, &DeviceSettingsView::message, this, [this](const QString &msg) {

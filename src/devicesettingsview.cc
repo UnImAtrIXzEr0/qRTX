@@ -15,6 +15,12 @@
 #include <QScrollArea>
 #include <QMessageBox>
 #include <QPushButton>
+#include <QFileDialog>
+#include <QStandardPaths>
+#include <QDir>
+#include <QFile>
+#include <QDateTime>
+#include "settingsprofile.hh"
 #include <QRegularExpressionValidator>
 
 
@@ -525,6 +531,81 @@ DeviceSettingsView::writeToRadio() {
     return;
   }
   emit message(tr("%n setting(s) written, the radio uses them right away.", "", changes.size()));
+}
+
+static QString profileFolder() {
+  return QDir(QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation))
+      .filePath("qRTX/Profiles");
+}
+
+void
+DeviceSettingsView::exportProfile() {
+  QMessageBox ask(QMessageBox::Question, tr("Save Settings Profile"),
+                  tr("Include your callsign, locator and M17 text in the profile?"),
+                  QMessageBox::Cancel, this);
+  ask.setInformativeText(tr("Leave them out to share the profile with others. Loading a profile "
+                            "without them keeps the ones on the page."));
+  QPushButton *without = ask.addButton(tr("Leave Out"), QMessageBox::AcceptRole);
+  QPushButton *with = ask.addButton(tr("Include"), QMessageBox::AcceptRole);
+  ask.setDefaultButton(without);
+  ask.exec();
+  if ((ask.clickedButton() != without) && (ask.clickedButton() != with))
+    return;
+  bool personal = (ask.clickedButton() == with);
+
+  QDir().mkpath(profileFolder());
+  QString name = QFileDialog::getSaveFileName(
+        this, tr("Save Settings Profile"),
+        QDir(profileFolder()).filePath("settings-" + QDateTime::currentDateTime()
+                                       .toString("yyyyMMdd") + ".txt"),
+        tr("Settings profile (*.txt)"));
+  if (name.isEmpty())
+    return;
+
+  QMap<QString, QString> v;
+  QMap<QString, QString> all = values();
+  for (auto it=all.begin(); it!=all.end(); it++)
+    if (shownKeys().contains(it.key()))
+      v[it.key()] = it.value();
+
+  QFile file(name);
+  if ((! file.open(QIODevice::WriteOnly | QIODevice::Text))
+      || (file.write(SettingsProfile::serialize(v, personal)) < 0)) {
+    QMessageBox::critical(this, tr("Cannot Save"), file.errorString());
+    return;
+  }
+  emit message(tr("Settings profile saved to %1.").arg(QDir::toNativeSeparators(name)));
+}
+
+void
+DeviceSettingsView::importProfile() {
+  QString name = QFileDialog::getOpenFileName(this, tr("Load Settings Profile"), profileFolder(),
+                                              tr("Settings profile (*.txt);;All files (*)"));
+  if (name.isEmpty())
+    return;
+  QFile file(name);
+  if (! file.open(QIODevice::ReadOnly)) {
+    QMessageBox::critical(this, tr("Cannot Load"), file.errorString());
+    return;
+  }
+  QMap<QString, QString> loaded; QStringList ignored; QString error;
+  if (! SettingsProfile::parse(file.read(64*1024), shownKeys(), loaded, ignored, error)) {
+    QMessageBox::critical(this, tr("Cannot Load"), error);
+    return;
+  }
+
+  // Settings missing in the profile (e.g. the callsign) stay as they are on the page.
+  QMap<QString, QString> merged = values();
+  for (auto it=loaded.begin(); it!=loaded.end(); it++)
+    merged[it.key()] = it.value();
+  setValues(merged);
+  store();
+
+  QString text = tr("%n setting(s) loaded into the page. Nothing was written to the radio yet: "
+                    "check the page, then press Write to Radio.", "", loaded.size());
+  if (! ignored.isEmpty())
+    text += "\n\n" + tr("Not used (unknown to this version of qRTX): %1").arg(ignored.join(", "));
+  QMessageBox::information(this, tr("Settings Profile Loaded"), text);
 }
 
 QMap<QString, QString>

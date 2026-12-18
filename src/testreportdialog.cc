@@ -1,4 +1,5 @@
 #include "testreportdialog.hh"
+#include "settingsprofile.hh"
 #include "openrtx_xmodem.hh"
 #include "jobrunner.hh"
 #include "qrtxui.hh"
@@ -123,11 +124,6 @@ TestReportDialog::TestReportDialog(QWidget *parent)
   layout->addWidget(buttons);
 }
 
-bool
-TestReportDialog::isPersonalSetting(const QString &key) {
-  return ("callsign" == key) || ("locator" == key) || ("meta_text" == key);
-}
-
 QString
 TestReportDialog::printableText(const QByteArray &data) {
   QStringList runs; QString run;
@@ -232,7 +228,7 @@ TestReportDialog::report() const {
     bool personal = _includePersonal->isChecked();
     r += "\n<details><summary>Radio settings</summary>\n\n```\n";
     for (auto it=_settings.constBegin(); it!=_settings.constEnd(); it++) {
-      if (isPersonalSetting(it.key()) && (! personal))
+      if (SettingsProfile::isPersonal(it.key()) && (! personal))
         r += it.key() + "=(not included)\n";
       else
         r += it.key() + "=" + it.value() + "\n";

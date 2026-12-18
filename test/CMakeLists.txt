@@ -150,3 +150,7 @@ add_test(NAME BatteryCheck COMMAND batterycheck_test)
 qt_add_executable(radiostatus_test radiostatus_test.cc radiostatus_test.hh)
 target_link_libraries(radiostatus_test PRIVATE Qt6::Core Qt6::Test libdmrconf ${ADDITIONAL_LIBS})
 add_test(NAME RadioStatus COMMAND radiostatus_test)
+
+qt_add_executable(settingsprofile_test settingsprofile_test.cc settingsprofile_test.hh)
+target_link_libraries(settingsprofile_test PRIVATE Qt6::Core Qt6::Test libdmrconf ${ADDITIONAL_LIBS})
+add_test(NAME SettingsProfile COMMAND settingsprofile_test)
