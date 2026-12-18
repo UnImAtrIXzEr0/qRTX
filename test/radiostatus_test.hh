@@ -9,6 +9,7 @@ class RadioStatusTest : public QObject
 
 private slots:
   void testParse();
+  void testLongLine();
   void testParseRejects();
   void testFormat();
   void testCsv();

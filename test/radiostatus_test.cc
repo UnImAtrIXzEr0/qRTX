@@ -1,5 +1,6 @@
 #include "radiostatus_test.hh"
 #include "radiostatus.hh"
+#include "openrtx_xmodem.hh"
 #include <QTest>
 
 void
@@ -11,6 +12,22 @@ RadioStatusTest::testParse() {
   QCOMPARE(RadioStatus::value(v, "rssi"), QString("-87"));
   QCOMPARE(RadioStatus::value(v, "future"), QString("x"));
   QCOMPARE(RadioStatus::value(v, "temp"), QString());
+}
+
+void
+RadioStatusTest::testLongLine() {
+  // A full reply of the firmware (ORTX-STAT with every key): must fit the line limit of the
+  // serial interface, otherwise the keys at the end (battery, temperature) get lost.
+  QByteArray line = "STAT up=123456 mode=m17 tx=1 ptt=1 rx=435194947 txf=435194947 rssi=-127 "
+                    "sql=1 ctcss=-1 mic=-12 m17sync=1 ber=1000 frames=65535 bad=65535 "
+                    "bert_bits=4294967295 bert_err=4294967295 clip=4294967295 rssi_raw=255 "
+                    "noise_raw=255 pll=1 mv=8400 pct=100 mv_raw=8400 temp=-10 vol=255 txlock=1";
+  QVERIFY(line.size() < OpenRTXXModemInterface::MaxLineLength);
+  RadioStatus::Values v;
+  QVERIFY(RadioStatus::parse(line, v));
+  QCOMPARE(RadioStatus::value(v, "mv_raw"), QString("8400"));
+  QCOMPARE(RadioStatus::value(v, "txlock"), QString("1"));
+  QCOMPARE(v.size(), 26);
 }
 
 void
