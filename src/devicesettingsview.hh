@@ -42,6 +42,11 @@ public:
 public slots:
   void readFromRadio();
   void writeToRadio();
+  /** Saves the page to a profile file, callsign/locator/M17 text only if the user wants. */
+  void exportProfile();
+  /** Loads a profile file into the page. Nothing is written to the radio: the user checks the
+   * page and writes it with "Write to Radio" (which shows every change first). */
+  void importProfile();
 
 signals:
   /** A status message for the status bar. */
