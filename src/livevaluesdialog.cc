@@ -19,6 +19,7 @@
 #include <QDir>
 #include <QDateTime>
 #include <QFileInfo>
+#include <algorithm>
 
 LiveValuesDialog::LiveValuesDialog(QWidget *parent)
   : QDialog(parent)
@@ -200,6 +201,7 @@ LiveValuesDialog::start() {
   }
 
   _dev = dev;
+  _holdRenew.restart();
   _running = true;
   _readings = 0;
   _dropouts = 0;
@@ -264,6 +266,15 @@ LiveValuesDialog::poll() {
       lost(now);
       return;
     }
+    _holdRenew.restart();
+  }
+
+  // Renew the TX block every few seconds, for two intervals plus a margin, so it ends soon
+  // after qRTX stops asking. A new connection already holds it (verifyRadio).
+  if (_holdRenew.isValid() && (_holdRenew.elapsed() > 5000)) {
+    _dev->holdTx(std::min(120, std::max(OpenRTXXModemInterface::HoldTxSeconds,
+                                        2*_interval->currentData().toInt()/1000 + 10)));
+    _holdRenew.restart();
   }
 
   RadioStatus::Values values;

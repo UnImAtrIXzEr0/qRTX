@@ -1,4 +1,5 @@
 #include "settings.hh"
+#include "openrtx_xmodem.hh"
 #include "logger.hh"
 #include "config.h"
 #include "utils.hh"
@@ -278,6 +279,16 @@ Settings::setIgnoreFrequencyLimits(bool ignore) {
 }
 
 bool
+Settings::holdTxWhileConnected() const {
+  return value("holdTxWhileConnected", true).toBool();
+}
+void
+Settings::setHoldTxWhileConnected(bool hold) {
+  setValue("holdTxWhileConnected", hold);
+  OpenRTXXModemInterface::setHoldTxWhileConnected(hold);
+}
+
+bool
 Settings::showDMRFeatures() const {
   return value("showDMRFeatures", false).toBool();
 }
@@ -495,6 +506,14 @@ SettingsDialog::SettingsDialog(QWidget *parent)
   radioProgrammingBox->setTitle(tr("Codeplug"));
   radioInterfaceBox->setTitle(tr("Connection"));
   label_14->setText(tr("Disable auto-detect"));
+  _holdTx = new QCheckBox();
+  _holdTx->setChecked(settings.holdTxWhileConnected());
+  _holdTx->setToolTip(tr("While qRTX talks to the radio over USB, the radio does not start to "
+                         "transmit and shows \"PC: TX locked\". RF from the antenna can reset "
+                         "the USB connection. Switch it off only for tests that transmit while "
+                         "qRTX reads the radio, e.g. the mic level in Live Values. Needs firmware "
+                         "with ORTX-NOTX."));
+  formLayout_5->addRow(tr("Block TX while connected"), _holdTx);
 
   // Sources of the M17 reflector list (used by the reflector directory).
   _reflectorBox = new QGroupBox(tr("M17 Reflector List"));
@@ -634,6 +653,7 @@ SettingsDialog::accept() {
       prefs.insert(prefix);
   }
   settings.setCallSignDBPrefixes(prefs);
+  settings.setHoldTxWhileConnected(_holdTx->isChecked());
 
   QString dvref = _dvrefUrl->text().trimmed(), hosts = _hostFileUrl->text().trimmed();
   if (dvref.isEmpty() || (dvref == M17ReflectorList::defaultDVRefUrl()))

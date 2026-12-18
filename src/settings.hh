@@ -93,6 +93,11 @@ public:
   bool showDMRFeatures() const;
   void setShowDMRFeatures(bool show);
 
+  /** Block transmitting on the radio while qRTX talks to it over USB (firmware capability
+   * "NOTX"). On by default: RF picked up by the USB cable can reset the connection. */
+  bool holdTxWhileConnected() const;
+  void setHoldTxWhileConnected(bool hold);
+
   bool hideChannelNote() const;
   void setHideChannelNote(bool hide);
 
@@ -159,6 +164,7 @@ protected:
   QGroupBox *_reflectorBox;
   QLineEdit *_dvrefUrl;
   QLineEdit *_hostFileUrl;
+  class QCheckBox *_holdTx;
 };
 
 #endif // SETTINGS_HH

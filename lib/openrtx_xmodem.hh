@@ -142,6 +142,18 @@ public:
    * Fails if the radio cannot be verified, lacks the capability or does not answer. The radio
    * waits for each reply to be read, so poll at most 1-2 times per second. */
   bool readStatus(RadioStatus::Values &values, const ErrorStack &err=ErrorStack());
+
+  /** Blocks transmitting on the radio for @c seconds (1-120, 0 ends the block), "ORTX-NOTX",
+   * capability "NOTX". The radio ends the block by itself after that time, on USB loss and at
+   * restart; a transmission in progress is not cut. Does nothing (and returns true) if the
+   * firmware lacks the capability or the preference is off. */
+  bool holdTx(int seconds);
+  /** Whether connections block TX on the radio (preference, default on). Every connection that
+   * verifies the radio then holds TX for HoldTxSeconds and releases it on close(). */
+  static void setHoldTxWhileConnected(bool hold);
+  static bool holdTxWhileConnected();
+  /** Block time set at connect, renewed by long sessions (Live Values). */
+  static constexpr int HoldTxSeconds = 15;
   /** Asks the radio to switch to the TYT bootloader (firmware update mode, capability "BOOT",
    * command "ORTX-BOOTLOADER"). The radio asks the user on its display first; this waits up to
    * 40 s for the answer. On success the radio erases the first sector of its firmware and
@@ -198,6 +210,8 @@ protected:
   QString _ident;
   /** True while this instance counts as an open connection. */
   bool _counted = false;
+  /** True while this connection holds the TX block on the radio. */
+  bool _txHeld = false;
 };
 
 #endif // OPENRTX_XMODEM_HH

@@ -6,6 +6,7 @@
 #include <QFile>
 #include <QMap>
 #include <QDateTime>
+#include <QElapsedTimer>
 
 class OpenRTXXModemInterface;
 class QComboBox;
@@ -71,6 +72,8 @@ protected:
   int _readings = 0;
   int _dropouts = 0;
   QDateTime _lostSince;
+  /** Time since the TX block of the radio was last renewed. */
+  QElapsedTimer _holdRenew;
 };
 
 #endif // LIVEVALUESDIALOG_HH
