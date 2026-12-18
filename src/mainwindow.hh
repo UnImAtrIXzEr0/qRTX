@@ -51,6 +51,7 @@ private:
   class QLabel *_radioStatus;
   class QAction *_testReportAction = nullptr;
   class QAction *_liveValuesAction = nullptr;
+  class QAction *_lastHeardAction = nullptr;
   /** Port of the radio last identified by the status card, its identification and whether it
    * was checked (the card only asks a radio once, when it appears). */
   QString _probedPort, _probedIdent;

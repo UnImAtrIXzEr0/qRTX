@@ -31,6 +31,7 @@
 #include "openrtx_xmodem.hh"
 #include "testreportdialog.hh"
 #include "livevaluesdialog.hh"
+#include "lastheardview.hh"
 #include "usbaccess.hh"
 #include "shortcuts.hh"
 #include "logwindow.hh"
@@ -161,6 +162,14 @@ MainWindow::MainWindow(Config *config, QWidget *parent)
   ui->menuDevice->addAction(_liveValuesAction);
   connect(_liveValuesAction, &QAction::triggered, this, [this]() {
     LiveValuesDialog dialog(this);
+    dialog.exec();
+  });
+  _lastHeardAction = new QAction(tr("M17 Last Heard..."), this);
+  _lastHeardAction->setToolTip(tr("Read the M17 transmissions the radio received, save them as "
+                                  "CSV or clear the list."));
+  ui->menuDevice->addAction(_lastHeardAction);
+  connect(_lastHeardAction, &QAction::triggered, this, [this]() {
+    LastHeardDialog dialog(this);
     dialog.exec();
   });
   connect(ui->actionUpdateFirmware, SIGNAL(triggered()), app, SLOT(updateFirmware()));
