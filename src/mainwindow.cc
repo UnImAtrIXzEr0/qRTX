@@ -30,6 +30,7 @@
 #include "messagetemplatesview.hh"
 #include "openrtx_xmodem.hh"
 #include "testreportdialog.hh"
+#include "livevaluesdialog.hh"
 #include "usbaccess.hh"
 #include "shortcuts.hh"
 #include "logwindow.hh"
@@ -152,6 +153,14 @@ MainWindow::MainWindow(Config *config, QWidget *parent)
   ui->menuDevice->addAction(_testReportAction);
   connect(_testReportAction, &QAction::triggered, this, [this]() {
     TestReportDialog dialog(this);
+    dialog.exec();
+  });
+  _liveValuesAction = new QAction(tr("Live Values..."), this);
+  _liveValuesAction->setToolTip(tr("Show and log RSSI, battery, temperature and other values of "
+                                   "the radio."));
+  ui->menuDevice->addAction(_liveValuesAction);
+  connect(_liveValuesAction, &QAction::triggered, this, [this]() {
+    LiveValuesDialog dialog(this);
     dialog.exec();
   });
   connect(ui->actionUpdateFirmware, SIGNAL(triggered()), app, SLOT(updateFirmware()));

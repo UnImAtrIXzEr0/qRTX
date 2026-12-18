@@ -51,7 +51,7 @@ qt6_add_executable(qdmr WIN32
   legacycleanupdialog.cc legacycleanupdialog.hh
   batterygate.cc batterygate.hh
   qrtxui.cc qrtxui.hh devicesettingsview.cc devicesettingsview.hh messagetemplatesview.cc messagetemplatesview.hh
-  testreportdialog.cc testreportdialog.hh
+  testreportdialog.cc testreportdialog.hh livevaluesdialog.cc livevaluesdialog.hh
   radiotransferdialog.cc radiotransferdialog.hh
   reflectordirectory.cc reflectordirectory.hh channelgeneratordialog.cc channelgeneratordialog.hh
   settings.cc settings.hh settingsdialog.ui
