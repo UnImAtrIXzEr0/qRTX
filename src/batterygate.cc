@@ -81,10 +81,12 @@ BatteryGate::confirm(QWidget *parent, const BatteryCheck::Reading &reading,
 
 bool
 BatteryGate::check(QWidget *parent, const QString &operation, BatteryCheck::Reading *reading) {
-  QList<USBDeviceDescriptor> ports = OpenRTXXModemInterface::detect();
-  if (ports.isEmpty())
+  // Ask the port that answers as OpenRTX: other devices may share its USB ID.
+  USBDeviceDescriptor port; QString ident;
+  bool found = OpenRTXXModemInterface::findRadio(port, ident, 1000);
+  if ((! found) && (! port.isValid()))
     return true;
-  BatteryCheck::Reading r = read(ports.first());
+  BatteryCheck::Reading r = found ? read(port) : BatteryCheck::Reading();
   if (reading)
     *reading = r;
   return confirm(parent, r, operation);

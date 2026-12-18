@@ -39,8 +39,18 @@ public:
 
   /** Returns the default radio information. */
   static RadioInfo defaultRadioInfo();
-  /** Directory, where the flash backups are stored. */
+  /** Directory where the backups are stored (flash and calibration of each read, full device
+   * backups, channels saved on the radio before they were replaced). Set by the user in the
+   * preferences (setting "backup/directory"), else @c defaultBackupDirectory(). */
   static QString backupDirectory();
+  /** Default backup directory: "qRTX/Backups" in the user's documents folder. */
+  static QString defaultBackupDirectory();
+  /** Folder of the backups of earlier versions, in the application data folder. Still holds the
+   * working copies qRTX compares with (latest read, device memory), never shown to the user as
+   * backup folder and never moved or cleaned by qRTX. */
+  static QString legacyBackupDirectory();
+  /** Settings key of the backup directory. */
+  static const char *backupDirectoryKey();
 
   /** If enabled, the next download reads the complete flash (16 MB) and, if the firmware supports
    * it, the calibration and hardware info registers, and saves them as a full device backup

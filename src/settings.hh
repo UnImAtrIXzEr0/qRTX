@@ -159,6 +159,8 @@ protected:
   QGroupBox *_reflectorBox;
   QLineEdit *_dvrefUrl;
   QLineEdit *_hostFileUrl;
+  QGroupBox *_backupBox;
+  QLineEdit *_backupDir;
 };
 
 #endif // SETTINGS_HH
