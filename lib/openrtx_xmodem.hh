@@ -57,6 +57,10 @@ public:
    * first port found (if any) and @c ident is empty. Blocks up to @c timeout ms per port. */
   static bool findRadio(USBDeviceDescriptor &port, QString &ident, int timeout=500);
 
+  /** Longest reply line kept by readLine(); longer lines are cut. The "ORTX-STAT" line has about
+   * 250 characters and grows with new keys. */
+  static constexpr int MaxLineLength = 1024;
+
   /** Size of the SPI flash security register block (calibration + hardware info) sent by
    * "ORTX-READ-FULL". */
   static constexpr qint64 SecRegBlockSize = 1024;

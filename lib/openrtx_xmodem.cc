@@ -521,7 +521,7 @@ OpenRTXXModemInterface::readLine(QByteArray &line, int timeout) {
       return false;
     if ('\n' == c)
       return true;
-    if (('\r' != c) && (line.size() < 128))
+    if (('\r' != c) && (line.size() < MaxLineLength))
       line.append(char(c));
   }
   return false;
