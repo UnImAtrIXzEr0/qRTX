@@ -75,8 +75,6 @@ protected:
   int _readings = 0;
   int _dropouts = 0;
   QDateTime _lostSince;
-  /** Renews the TX block of the radio (heartbeat, independent of the interval). */
-  QTimer _holdTimer;
   /** Time since the last reconnect attempt. */
   QElapsedTimer _lastTry;
   /** Ports of other devices with the radio's USB ID at start, skipped on reconnect. */

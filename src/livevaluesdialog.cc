@@ -88,13 +88,6 @@ LiveValuesDialog::LiveValuesDialog(QWidget *parent)
   connect(_chooseLog, &QPushButton::clicked, this, &LiveValuesDialog::chooseLogFile);
   connect(_log, &QCheckBox::toggled, this, [this]() { updateLogLabel(); });
   connect(&_timer, &QTimer::timeout, this, &LiveValuesDialog::poll);
-  // TX block heartbeat: every 5 s, whatever the interval, so the radio's 15 s block never
-  // lapses between readings and ends soon after qRTX stops (or crashes).
-  _holdTimer.setInterval(OpenRTXXModemInterface::HoldTxRenewMs);
-  connect(&_holdTimer, &QTimer::timeout, this, [this]() {
-    if (nullptr != _dev)
-      _dev->holdTx(OpenRTXXModemInterface::HoldTxSeconds);
-  });
   updateLogLabel();
 }
 
@@ -245,14 +238,12 @@ LiveValuesDialog::start() {
   _status->setText(tr("Reading..."));
   poll();
   _timer.start(_interval->currentData().toInt());
-  _holdTimer.start();
   return true;
 }
 
 void
 LiveValuesDialog::stop(const QString &reason) {
   _timer.stop();
-  _holdTimer.stop();
   _running = false;
   if (nullptr != _dev) {
     _dev->close();
