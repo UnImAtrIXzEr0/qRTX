@@ -88,6 +88,13 @@ LiveValuesDialog::LiveValuesDialog(QWidget *parent)
   connect(_chooseLog, &QPushButton::clicked, this, &LiveValuesDialog::chooseLogFile);
   connect(_log, &QCheckBox::toggled, this, [this]() { updateLogLabel(); });
   connect(&_timer, &QTimer::timeout, this, &LiveValuesDialog::poll);
+  // TX block heartbeat: every 5 s, whatever the interval, so the radio's 15 s block never
+  // lapses between readings and ends soon after qRTX stops (or crashes).
+  _holdTimer.setInterval(OpenRTXXModemInterface::HoldTxRenewMs);
+  connect(&_holdTimer, &QTimer::timeout, this, [this]() {
+    if (nullptr != _dev)
+      _dev->holdTx(OpenRTXXModemInterface::HoldTxSeconds);
+  });
   updateLogLabel();
 }
 
@@ -109,7 +116,7 @@ LiveValuesDialog::done(int r) {
 
 void
 LiveValuesDialog::updateLogLabel() {
-  bool running = (nullptr != _dev);
+  bool running = _running;
   _chooseLog->setEnabled(_log->isChecked() && (! running));
   _log->setEnabled(! running);
   _interval->setEnabled(! running);
@@ -135,35 +142,71 @@ LiveValuesDialog::chooseLogFile() {
 
 void
 LiveValuesDialog::toggle() {
-  if (nullptr != _dev)
+  if (_running)
     stop(tr("Stopped."));
   else
     start();
 }
 
-bool
-LiveValuesDialog::start() {
+OpenRTXXModemInterface *
+LiveValuesDialog::connectRadio(QString &error, bool &tooOld, const QSet<QString> &skip,
+                               QString *portName) {
+  tooOld = false;
   USBDeviceDescriptor port; QString ident;
-  if (! OpenRTXXModemInterface::findRadio(port, ident)) {
-    QMessageBox::information(this, tr("No Radio Found"),
-                             tr("No radio running OpenRTX was found. Switch it on normally and "
-                                "connect it over USB."));
-    return false;
+  bool found = false;
+  if (skip.isEmpty()) {
+    found = OpenRTXXModemInterface::findRadio(port, ident);
+  } else {
+    // Reconnect: only ports that were not another device at start, with a short timeout.
+    foreach (const USBDeviceDescriptor &candidate, OpenRTXXModemInterface::detect()) {
+      if (skip.contains(candidate.device().toString()))
+        continue;
+      OpenRTXXModemInterface probe(candidate);
+      if (! probe.isOpen())
+        continue;
+      QString id = probe.identify(300);
+      probe.close();
+      if (! id.isEmpty()) {
+        port = candidate; ident = id; found = true;
+        break;
+      }
+    }
   }
-
+  if (! found) {
+    error = tr("No radio running OpenRTX was found. Switch it on normally and connect it over "
+               "USB.");
+    return nullptr;
+  }
+  if (portName)
+    *portName = port.device().toString();
   ErrorStack err;
   auto dev = new OpenRTXXModemInterface(port, err);
   if ((! dev->isOpen()) || (! dev->verifyRadio(err))) {
     delete dev;
-    QMessageBox::warning(this, tr("Cannot Read the Radio"), err.format());
-    return false;
+    error = err.format();
+    return nullptr;
   }
   if (! dev->hasCapability("STAT")) {
     dev->close();
     delete dev;
-    QMessageBox::information(this, tr("Firmware Too Old"),
-                             tr("The firmware on the radio cannot report live values. Update it "
-                                "to a version with ORTX-STAT."));
+    tooOld = true;
+    error = tr("The firmware on the radio cannot report live values. Update it to a version with "
+               "ORTX-STAT.");
+    return nullptr;
+  }
+  return dev;
+}
+
+bool
+LiveValuesDialog::start() {
+  QString error; bool tooOld = false;
+  QString radioPort;
+  auto dev = connectRadio(error, tooOld, QSet<QString>(), &radioPort);
+  if (nullptr == dev) {
+    if (tooOld)
+      QMessageBox::information(this, tr("Firmware Too Old"), error);
+    else
+      QMessageBox::warning(this, tr("Cannot Read the Radio"), error);
     return false;
   }
 
@@ -186,21 +229,31 @@ LiveValuesDialog::start() {
       _logFile.write((RadioStatus::csvHeader() + "\n").toUtf8());
   }
 
+  // Other devices with the radio's USB ID (e.g. a tinySA) are not asked again on reconnect.
+  _foreignPorts.clear();
+  foreach (const USBDeviceDescriptor &p, OpenRTXXModemInterface::detect())
+    if (p.device().toString() != radioPort)
+      _foreignPorts.insert(p.device().toString());
+
   _dev = dev;
-  _fails = 0;
+  _running = true;
   _readings = 0;
+  _dropouts = 0;
+  _lostSince = QDateTime();
   _startStop->setText(tr("Stop"));
   updateLogLabel();
   _status->setText(tr("Reading..."));
   poll();
-  if (nullptr != _dev)
-    _timer.start(_interval->currentData().toInt());
-  return nullptr != _dev;
+  _timer.start(_interval->currentData().toInt());
+  _holdTimer.start();
+  return true;
 }
 
 void
 LiveValuesDialog::stop(const QString &reason) {
   _timer.stop();
+  _holdTimer.stop();
+  _running = false;
   if (nullptr != _dev) {
     _dev->close();
     delete _dev;
@@ -215,21 +268,60 @@ LiveValuesDialog::stop(const QString &reason) {
 }
 
 void
+LiveValuesDialog::lost(const QDateTime &now) {
+  if (nullptr != _dev) {
+    _dev->close();
+    delete _dev;
+    _dev = nullptr;
+  }
+  if (! _lostSince.isValid()) {
+    _lostSince = now;
+    _dropouts++;
+  }
+  // A row with the time only: the gap shows in the log, no value is made up.
+  if (_logFile.isOpen()) {
+    _logFile.write((RadioStatus::csvLine(now.toString(Qt::ISODate), RadioStatus::Values())
+                    + "\n").toUtf8());
+    _logFile.flush();
+  }
+  _status->setText(tr("Connection lost since %1, reconnecting... (%n dropout(s) so far)", "",
+                      _dropouts).arg(_lostSince.toString("HH:mm:ss")));
+}
+
+void
 LiveValuesDialog::poll() {
-  if (nullptr == _dev)
+  if (! _running)
     return;
+
+  QDateTime now = QDateTime::currentDateTime();
+  if (nullptr == _dev) {
+    // Lost before: look for the radio again, at most every 5 s (each try can take a moment),
+    // the port name may have changed.
+    if (_lastTry.isValid() && (_lastTry.elapsed() < 5000)) {
+      lost(now);
+      return;
+    }
+    _lastTry.restart();
+    QString error; bool tooOld = false;
+    _dev = connectRadio(error, tooOld, _foreignPorts);
+    if (tooOld) {
+      stop(tr("Stopped: the radio that answered has firmware without live values (ORTX-STAT)."));
+      return;
+    }
+    if (nullptr == _dev) {
+      lost(now);
+      return;
+    }
+
+  }
 
   RadioStatus::Values values;
   ErrorStack err;
   if (! _dev->readStatus(values, err)) {
-    // A restarting radio (after a transfer started in its menu) or one switched off stops
-    // answering. Give up after three misses and release the port.
-    if (++_fails >= 3)
-      stop(tr("Stopped: the radio does not answer (switched off, restarted or busy). "
-              "Press Start to try again."));
+    lost(now);
     return;
   }
-  _fails = 0;
+  _lostSince = QDateTime();
   _readings++;
 
   for (const auto &kv: values) {
@@ -244,11 +336,12 @@ LiveValuesDialog::poll() {
     _table->item(row, 1)->setText(RadioStatus::format(kv.first, kv.second));
   }
 
-  QDateTime now = QDateTime::currentDateTime();
   if (_logFile.isOpen()) {
     _logFile.write((RadioStatus::csvLine(now.toString(Qt::ISODate), values) + "\n").toUtf8());
     _logFile.flush();
   }
-  _status->setText(tr("%n reading(s), last at %1.", "", _readings)
-                   .arg(now.toString("HH:mm:ss")));
+  QString text = tr("%n reading(s), last at %1.", "", _readings).arg(now.toString("HH:mm:ss"));
+  if (_dropouts > 0)
+    text += " " + tr("%n dropout(s), reconnected.", "", _dropouts);
+  _status->setText(text);
 }

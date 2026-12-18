@@ -275,6 +275,7 @@ Application::Application(int &argc, char *argv[])
 
   // load settings
   Settings settings;
+  OpenRTXXModemInterface::setHoldTxWhileConnected(settings.holdTxWhileConnected());
   // load databases
   _repeater   = new RepeaterDatabase(this);
   // The online repeater lists (RepeaterBook, radioid.net, ...) are only used in the DMR view,

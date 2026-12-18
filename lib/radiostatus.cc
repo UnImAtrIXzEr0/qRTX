@@ -56,6 +56,7 @@ RadioStatus::label(const QString &key) {
   if ("mv_raw" == key) return tr("Battery voltage (unfiltered)");
   if ("temp" == key) return tr("MCU temperature");
   if ("vol" == key) return tr("Volume knob");
+  if ("txlock" == key) return tr("TX blocked by PC");
   return key;
 }
 
@@ -82,7 +83,7 @@ RadioStatus::format(const QString &key, const QString &value) {
     if ("none" == value) return tr("None");
     return value;
   }
-  if (("tx" == key) || ("ptt" == key) || ("m17sync" == key))
+  if (("tx" == key) || ("ptt" == key) || ("m17sync" == key) || ("txlock" == key))
     return yesNo(value, tr("Yes"), tr("No"));
   if ("sql" == key)
     return yesNo(value, tr("Open"), tr("Closed"));
@@ -119,7 +120,7 @@ QStringList
 RadioStatus::logKeys() {
   return {"up", "mode", "tx", "ptt", "rx", "txf", "rssi", "sql", "ctcss", "mic", "m17sync", "ber",
           "frames", "bad", "bert_bits", "bert_err", "clip", "rssi_raw", "noise_raw", "pll", "mv",
-          "pct", "mv_raw", "temp", "vol"};
+          "pct", "mv_raw", "temp", "vol", "txlock"};
 }
 
 QString

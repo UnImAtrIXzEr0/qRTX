@@ -61,6 +61,10 @@ OpenRTXXModemInterface::~OpenRTXXModemInterface() {
 
 void
 OpenRTXXModemInterface::close() {
+  // Release the TX block right away; the radio would end it by itself after its time.
+  if (_txHeld && isOpen())
+    holdTx(0);
+  _txHeld = false;
   if (_counted) {
     _counted = false;
     openConnections--;
@@ -152,7 +156,48 @@ OpenRTXXModemInterface::verifyRadio(const ErrorStack &err) {
   }
   _verified = true;
   _ident = ident;
+  holdTx(HoldTxSeconds);
   return true;
+}
+
+static std::atomic<bool> holdTxPreference(true);
+
+void
+OpenRTXXModemInterface::setHoldTxWhileConnected(bool hold) {
+  holdTxPreference = hold;
+}
+
+bool
+OpenRTXXModemInterface::holdTxWhileConnected() {
+  return holdTxPreference;
+}
+
+bool
+OpenRTXXModemInterface::holdTx(int seconds) {
+  if ((! _verified) || (! isOpen()) || (! hasCapability("NOTX")))
+    return true;
+  if ((seconds > 0) && (! holdTxPreference))
+    return true;
+  if ((0 == seconds) && (! _txHeld))
+    return true;
+  seconds = std::clamp(seconds, 0, HoldTxSeconds);
+  clear();
+  if (! writeAll(QString("ORTX-NOTX %1\r\n").arg(seconds).toLatin1(), ErrorStack()))
+    return false;
+  QByteArray line;
+  QElapsedTimer timer; timer.start();
+  while (timer.elapsed() < 500) {
+    if (! readLine(line, 500 - timer.elapsed()))
+      break;
+    if (line.startsWith("OK NOTX")) {
+      _txHeld = (seconds > 0);
+      return true;
+    }
+    if (line.startsWith("ERR"))
+      break;
+  }
+  logWarn() << "The radio did not confirm ORTX-NOTX " << seconds << ".";
+  return false;
 }
 
 const QString &
