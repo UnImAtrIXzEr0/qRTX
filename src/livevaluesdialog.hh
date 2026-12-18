@@ -5,6 +5,7 @@
 #include <QTimer>
 #include <QFile>
 #include <QMap>
+#include <QSet>
 #include <QDateTime>
 #include <QElapsedTimer>
 
@@ -49,7 +50,9 @@ protected slots:
 protected:
   bool start();
   /** Finds and opens the radio. Returns nullptr and sets @c error if it fails. */
-  static OpenRTXXModemInterface *connectRadio(QString &error, bool &tooOld);
+  static OpenRTXXModemInterface *connectRadio(QString &error, bool &tooOld,
+                                              const QSet<QString> &skip,
+                                              QString *portName=nullptr);
   /** Closes the port after a missed reading and logs the gap. */
   void lost(const QDateTime &now);
   void stop(const QString &reason=QString());
@@ -72,8 +75,12 @@ protected:
   int _readings = 0;
   int _dropouts = 0;
   QDateTime _lostSince;
-  /** Time since the TX block of the radio was last renewed. */
-  QElapsedTimer _holdRenew;
+  /** Renews the TX block of the radio (heartbeat, independent of the interval). */
+  QTimer _holdTimer;
+  /** Time since the last reconnect attempt. */
+  QElapsedTimer _lastTry;
+  /** Ports of other devices with the radio's USB ID at start, skipped on reconnect. */
+  QSet<QString> _foreignPorts;
 };
 
 #endif // LIVEVALUESDIALOG_HH

@@ -180,7 +180,7 @@ OpenRTXXModemInterface::holdTx(int seconds) {
     return true;
   if ((0 == seconds) && (! _txHeld))
     return true;
-  seconds = std::clamp(seconds, 0, 120);
+  seconds = std::clamp(seconds, 0, HoldTxSeconds);
   clear();
   if (! writeAll(QString("ORTX-NOTX %1\r\n").arg(seconds).toLatin1(), ErrorStack()))
     return false;
