@@ -6,10 +6,12 @@
 #include "errorstack.hh"
 #include "openrtx_rtxc.hh"
 #include "openrtx_devmem.hh"
+#include "openrtx_lastheard.hh"
 #include "openrtx_cleanup.hh"
 #include "openrtx_xmodem.hh"
 #include "tyt_firmware_flasher.hh"
 #include <QtEndian>
+#include <QTimeZone>
 #include "zone.hh"
 #include <QFile>
 #include <QTest>
@@ -499,6 +501,82 @@ OpenRTXUV390Test::testDeviceMemory() {
   tooMany.zones()->add(full);
   QByteArray out;
   QVERIFY(! OpenRTXDeviceMemory::encode(&tooMany, out, err));
+}
+
+/* One record of the Last Heard log, laid out as in the firmware (core/lastheard.h). */
+static void
+lastHeardRecord(QByteArray &area, unsigned int sector, unsigned int slot, uint32_t seq,
+                const QString &src, uint8_t flags, uint32_t time) {
+  uint8_t *rec = reinterpret_cast<uint8_t *>(area.data())
+      + sector*OpenRTXLastHeard::SectorSize + (slot+1)*OpenRTXLastHeard::RecordSize;
+  memset(rec, 0, OpenRTXLastHeard::RecordSize);
+  qToLittleEndian<quint32>(seq, rec);
+  OpenRTXLastHeard::encodeCallsign(src, rec+4);
+  OpenRTXLastHeard::encodeCallsign("ALL", rec+10);
+  OpenRTXLastHeard::encodeCallsign("M17-M17 C", rec+16);
+  qToLittleEndian<quint32>(time, rec+22);
+  qToLittleEndian<quint16>(3, rec+26);
+  qToLittleEndian<quint16>(123, rec+28);
+  rec[30] = uint8_t(int8_t(-97));
+  rec[31] = flags;
+  qToLittleEndian<qint32>(52500000, rec+32);
+  qToLittleEndian<qint32>(-13250000, rec+36);
+  OpenRTXLastHeard::encodeCallsign("DB0ABC", rec+40);
+  qToLittleEndian<quint16>(OpenRTXDeviceMemory::crc(rec, OpenRTXLastHeard::RecordSize-2), rec+46);
+}
+
+void
+OpenRTXUV390Test::testLastHeard() {
+  QCOMPARE(OpenRTXLastHeard::PerSector, 84U);
+  QVERIFY(OpenRTXXModemInterface::isWritableArea(OpenRTXLastHeard::Address,
+                                                 OpenRTXLastHeard::AreaSize));
+  // Kept by the clean-up (device memory area)
+  QVERIFY(OpenRTXLastHeard::Address >= OpenRTXCleanup::DeviceMemoryStart);
+
+  // M17 spec example: "AB1CD" = 0x00 00 00 9F DD 51
+  uint8_t enc[6];
+  OpenRTXLastHeard::encodeCallsign("AB1CD", enc);
+  QCOMPARE(QByteArray(reinterpret_cast<char *>(enc), 6), QByteArray::fromHex("0000009fdd51"));
+  QCOMPARE(OpenRTXLastHeard::decodeCallsign(enc), QString("AB1CD"));
+
+  QByteArray area = OpenRTXLastHeard::erased();
+  QVERIFY(OpenRTXLastHeard::decode(area).isEmpty());
+
+  // Sector 1 holds the older records, sector 0 the newer ones (ring wrapped)
+  for (unsigned int s=0; s<2; s++)
+    qToLittleEndian<quint32>(OpenRTXLastHeard::Magic,
+                             reinterpret_cast<uint8_t *>(area.data()) + s*OpenRTXLastHeard::SectorSize);
+  lastHeardRecord(area, 1, 0, 10, "DL1ABC", 0, 4711);
+  lastHeardRecord(area, 0, 0, 11, "DB2OE", 3, 850916825);   // 2026-12-18 13:47:05 UTC
+  lastHeardRecord(area, 0, 1, 12, "W2YQ", 0, 60);
+  lastHeardRecord(area, 1, 1, 50, "BADCRC", 0, 1);
+  area[1*OpenRTXLastHeard::SectorSize + 2*OpenRTXLastHeard::RecordSize + 5] ^= 1; // bad CRC
+  lastHeardRecord(area, 2, 0, 99, "N0BODY", 0, 1);           // sector without magic word
+
+  QList<OpenRTXLastHeard::Entry> list = OpenRTXLastHeard::decode(area);
+  QCOMPARE(list.size(), 3);
+  QCOMPARE(list.at(0).source, QString("DL1ABC"));
+  QCOMPARE(list.at(0).timeValid, false);
+  QCOMPARE(list.at(0).uptime, 4711U);
+  QCOMPARE(list.at(1).source, QString("DB2OE"));
+  QCOMPARE(list.at(1).time, QDateTime(QDate(2026, 12, 18), QTime(13, 47, 5), QTimeZone::utc()));
+  QCOMPARE(list.at(1).destination, QString("ALL"));
+  QCOMPARE(list.at(1).reflector, QString("M17-M17 C"));
+  QCOMPARE(list.at(1).relay, QString("DB0ABC"));
+  QCOMPARE(list.at(1).rssi, -97);
+  QCOMPARE(list.at(1).duration, 12.3);
+  QCOMPARE(list.at(1).powerCycle, 3U);
+  QVERIFY(list.at(1).positionValid);
+  QCOMPARE(list.at(1).latitude, 52.5);
+  QCOMPARE(list.at(1).longitude, -13.25);
+  QCOMPARE(list.at(2).source, QString("W2YQ"));
+
+  QStringList csv = OpenRTXLastHeard::toCsv(list).split("\r\n", Qt::SkipEmptyParts);
+  QCOMPARE(csv.size(), 4);
+  QVERIFY(csv.at(0).startsWith("number,time_utc,"));
+  QVERIFY2(csv.at(2).startsWith("11,2026-12-18T13:47:05Z,"), qPrintable(csv.at(2)));
+  QVERIFY(csv.at(2).endsWith(",DB2OE,ALL,M17-M17 C,DB0ABC,-97,52.500000,-13.250000"));
+  QVERIFY(csv.at(1).contains(",3,4711,12.3,DL1ABC,"));
 }
 
 QTEST_GUILESS_MAIN(OpenRTXUV390Test)
