@@ -129,6 +129,9 @@ OpenRTXSmsTest::testRead() {
   QVERIFY(! OpenRTXSms::parseRead("OK read 42 0 4G", seq, offset, data));
   QVERIFY(! OpenRTXSms::parseRead("OK read 42 0 48616C", seq, offset, data));
   QVERIFY(OpenRTXSms::errorText("ERR NOTFOUND").contains("no longer"));
+  // The radio returns the original UTF-8 bytes (umlauts).
+  QVERIFY(OpenRTXSms::parseRead("OK read 42 0 4772c3bcc39f65", seq, offset, data));
+  QCOMPARE(QString::fromUtf8(data), QString::fromUtf8("Grüße"));
 }
 
 QTEST_GUILESS_MAIN(OpenRTXSmsTest)

@@ -64,11 +64,14 @@ RadioStatusTest::testCsv() {
 
   // Keys added later are appended, the columns of older logs stay in place.
   QVERIFY(header.endsWith(",temp,vol,at1c,sms,sms_new,sms_last,last_mic_pk,last_ms,last_frames,"
-                          "last_clip"));
+                          "last_clip,bert_bits_sum,bert_err_sum,bert_locks,stop"));
   QVERIFY(RadioStatus::parse("STAT up=5 at1c=0x0420", v));
   QVERIFY(RadioStatus::csvLine("t", v).contains(",0x0420,"));
   QVERIFY(RadioStatus::parse("STAT up=5 last_ms=2350 last_clip=3", v));
-  QVERIFY(RadioStatus::csvLine("t", v).endsWith(",2350,,3"));
+  QVERIFY(RadioStatus::csvLine("t", v).endsWith(",2350,,3,,,,"));
+  QVERIFY(RadioStatus::parse("STAT up=5 bert_bits_sum=96000 bert_err_sum=12 bert_locks=2 stop=usb", v));
+  QVERIFY(RadioStatus::csvLine("t", v).endsWith(",96000,12,2,usb"));
+  QVERIFY(RadioStatus::label("bert_locks") != "bert_locks");
   QCOMPARE(RadioStatus::format("last_ms", "2350"), QString("2.4 s"));
   QVERIFY(RadioStatus::label("at1c") != "at1c");
 }

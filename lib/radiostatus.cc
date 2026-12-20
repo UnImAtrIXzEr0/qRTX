@@ -64,6 +64,10 @@ RadioStatus::label(const QString &key) {
   if ("last_ms" == key) return tr("Last TX: duration");
   if ("last_frames" == key) return tr("Last TX: M17 frames");
   if ("last_clip" == key) return tr("Last TX: M17 mic clipped frames");
+  if ("bert_bits_sum" == key) return tr("BERT bits (total)");
+  if ("bert_err_sum" == key) return tr("BERT errors (total)");
+  if ("bert_locks" == key) return tr("BERT pattern locks");
+  if ("stop" == key) return tr("Test mode last stopped by");
   return key;
 }
 
@@ -136,7 +140,7 @@ RadioStatus::logKeys() {
           "pct", "mv_raw", "temp", "vol",
           // Added later: new keys go at the end so the columns of older logs stay in place.
           "at1c", "sms", "sms_new", "sms_last", "last_mic_pk", "last_ms", "last_frames",
-          "last_clip"};
+          "last_clip", "bert_bits_sum", "bert_err_sum", "bert_locks", "stop"};
 }
 
 QString
