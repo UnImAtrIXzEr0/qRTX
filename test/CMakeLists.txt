@@ -154,3 +154,7 @@ add_test(NAME RadioStatus COMMAND radiostatus_test)
 qt_add_executable(settingsprofile_test settingsprofile_test.cc settingsprofile_test.hh)
 target_link_libraries(settingsprofile_test PRIVATE Qt6::Core Qt6::Test libdmrconf ${ADDITIONAL_LIBS})
 add_test(NAME SettingsProfile COMMAND settingsprofile_test)
+
+qt_add_executable(openrtx_sms_test openrtx_sms_test.cc openrtx_sms_test.hh)
+target_link_libraries(openrtx_sms_test PRIVATE Qt6::Core Qt6::SerialPort Qt6::Test libdmrconf ${ADDITIONAL_LIBS})
+add_test(NAME OpenRTXSms COMMAND openrtx_sms_test)

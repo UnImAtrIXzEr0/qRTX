@@ -32,6 +32,7 @@
 #include "testreportdialog.hh"
 #include "livevaluesdialog.hh"
 #include "lastheardview.hh"
+#include "smsdialog.hh"
 #include "usbaccess.hh"
 #include "shortcuts.hh"
 #include "logwindow.hh"
@@ -170,6 +171,13 @@ MainWindow::MainWindow(Config *config, QWidget *parent)
   ui->menuDevice->addAction(_lastHeardAction);
   connect(_lastHeardAction, &QAction::triggered, this, [this]() {
     LastHeardDialog dialog(this);
+    dialog.exec();
+  });
+  _smsAction = new QAction(tr("Send M17 Message..."), this);
+  _smsAction->setToolTip(tr("Send an M17 text message through the radio and follow its state."));
+  ui->menuDevice->addAction(_smsAction);
+  connect(_smsAction, &QAction::triggered, this, [this]() {
+    SmsDialog dialog(_config, this);
     dialog.exec();
   });
   connect(ui->actionUpdateFirmware, SIGNAL(triggered()), app, SLOT(updateFirmware()));
