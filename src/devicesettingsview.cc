@@ -261,6 +261,20 @@ DeviceSettingsView::DeviceSettingsView(QWidget *parent)
   _radioForm->setRowVisible(tail, false);
   _audio["ctcss_tail"] = tail;
   _audioForm["ctcss_tail"] = _radioForm;
+  // M17 TX carrier correction (USB only, no menu on the radio): two-point modulation offset of the
+  // M17 carrier against FM, 10 Hz per step. Set with the test bench (M17 centre vs. FM carrier).
+  QList<QPair<QString, int>> dcItems;
+  for (int i=-64; i<=63; i++)
+    dcItems.append({(0 == i) ? tr("0 Hz (none)")
+                             : QString("%1%2 Hz").arg((i > 0) ? "+" : "").arg(i*10), i});
+  auto m17Dc = combo(dcItems);
+  _radioForm->addRow(tr("M17 Carrier Trim"), hint(m17Dc,
+                     tr("Moves the M17 carrier against the FM carrier in 10 Hz steps (two-point "
+                        "modulation). Set it only after measuring the M17 centre frequency, e.g. "
+                        "with an SDR; 0 is no correction.")));
+  _radioForm->setRowVisible(m17Dc, false);
+  _audio["m17_dc"] = m17Dc;
+  _audioForm["m17_dc"] = _radioForm;
   _micCard->setVisible(false);
   _spkCard->setVisible(false);
 
@@ -632,7 +646,7 @@ DeviceSettingsView::shownKeys() {
     "voice", "phonetic", "macro_latch", "gps", "gps_time", "meta_text", "standby_led",
     "fm_mic_att_nfm", "fm_mic_att_fm", "m17_mic_db", "m17_tx_bass", "m17_tx_treble", "fm_preemph",
     "fm_compressor", "fm_comp_point", "fm_mic_agc", "fm_agc_level", "m17_rx_level", "m17_rx_bass",
-    "m17_rx_treble", "fm_deemph", "ctcss_tail" };
+    "m17_rx_treble", "fm_deemph", "ctcss_tail", "m17_dc" };
   return shown;
 }
 
@@ -641,6 +655,6 @@ DeviceSettingsView::audioKeys() {
   static const QStringList keys = {
     "fm_mic_att_nfm", "fm_mic_att_fm", "m17_mic_db", "m17_tx_bass", "m17_tx_treble", "fm_preemph",
     "fm_compressor", "fm_comp_point", "fm_mic_agc", "fm_agc_level", "m17_rx_level", "m17_rx_bass",
-    "m17_rx_treble", "fm_deemph", "ctcss_tail" };
+    "m17_rx_treble", "fm_deemph", "ctcss_tail", "m17_dc" };
   return keys;
 }
