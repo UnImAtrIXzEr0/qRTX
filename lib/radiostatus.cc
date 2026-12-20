@@ -57,6 +57,13 @@ RadioStatus::label(const QString &key) {
   if ("temp" == key) return tr("MCU temperature");
   if ("vol" == key) return tr("Volume knob");
   if ("at1c" == key) return tr("CTCSS tail flags (AT1846S 0x1C)");
+  if ("sms" == key) return tr("Messages on the radio");
+  if ("sms_new" == key) return tr("Unread messages");
+  if ("sms_last" == key) return tr("Newest message (sequence)");
+  if ("last_mic_pk" == key) return tr("Last TX: mic peak");
+  if ("last_ms" == key) return tr("Last TX: duration");
+  if ("last_frames" == key) return tr("Last TX: M17 frames");
+  if ("last_clip" == key) return tr("Last TX: M17 mic clipped frames");
   return key;
 }
 
@@ -113,6 +120,12 @@ RadioStatus::format(const QString &key, const QString &value) {
   }
   if ("pct" == key) return value + " %";
   if ("temp" == key) return value + QString::fromUtf8(" °C");
+  if ("last_mic_pk" == key) return value + " dBFS";
+  if ("last_ms" == key) {
+    qlonglong ms = value.toLongLong(&ok);
+    if (! ok) return value;
+    return QString("%1 s").arg(double(ms)/1000.0, 0, 'f', 1);
+  }
   return value;
 }
 
@@ -122,7 +135,8 @@ RadioStatus::logKeys() {
           "frames", "bad", "bert_bits", "bert_err", "clip", "rssi_raw", "noise_raw", "pll", "mv",
           "pct", "mv_raw", "temp", "vol",
           // Added later: new keys go at the end so the columns of older logs stay in place.
-          "at1c"};
+          "at1c", "sms", "sms_new", "sms_last", "last_mic_pk", "last_ms", "last_frames",
+          "last_clip"};
 }
 
 QString
