@@ -1,6 +1,7 @@
 #include "openrtx_sms.hh"
 #include <QCoreApplication>
 #include <QRegularExpression>
+#include <QTimeZone>
 
 static QString tr(const char *text) {
   return QCoreApplication::translate("OpenRTXSms", text);
@@ -88,6 +89,95 @@ OpenRTXSms::stateText(const State &state) {
   return tr("Unknown");
 }
 
+static QString
+address(const QByteArray &word) {
+  if ("-" == word)
+    return QString();
+  return QString::fromUtf8(word).replace('_', ' ');
+}
+
+bool
+OpenRTXSms::parseList(const QByteArray &line, int &count, int &unread, QList<quint32> &seqs) {
+  seqs.clear(); count = unread = 0;
+  QList<QByteArray> t = line.trimmed().split(' ');
+  if ((t.size() < 4) || ("OK" != t.at(0)) || ("list" != t.at(1)))
+    return false;
+  bool ok1 = false, ok2 = false;
+  count = t.at(2).toInt(&ok1);
+  unread = t.at(3).toInt(&ok2);
+  if ((! ok1) || (! ok2))
+    return false;
+  for (int i=4; i<t.size(); i++) {
+    bool ok = false;
+    quint32 seq = t.at(i).toUInt(&ok);
+    if (! ok)
+      return false;
+    seqs.append(seq);
+  }
+  return true;
+}
+
+bool
+OpenRTXSms::parseInfo(const QByteArray &line, Info &info) {
+  info = Info();
+  QList<QByteArray> t = line.trimmed().split(' ');
+  if ((t.size() < 12) || ("OK" != t.at(0)) || ("info" != t.at(1)))
+    return false;
+  bool ok = false;
+  info.sequence = t.at(2).toUInt(&ok);
+  if (! ok)
+    return false;
+  info.outgoing = ("tx" == t.at(3));
+  info.status = QString::fromLatin1(t.at(4));
+  info.unread = ("new" == t.at(5));
+  info.sender = address(t.at(6));
+  info.recipient = address(t.at(7));
+  info.via = address(t.at(8));
+  if ("-" != t.at(9)) {
+    QDateTime dt = QDateTime::fromString(QString::fromLatin1(t.at(9)), "yyMMddHHmmss");
+    if (dt.isValid()) {
+      dt = dt.addYears(100*((dt.date().year() < 2000) ? 1 : 0));   // "yy" reads as 19yy
+      dt.setTimeZone(QTimeZone::utc());
+      info.time = dt;
+    }
+  }
+  info.length = t.at(10).toInt(&ok);
+  if (! ok)
+    return false;
+  info.type = t.at(11).toInt();
+  return true;
+}
+
+bool
+OpenRTXSms::parseRead(const QByteArray &line, quint32 &seq, int &offset, QByteArray &data) {
+  data.clear();
+  QList<QByteArray> t = line.trimmed().split(' ');
+  if ((t.size() < 4) || ("OK" != t.at(0)) || ("read" != t.at(1)))
+    return false;
+  bool ok1 = false, ok2 = false;
+  seq = t.at(2).toUInt(&ok1);
+  offset = t.at(3).toInt(&ok2);
+  if ((! ok1) || (! ok2))
+    return false;
+  if (t.size() > 4) {
+    const QByteArray &hex = t.at(4);
+    if ((hex.size() % 2) || (! QRegularExpression("^[0-9a-f]*$").match(QString::fromLatin1(hex)).hasMatch()))
+      return false;
+    data = QByteArray::fromHex(hex);
+  }
+  return true;
+}
+
+QString
+OpenRTXSms::statusText(const QString &status) {
+  if ("received" == status) return tr("Received");
+  if ("sending" == status) return tr("Sending");
+  if ("sent" == status) return tr("Sent");
+  if ("failed" == status) return tr("Failed");
+  if ("echoed" == status) return tr("Sent, echo received");
+  return status;
+}
+
 QString
 OpenRTXSms::errorText(const QByteArray &line) {
   QByteArray l = line.trimmed();
@@ -106,6 +196,8 @@ OpenRTXSms::errorText(const QByteArray &line) {
     return tr("The message is too long (at most %1 bytes).").arg(MaxTextBytes);
   if ("VALUE" == code)
     return tr("The radio did not accept the text or the destination.");
+  if ("NOTFOUND" == code)
+    return tr("The message is no longer on the radio.");
   if ("SYNTAX" == code)
     return tr("The radio did not understand the command (firmware too old?).");
   return tr("The radio reported an error: %1").arg(QString::fromLatin1(l));

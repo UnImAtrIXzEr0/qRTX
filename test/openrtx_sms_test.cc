@@ -1,3 +1,4 @@
+#include <QTimeZone>
 #include "openrtx_sms_test.hh"
 #include "openrtx_sms.hh"
 #include <QTest>
@@ -71,6 +72,63 @@ OpenRTXSmsTest::testErrors() {
   QVERIFY(OpenRTXSms::errorText("ERR LEN").contains("821"));
   QVERIFY(OpenRTXSms::errorText("ERR XYZ").contains("ERR XYZ"));
   QVERIFY(OpenRTXSms::errorText("garbage").contains("garbage"));
+}
+
+void
+OpenRTXSmsTest::testList() {
+  int count = -1, unread = -1; QList<quint32> seqs;
+  QVERIFY(OpenRTXSms::parseList("OK list 3 1 42 41 7\r\n", count, unread, seqs));
+  QCOMPARE(count, 3);
+  QCOMPARE(unread, 1);
+  QCOMPARE(seqs, QList<quint32>({42, 41, 7}));
+  QVERIFY(OpenRTXSms::parseList("OK list 0 0", count, unread, seqs));
+  QCOMPARE(count, 0);
+  QVERIFY(seqs.isEmpty());
+  QVERIFY(! OpenRTXSms::parseList("ERR MODE", count, unread, seqs));
+  QVERIFY(! OpenRTXSms::parseList("OK list 2 0 4 x", count, unread, seqs));
+}
+
+void
+OpenRTXSmsTest::testInfo() {
+  OpenRTXSms::Info info;
+  QVERIFY(OpenRTXSms::parseInfo("OK info 42 rx received new db2oe all m17-m17_c 261220153005 12 0",
+                                info));
+  QCOMPARE(info.sequence, quint32(42));
+  QVERIFY(! info.outgoing);
+  QVERIFY(info.unread);
+  QCOMPARE(info.status, QString("received"));
+  QCOMPARE(info.sender, QString("db2oe"));
+  QCOMPARE(info.recipient, QString("all"));
+  QCOMPARE(info.via, QString("m17-m17 c"));
+  QCOMPARE(info.time, QDateTime(QDate(2026,12,20), QTime(15,30,5), QTimeZone::utc()));
+  QCOMPARE(info.length, 12);
+
+  QVERIFY(OpenRTXSms::parseInfo("OK info 7 tx sent read - dd5xl - - 5 0", info));
+  QVERIFY(info.outgoing);
+  QVERIFY(! info.unread);
+  QVERIFY(info.sender.isEmpty());
+  QVERIFY(info.via.isEmpty());
+  QVERIFY(! info.time.isValid());
+  QCOMPARE(info.length, 5);
+
+  QVERIFY(! OpenRTXSms::parseInfo("OK info 7 tx sent read - dd5xl -", info));
+  QVERIFY(! OpenRTXSms::parseInfo("ERR NOTFOUND", info));
+}
+
+void
+OpenRTXSmsTest::testRead() {
+  quint32 seq = 0; int offset = -1; QByteArray data;
+  QVERIFY(OpenRTXSms::parseRead("OK read 42 0 48616c6c6f\r\n", seq, offset, data));
+  QCOMPARE(seq, quint32(42));
+  QCOMPARE(offset, 0);
+  QCOMPARE(data, QByteArray("Hallo"));
+  QVERIFY(OpenRTXSms::parseRead("OK read 42 160", seq, offset, data));
+  QCOMPARE(offset, 160);
+  QVERIFY(data.isEmpty());
+  QVERIFY(! OpenRTXSms::parseRead("OK read 42 0 48616", seq, offset, data));
+  QVERIFY(! OpenRTXSms::parseRead("OK read 42 0 4G", seq, offset, data));
+  QVERIFY(! OpenRTXSms::parseRead("OK read 42 0 48616C", seq, offset, data));
+  QVERIFY(OpenRTXSms::errorText("ERR NOTFOUND").contains("no longer"));
 }
 
 QTEST_GUILESS_MAIN(OpenRTXSmsTest)

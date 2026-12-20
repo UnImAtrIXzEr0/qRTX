@@ -4,6 +4,8 @@
 #include <QByteArray>
 #include <QString>
 #include <QStringList>
+#include <QDateTime>
+#include <QList>
 
 /** Helpers for sending an M17 SMS from the host through the radio ("ORTX-SMS", see
  * @c openrtx/include/core/usb_sms.h of the firmware).
@@ -38,6 +40,28 @@ public:
     bool pending() const { return (Kind::Queued == kind) || (Kind::Sending == kind); }
   };
 
+  /** A message in the radio's list ("ORTX-SMS info"), received or sent. */
+  struct Info {
+    quint32 sequence = 0;
+    /** True for a message sent by the radio, false for a received one. */
+    bool outgoing = false;
+    /** received, sending, sent, failed or echoed. */
+    QString status;
+    bool unread = false;
+    QString sender, recipient, via;
+    /** UTC, invalid if the radio had no time. */
+    QDateTime time;
+    int length = 0;
+    int type = 0;
+    /** Text, filled by reading it ("ORTX-SMS read"). */
+    QByteArray text;
+  };
+
+  /** Text bytes per "read" reply. */
+  static constexpr int ReadChunk = 160;
+  /** Most messages the radio keeps. */
+  static constexpr int MaxMessages = 32;
+
 public:
   /** Turns @c text into the bytes the radio accepts: UTF-8, line breaks, tabs and other control
    * characters become spaces, runs of spaces are kept, leading and trailing spaces removed. */
@@ -52,6 +76,16 @@ public:
   static bool parseState(const QByteArray &line, State &state);
   /** Name of a state for the user. */
   static QString stateText(const State &state);
+  /** Parses "OK list <count> <unread> <seq> ..." (newest first). */
+  static bool parseList(const QByteArray &line, int &count, int &unread, QList<quint32> &seqs);
+  /** Parses "OK info <seq> rx|tx <status> new|read <sender> <recipient> <via> <time> <length>
+   * <type>". Addresses: "-" is empty, "_" stands for a space. */
+  static bool parseInfo(const QByteArray &line, Info &info);
+  /** Parses "OK read <seq> <offset> [<hex>]"; @c data is empty at the end of the text. */
+  static bool parseRead(const QByteArray &line, quint32 &seq, int &offset, QByteArray &data);
+  /** Status of a listed message for the user. */
+  static QString statusText(const QString &status);
+
   /** Explains an "ERR ..." reply of an ORTX-SMS command for the user. */
   static QString errorText(const QByteArray &line);
 };

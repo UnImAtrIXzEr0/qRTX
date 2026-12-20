@@ -173,8 +173,8 @@ MainWindow::MainWindow(Config *config, QWidget *parent)
     LastHeardDialog dialog(this);
     dialog.exec();
   });
-  _smsAction = new QAction(tr("Send M17 Message..."), this);
-  _smsAction->setToolTip(tr("Send an M17 text message through the radio and follow its state."));
+  _smsAction = new QAction(tr("M17 Messages..."), this);
+  _smsAction->setToolTip(tr("Read the messages on the radio, send M17 text messages through it and follow their state."));
   ui->menuDevice->addAction(_smsAction);
   connect(_smsAction, &QAction::triggered, this, [this]() {
     SmsDialog dialog(_config, this);

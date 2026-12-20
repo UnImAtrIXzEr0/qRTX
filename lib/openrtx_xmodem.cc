@@ -291,6 +291,67 @@ OpenRTXXModemInterface::readSmsState(OpenRTXSms::State &state, const ErrorStack 
 }
 
 bool
+OpenRTXXModemInterface::smsQuery(const QString &arg, QByteArray &reply, const ErrorStack &err) {
+  for (int attempt=0; attempt<3; attempt++) {
+    // The radio waits up to 1 s for its UI before it answers BUSY.
+    if (! smsCommand(arg, reply, err, 2500))
+      return false;
+    if (! reply.startsWith("ERR BUSY"))
+      break;
+    QThread::msleep(300);
+  }
+  if (! reply.startsWith("OK")) {
+    errMsg(err) << OpenRTXSms::errorText(reply);
+    return false;
+  }
+  return true;
+}
+
+bool
+OpenRTXXModemInterface::readSmsList(int &count, int &unread, QList<quint32> &seqs,
+                                    const ErrorStack &err) {
+  QByteArray reply;
+  if (! smsQuery("list", reply, err))
+    return false;
+  if (! OpenRTXSms::parseList(reply, count, unread, seqs)) {
+    errMsg(err) << OpenRTXSms::errorText(reply);
+    return false;
+  }
+  return true;
+}
+
+bool
+OpenRTXXModemInterface::readSmsInfo(quint32 seq, OpenRTXSms::Info &info, const ErrorStack &err) {
+  QByteArray reply;
+  if (! smsQuery(QString("info %1").arg(seq), reply, err))
+    return false;
+  if ((! OpenRTXSms::parseInfo(reply, info)) || (info.sequence != seq)) {
+    errMsg(err) << OpenRTXSms::errorText(reply);
+    return false;
+  }
+  return true;
+}
+
+bool
+OpenRTXXModemInterface::readSmsText(OpenRTXSms::Info &info, const ErrorStack &err) {
+  info.text.clear();
+  while (info.text.size() < info.length) {
+    QByteArray reply, data; quint32 seq = 0; int offset = 0;
+    if (! smsQuery(QString("read %1 %2").arg(info.sequence).arg(info.text.size()), reply, err))
+      return false;
+    if ((! OpenRTXSms::parseRead(reply, seq, offset, data)) || (seq != info.sequence)
+        || (offset != info.text.size())) {
+      errMsg(err) << OpenRTXSms::errorText(reply);
+      return false;
+    }
+    if (data.isEmpty())
+      break;
+    info.text.append(data);
+  }
+  return true;
+}
+
+bool
 OpenRTXXModemInterface::requestBootloader(const std::function<bool()> &cancelled,
                                           const ErrorStack &err) {
   if (! verifyRadio(err))

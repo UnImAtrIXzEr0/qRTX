@@ -13,6 +13,9 @@ private slots:
   void testDestination();
   void testState();
   void testErrors();
+  void testList();
+  void testInfo();
+  void testRead();
 };
 
 #endif // OPENRTX_SMS_TEST_HH

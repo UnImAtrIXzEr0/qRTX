@@ -153,6 +153,9 @@ public:
    * not answer within @c timeout ms or lacks the capability; an "ERR" reply is no failure. */
   bool smsCommand(const QString &arg, QByteArray &reply, const ErrorStack &err=ErrorStack(),
                   int timeout=1000);
+  /** Like @c smsCommand() for read-only commands, asks again (up to 3 times) on "ERR BUSY" and
+   * fails with the explanation on any other "ERR" reply. */
+  bool smsQuery(const QString &arg, QByteArray &reply, const ErrorStack &err=ErrorStack());
   /** Hands an M17 SMS to the radio, which sends it on its current channel: "clear", the text in
    * parts ("add"), then "send <dest>". @c utf8 comes from @c OpenRTXSms::normalizeText(), @c dest
    * is "all" or a callsign. @c accepted is set once the radio confirmed "send" (then the message
@@ -161,6 +164,13 @@ public:
                const ErrorStack &err=ErrorStack());
   /** Reads the state of the last message handed to the radio ("ORTX-SMS state"). */
   bool readSmsState(OpenRTXSms::State &state, const ErrorStack &err=ErrorStack());
+  /** Lists the messages on the radio, newest first ("ORTX-SMS list"). Only in M17 mode. */
+  bool readSmsList(int &count, int &unread, QList<quint32> &seqs,
+                   const ErrorStack &err=ErrorStack());
+  /** Reads the header of message @c seq ("ORTX-SMS info"). */
+  bool readSmsInfo(quint32 seq, OpenRTXSms::Info &info, const ErrorStack &err=ErrorStack());
+  /** Reads the text of @c info ("ORTX-SMS read" in parts) into @c info.text. */
+  bool readSmsText(OpenRTXSms::Info &info, const ErrorStack &err=ErrorStack());
 
   /** Asks the radio to switch to the TYT bootloader (firmware update mode, capability "BOOT",
    * command "ORTX-BOOTLOADER"). The radio asks the user on its display first; this waits up to
