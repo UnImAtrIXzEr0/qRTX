@@ -56,6 +56,7 @@ RadioStatus::label(const QString &key) {
   if ("mv_raw" == key) return tr("Battery voltage (unfiltered)");
   if ("temp" == key) return tr("MCU temperature");
   if ("vol" == key) return tr("Volume knob");
+  if ("at1c" == key) return tr("CTCSS tail flags (AT1846S 0x1C)");
   return key;
 }
 
@@ -119,7 +120,9 @@ QStringList
 RadioStatus::logKeys() {
   return {"up", "mode", "tx", "ptt", "rx", "txf", "rssi", "sql", "ctcss", "mic", "m17sync", "ber",
           "frames", "bad", "bert_bits", "bert_err", "clip", "rssi_raw", "noise_raw", "pll", "mv",
-          "pct", "mv_raw", "temp", "vol"};
+          "pct", "mv_raw", "temp", "vol",
+          // Added later: new keys go at the end so the columns of older logs stay in place.
+          "at1c"};
 }
 
 QString

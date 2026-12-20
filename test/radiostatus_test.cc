@@ -21,12 +21,13 @@ RadioStatusTest::testLongLine() {
   QByteArray line = "STAT up=123456 mode=m17 tx=1 ptt=1 rx=435194947 txf=435194947 rssi=-127 "
                     "sql=1 ctcss=-1 mic=-12 m17sync=1 ber=1000 frames=65535 bad=65535 "
                     "bert_bits=4294967295 bert_err=4294967295 clip=4294967295 rssi_raw=255 "
-                    "noise_raw=255 pll=1 mv=8400 pct=100 mv_raw=8400 temp=-10 vol=255";
+                    "at1c=0xffff noise_raw=255 pll=1 mv=8400 pct=100 mv_raw=8400 temp=-10 vol=255";
   QVERIFY(line.size() < OpenRTXXModemInterface::MaxLineLength);
   RadioStatus::Values v;
   QVERIFY(RadioStatus::parse(line, v));
   QCOMPARE(RadioStatus::value(v, "mv_raw"), QString("8400"));
-  QCOMPARE(v.size(), 25);
+  QCOMPARE(v.size(), 26);
+  QCOMPARE(RadioStatus::value(v, "at1c"), QString("0xffff"));
 }
 
 void
@@ -60,6 +61,12 @@ RadioStatusTest::testCsv() {
   QCOMPARE(line.split(',').size(), header.split(',').size());
   QVERIFY(line.startsWith("2026-12-18T10:00:00,5,fm,"));
   QVERIFY(line.contains(",7900,70,"));
+
+  // Keys added later are appended, the columns of older logs stay in place.
+  QVERIFY(header.endsWith(",temp,vol,at1c"));
+  QVERIFY(RadioStatus::parse("STAT up=5 at1c=0x0420", v));
+  QVERIFY(RadioStatus::csvLine("t", v).endsWith(",0x0420"));
+  QVERIFY(RadioStatus::label("at1c") != "at1c");
 }
 
 QTEST_GUILESS_MAIN(RadioStatusTest)
