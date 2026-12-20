@@ -6,6 +6,7 @@
 #include <QtEndian>
 #include <QDateTime>
 #include <QThread>
+#include <QRegularExpression>
 #include <atomic>
 #include <algorithm>
 #include <QHash>
@@ -211,6 +212,143 @@ OpenRTXXModemInterface::readStatus(RadioStatus::Values &values, const ErrorStack
   }
   errMsg(err) << "The radio did not report its live values.";
   return false;
+}
+
+bool
+OpenRTXXModemInterface::smsCommand(const QString &arg, QByteArray &reply,
+                                   const ErrorStack &err, int timeout) {
+  reply.clear();
+  if (! verifyRadio(err))
+    return false;
+  if (! hasCapability("SMS")) {
+    errMsg(err) << "The firmware of the radio cannot send messages from qRTX (no ORTX-SMS).";
+    return false;
+  }
+  QByteArray cmd = "ORTX-SMS " + arg.toLatin1();
+  // Never send an upper case 'C' after the command word: the backup menu reads it as XMODEM CRC
+  // request. Commands, hex text and callsigns are lower case.
+  if (cmd.mid(9).contains('C') || (cmd.size() > 95)) {
+    errMsg(err) << "Invalid ORTX-SMS command.";
+    return false;
+  }
+  clear();
+  if (! writeAll(cmd + "\r\n", err))
+    return false;
+  QByteArray line;
+  QElapsedTimer timer; timer.start();
+  while (timer.elapsed() < timeout) {
+    if (! readLine(line, timeout - timer.elapsed()))
+      break;
+    if (line.startsWith("OK ") || line.startsWith("ERR")) {
+      reply = line;
+      logDebug() << "ORTX-SMS " << arg.left(20) << ": " << QString::fromLatin1(line) << ".";
+      return true;
+    }
+  }
+  errMsg(err) << "The radio did not answer the message command.";
+  return false;
+}
+
+bool
+OpenRTXXModemInterface::sendSms(const QString &dest, const QByteArray &utf8, bool &accepted,
+                                const ErrorStack &err) {
+  accepted = false;
+  QString call;
+  if (! OpenRTXSms::validDestination(dest, &call)) {
+    errMsg(err) << "Invalid destination '" << dest << "'.";
+    return false;
+  }
+  if (utf8.isEmpty() || (utf8.size() > OpenRTXSms::MaxTextBytes)) {
+    errMsg(err) << OpenRTXSms::errorText(utf8.isEmpty() ? "ERR EMPTY" : "ERR LEN");
+    return false;
+  }
+  QByteArray reply;
+  QStringList cmds = QStringList("clear") + OpenRTXSms::addCommands(utf8).replaceInStrings(
+        QRegularExpression("^ORTX-SMS "), "");
+  cmds.append("send " + call);
+  for (const QString &cmd: cmds) {
+    if (! smsCommand(cmd, reply, err))
+      return false;
+    if (! reply.startsWith("OK")) {
+      errMsg(err) << OpenRTXSms::errorText(reply);
+      return false;
+    }
+  }
+  accepted = true;
+  return true;
+}
+
+bool
+OpenRTXXModemInterface::readSmsState(OpenRTXSms::State &state, const ErrorStack &err) {
+  QByteArray reply;
+  if (! smsCommand("state", reply, err))
+    return false;
+  if (! OpenRTXSms::parseState(reply, state)) {
+    errMsg(err) << OpenRTXSms::errorText(reply);
+    return false;
+  }
+  return true;
+}
+
+bool
+OpenRTXXModemInterface::smsQuery(const QString &arg, QByteArray &reply, const ErrorStack &err) {
+  for (int attempt=0; attempt<3; attempt++) {
+    // The radio waits up to 1 s for its UI before it answers BUSY.
+    if (! smsCommand(arg, reply, err, 2500))
+      return false;
+    if (! reply.startsWith("ERR BUSY"))
+      break;
+    QThread::msleep(300);
+  }
+  if (! reply.startsWith("OK")) {
+    errMsg(err) << OpenRTXSms::errorText(reply);
+    return false;
+  }
+  return true;
+}
+
+bool
+OpenRTXXModemInterface::readSmsList(int &count, int &unread, QList<quint32> &seqs,
+                                    const ErrorStack &err) {
+  QByteArray reply;
+  if (! smsQuery("list", reply, err))
+    return false;
+  if (! OpenRTXSms::parseList(reply, count, unread, seqs)) {
+    errMsg(err) << OpenRTXSms::errorText(reply);
+    return false;
+  }
+  return true;
+}
+
+bool
+OpenRTXXModemInterface::readSmsInfo(quint32 seq, OpenRTXSms::Info &info, const ErrorStack &err) {
+  QByteArray reply;
+  if (! smsQuery(QString("info %1").arg(seq), reply, err))
+    return false;
+  if ((! OpenRTXSms::parseInfo(reply, info)) || (info.sequence != seq)) {
+    errMsg(err) << OpenRTXSms::errorText(reply);
+    return false;
+  }
+  return true;
+}
+
+bool
+OpenRTXXModemInterface::readSmsText(OpenRTXSms::Info &info, const ErrorStack &err) {
+  info.text.clear();
+  while (info.text.size() < info.length) {
+    QByteArray reply, data; quint32 seq = 0; int offset = 0;
+    if (! smsQuery(QString("read %1 %2").arg(info.sequence).arg(info.text.size()), reply, err))
+      return false;
+    if ((! OpenRTXSms::parseRead(reply, seq, offset, data)) || (seq != info.sequence)
+        || (offset != info.text.size())) {
+      errMsg(err) << OpenRTXSms::errorText(reply);
+      return false;
+    }
+    if (data.isEmpty())
+      break;
+    info.text.append(data);
+  }
+  return true;
 }
 
 bool
