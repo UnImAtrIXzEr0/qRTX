@@ -39,6 +39,7 @@
         <file alias="save.png">branding/icons/save.png</file>
         <file alias="search.png">branding/icons/search.png</file>
         <file alias="settings.png">branding/icons/settings.png</file>
+        <file alias="station.png">branding/icons/station.png</file>
         <file alias="write.png">branding/icons/write.png</file>
     </qresource>
     <qresource prefix="/ui">

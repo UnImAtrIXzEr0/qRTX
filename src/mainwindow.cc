@@ -152,7 +152,6 @@ MainWindow::MainWindow(Config *config, QWidget *parent)
   connect(ui->actionCleanUpLegacy, SIGNAL(triggered()), app, SLOT(cleanUpLegacyData()));
   _testReportAction = new QAction(tr("Create Test Report..."), this);
   _testReportAction->setToolTip(tr("Report how the firmware works on your radio."));
-  ui->menuDevice->addAction(_testReportAction);
   connect(_testReportAction, &QAction::triggered, this, [this]() {
     TestReportDialog dialog(this);
     dialog.exec();
@@ -160,7 +159,6 @@ MainWindow::MainWindow(Config *config, QWidget *parent)
   _liveValuesAction = new QAction(tr("Live Values..."), this);
   _liveValuesAction->setToolTip(tr("Show and log RSSI, battery, temperature and other values of "
                                    "the radio."));
-  ui->menuDevice->addAction(_liveValuesAction);
   connect(_liveValuesAction, &QAction::triggered, this, [this]() {
     LiveValuesDialog dialog(this);
     dialog.exec();
@@ -168,18 +166,37 @@ MainWindow::MainWindow(Config *config, QWidget *parent)
   _lastHeardAction = new QAction(tr("M17 Last Heard..."), this);
   _lastHeardAction->setToolTip(tr("Read the M17 transmissions the radio received, save them as "
                                   "CSV or clear the list."));
-  ui->menuDevice->addAction(_lastHeardAction);
   connect(_lastHeardAction, &QAction::triggered, this, [this]() {
     LastHeardDialog dialog(this);
     dialog.exec();
   });
   _smsAction = new QAction(tr("M17 Messages..."), this);
   _smsAction->setToolTip(tr("Read the messages on the radio, send M17 text messages through it and follow their state."));
-  ui->menuDevice->addAction(_smsAction);
   connect(_smsAction, &QAction::triggered, this, [this]() {
     SmsDialog dialog(_config, this);
     dialog.exec();
   });
+  // Radio menu, in the order of the navigation: codeplug transfer, activity, maintenance, setup.
+  // Verify is part of Write to Radio and the radio card in the navigation shows the connected
+  // radio, so neither has an entry of its own.
+  ui->menuDevice->clear();
+  ui->menuDevice->addAction(ui->actionDownload);
+  ui->menuDevice->addAction(ui->actionUpload);
+  ui->menuDevice->addSeparator();
+  ui->menuDevice->addAction(_smsAction);
+  ui->menuDevice->addAction(_lastHeardAction);
+  ui->menuDevice->addAction(_liveValuesAction);
+  ui->menuDevice->addSeparator();
+  ui->menuDevice->addAction(ui->actionUpdateFirmware);
+  ui->menuDevice->addAction(ui->actionFirmwareLibrary);
+  ui->menuDevice->addAction(ui->actionFullBackup);
+  ui->menuDevice->addAction(ui->actionCleanUpLegacy);
+  ui->menuDevice->addSeparator();
+  ui->menuDevice->addAction(_testReportAction);
+  ui->menuDevice->addAction(ui->actionUsbAccess);
+  _dmrMenuSeparator = ui->menuDevice->addSeparator();
+  ui->menuDevice->addAction(ui->actionUploadCallsignDB);
+  ui->menuDevice->addAction(ui->actionWriteSatellites);
   connect(ui->actionUpdateFirmware, SIGNAL(triggered()), app, SLOT(updateFirmware()));
   connect(ui->actionFirmwareLibrary, SIGNAL(triggered()), app, SLOT(showFirmwareLibrary()));
   connect(ui->actionUsbAccess, &QAction::triggered, this, [this]() { UsbAccess::showDialog(this); });
@@ -260,6 +277,9 @@ MainWindow::MainWindow(Config *config, QWidget *parent)
   auto templatesPage = new PageFrame(tr("Message Templates"),
       tr("Texts to pick on the radio when writing an M17 message."), templatesView);
   templatesPage->addHeaderWidget(templatesView->addButton());
+  auto stationPage = new PageFrame(tr("Activity"),
+      tr("M17 messages, the stations the radio heard and its live values. Each opens a window "
+         "that talks to the connected radio."), createStationView());
   auto toolsPage = new PageFrame(tr("Maintenance"),
       tr("Firmware, backups and clean-up of a radio running OpenRTX."), createToolsView());
 
@@ -300,6 +320,7 @@ MainWindow::MainWindow(Config *config, QWidget *parent)
   };
   section(tr("Radio"));
   page(tr("Device Settings"), "device", devicePage);
+  page(tr("Activity"), "station", stationPage);
   section(tr("Memory"));
   _channelItem = page(tr("Channels"), "channels", _channelPage);
   _zoneItem = page(tr("Memory Banks"), "banks", _zonePage);
@@ -392,6 +413,8 @@ MainWindow::updateFeatureVisibility() {
   ui->menuDatabases->menuAction()->setVisible(dmr);
   ui->actionUploadCallsignDB->setVisible(dmr);
   ui->actionWriteSatellites->setVisible(dmr);
+  if (_dmrMenuSeparator)
+    _dmrMenuSeparator->setVisible(dmr);
   if (_nav->currentItem() && _nav->currentItem()->isHidden())
     _nav->setCurrentItem(_channelItem);
 }
@@ -469,14 +492,58 @@ MainWindow::updateRadioStatus() {
   }
 }
 
-QWidget *
-MainWindow::createToolsView() {
+/** A tool card on the Activity and Maintenance pages: icon, title, text and a button that
+ * triggers the action. */
+struct ToolCard { QAction *action; QString icon, title, text; };
+
+static QWidget *
+createCardGrid(const QList<ToolCard> &tools) {
   auto w = new QWidget();
   auto grid = new QGridLayout(w);
   grid->setContentsMargins(0, 0, 0, 0);
   grid->setSpacing(16);
-  struct Tool { QAction *action; QString icon, title, text; };
-  QList<Tool> tools = {
+  int i = 0;
+  foreach (ToolCard t, tools) {
+    auto card = new QFrame(); card->setObjectName("card");
+    auto l = new QHBoxLayout(card);
+    l->setContentsMargins(18, 16, 18, 16);
+    l->setSpacing(14);
+    auto icon = new QLabel();
+    icon->setPixmap(qrtxIcon(t.icon, QColor("#c8161d")).pixmap(32, 32));
+    icon->setAlignment(Qt::AlignTop);
+    auto texts = new QVBoxLayout(); texts->setSpacing(4);
+    auto title = new QLabel(t.title); title->setObjectName("cardTitle");
+    auto text = new QLabel(t.text); text->setObjectName("cardHint"); text->setWordWrap(true);
+    texts->addWidget(title); texts->addWidget(text); texts->addStretch(1);
+    auto button = new QPushButton(QObject::tr("Open..."));
+    QObject::connect(button, &QPushButton::clicked, t.action, &QAction::trigger);
+    l->addWidget(icon); l->addLayout(texts, 1); l->addWidget(button, 0, Qt::AlignVCenter);
+    grid->addWidget(card, i/2, i%2);
+    i++;
+  }
+  grid->setColumnStretch(0, 1);
+  grid->setColumnStretch(1, 1);
+  grid->setRowStretch((i+1)/2, 1);
+  return w;
+}
+
+QWidget *
+MainWindow::createStationView() {
+  return createCardGrid({
+    { _smsAction, "message", tr("M17 Messages"),
+      tr("Read the messages on the radio, send M17 text messages through it and follow "
+         "their state.") },
+    { _lastHeardAction, "reflectors", tr("M17 Last Heard"),
+      tr("The M17 stations the radio received: time, duration, signal and destination. Save "
+         "the list as CSV or clear it.") },
+    { _liveValuesAction, "station", tr("Live Values"),
+      tr("Show and log RSSI, battery, temperature and other values of the radio, e.g. for "
+         "a battery curve.") } });
+}
+
+QWidget *
+MainWindow::createToolsView() {
+  return createCardGrid({
     { ui->actionUpdateFirmware, "firmware", tr("Update Firmware"),
       tr("Write a new OpenRTX firmware to the radio. The firmware on the radio is saved first.") },
     { ui->actionFirmwareLibrary, "globe", tr("Firmware Library"),
@@ -490,30 +557,7 @@ MainWindow::createToolsView() {
          "a short checklist, ready to paste.") },
     { ui->actionUsbAccess, "device", tr("USB Access"),
       tr("Set up this computer for the radio: udev rules (Linux) or the WinUSB driver for "
-         "firmware updates (Windows). No extra tools needed.") } };
-  int i = 0;
-  foreach (Tool t, tools) {
-    auto card = new QFrame(); card->setObjectName("card");
-    auto l = new QHBoxLayout(card);
-    l->setContentsMargins(18, 16, 18, 16);
-    l->setSpacing(14);
-    auto icon = new QLabel();
-    icon->setPixmap(qrtxIcon(t.icon, QColor("#c8161d")).pixmap(32, 32));
-    icon->setAlignment(Qt::AlignTop);
-    auto texts = new QVBoxLayout(); texts->setSpacing(4);
-    auto title = new QLabel(t.title); title->setObjectName("cardTitle");
-    auto text = new QLabel(t.text); text->setObjectName("cardHint"); text->setWordWrap(true);
-    texts->addWidget(title); texts->addWidget(text); texts->addStretch(1);
-    auto button = new QPushButton(tr("Open..."));
-    connect(button, &QPushButton::clicked, t.action, &QAction::trigger);
-    l->addWidget(icon); l->addLayout(texts, 1); l->addWidget(button, 0, Qt::AlignVCenter);
-    grid->addWidget(card, i/2, i%2);
-    i++;
-  }
-  grid->setColumnStretch(0, 1);
-  grid->setColumnStretch(1, 1);
-  grid->setRowStretch(3, 1);
-  return w;
+         "firmware updates (Windows). No extra tools needed.") } });
 }
 
 void
