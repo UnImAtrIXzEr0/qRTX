@@ -455,8 +455,10 @@ MainWindow::updateRadioStatus() {
   _radioStatus->setToolTip(OpenRTXXModemInterface::compatibilityText(compat, _probedIdent));
   if (OpenRTXXModemInterface::Compatibility::Supported == compat) {
     QStringList t = _probedIdent.split(' ', Qt::SkipEmptyParts);
-    _radioStatus->setText(tr("<span style='color:#3ecf6e'>&#9679;</span>&nbsp; MD-UV3x0, OpenRTX %1")
-                          .arg(t.value(2).toHtmlEscaped()));
+    // Name the radio that answered: the DM-1701 is supported too.
+    _radioStatus->setText(tr("<span style='color:#3ecf6e'>&#9679;</span>&nbsp; %1, OpenRTX %2")
+                          .arg(OpenRTXXModemInterface::platformDisplayName(t.value(1)).toHtmlEscaped(),
+                               t.value(2).toHtmlEscaped()));
   } else if (OpenRTXXModemInterface::Compatibility::NoAnswer == compat) {
     _radioStatus->setText(tr("<span style='color:#e0a030'>&#9679;</span>&nbsp; Radio does not answer (%1)")
                           .arg(names.join(", ").toHtmlEscaped()));
