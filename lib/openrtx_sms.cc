@@ -137,7 +137,6 @@ OpenRTXSms::parseInfo(const QByteArray &line, Info &info) {
     QDateTime dt = QDateTime::fromString(QString::fromLatin1(t.at(9)), "yyMMddHHmmss");
     if (dt.isValid()) {
       dt = dt.addYears(100*((dt.date().year() < 2000) ? 1 : 0));   // "yy" reads as 19yy
-      dt.setTimeZone(QTimeZone::utc());
       info.time = dt;
     }
   }
