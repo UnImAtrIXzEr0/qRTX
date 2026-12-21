@@ -8,6 +8,7 @@
 #include <QComboBox>
 #include <QSlider>
 #include <QCheckBox>
+#include <QSpinBox>
 #include <QLabel>
 #include <QGridLayout>
 #include <QHBoxLayout>
@@ -275,6 +276,26 @@ DeviceSettingsView::DeviceSettingsView(QWidget *parent)
   _radioForm->setRowVisible(m17Dc, false);
   _audio["m17_dc"] = m17Dc;
   _audioForm["m17_dc"] = _radioForm;
+  // Reference oscillator correction (USB only): moves the 26 MHz reference on top of the factory
+  // calibration, for RX and TX in all modes. One step is about 0.0966 ppm (measured on an RT3S).
+  auto refTrim = new QSpinBox();
+  refTrim->setRange(-383, 383);
+  auto refTrimSuffix = [refTrim](int v) {
+    refTrim->setSuffix(QString::fromUtf8(" (\u2248 %1%2 Hz @ 435 MHz, %1%3 Hz @ 145 MHz)")
+                       .arg((v > 0) ? "+" : "").arg(qRound(v * 42.0)).arg(qRound(v * 14.06)));
+  };
+  refTrimSuffix(0);
+  connect(refTrim, QOverload<int>::of(&QSpinBox::valueChanged), refTrim, refTrimSuffix);
+  _radioForm->addRow(tr("Frequency Trim"), hint(refTrim,
+                     tr("Corrects the reference oscillator of the radio, for receiving and "
+                        "transmitting in all modes, on top of the factory calibration. One step "
+                        "is about 0.1 ppm (42 Hz at 435 MHz). Use it only when the measured "
+                        "frequency is off, e.g. after a hardware modification; 0 is no "
+                        "correction. Receiving takes the new value after the next transmission "
+                        "or channel change.")));
+  _radioForm->setRowVisible(refTrim, false);
+  _audio["ref_trim"] = refTrim;
+  _audioForm["ref_trim"] = _radioForm;
   _micCard->setVisible(false);
   _spkCard->setVisible(false);
 
@@ -337,6 +358,8 @@ DeviceSettingsView::values() const {
       v[key] = box->isChecked() ? "1" : "0";
     else if (auto box = qobject_cast<QComboBox *>(w))
       v[key] = comboValue(box);
+    else if (auto spin = qobject_cast<QSpinBox *>(w))
+      v[key] = QString::number(spin->value());
   }
   return v;
 }
@@ -385,6 +408,8 @@ DeviceSettingsView::setValues(const QMap<QString, QString> &values) {
         box->setChecked("0" != values.value(key));
       else if (auto box = qobject_cast<QComboBox *>(w))
         setComboValue(box, values.value(key));
+      else if (auto spin = qobject_cast<QSpinBox *>(w))
+        spin->setValue(values.value(key).toInt());
     }
     _audioForm[key]->setRowVisible(_audio[key], present);
   }
@@ -646,7 +671,7 @@ DeviceSettingsView::shownKeys() {
     "voice", "phonetic", "macro_latch", "gps", "gps_time", "meta_text", "standby_led",
     "fm_mic_att_nfm", "fm_mic_att_fm", "m17_mic_db", "m17_tx_bass", "m17_tx_treble", "fm_preemph",
     "fm_compressor", "fm_comp_point", "fm_mic_agc", "fm_agc_level", "m17_rx_level", "m17_rx_bass",
-    "m17_rx_treble", "fm_deemph", "ctcss_tail", "m17_dc" };
+    "m17_rx_treble", "fm_deemph", "ctcss_tail", "m17_dc", "ref_trim" };
   return shown;
 }
 
@@ -655,6 +680,6 @@ DeviceSettingsView::audioKeys() {
   static const QStringList keys = {
     "fm_mic_att_nfm", "fm_mic_att_fm", "m17_mic_db", "m17_tx_bass", "m17_tx_treble", "fm_preemph",
     "fm_compressor", "fm_comp_point", "fm_mic_agc", "fm_agc_level", "m17_rx_level", "m17_rx_bass",
-    "m17_rx_treble", "fm_deemph", "ctcss_tail", "m17_dc" };
+    "m17_rx_treble", "fm_deemph", "ctcss_tail", "m17_dc", "ref_trim" };
   return keys;
 }
