@@ -87,19 +87,6 @@
     </property>
     <addaction name="actionDownload"/>
     <addaction name="actionUpload"/>
-    <addaction name="actionVerifyCodeplug"/>
-    <addaction name="separator"/>
-    <addaction name="actionFullBackup"/>
-    <addaction name="actionCleanUpLegacy"/>
-    <addaction name="separator"/>
-    <addaction name="actionUpdateFirmware"/>
-    <addaction name="actionFirmwareLibrary"/>
-    <addaction name="separator"/>
-    <addaction name="actionDetectDevice"/>
-    <addaction name="actionUsbAccess"/>
-    <addaction name="separator"/>
-    <addaction name="actionUploadCallsignDB"/>
-    <addaction name="actionWriteSatellites"/>
    </widget>
    <widget class="QMenu" name="menuHelp">
     <property name="title">
@@ -226,10 +213,7 @@
     <string>&amp;Verify</string>
    </property>
    <property name="toolTip">
-    <string>Compare the codeplug with the one on the radio.</string>
-   </property>
-   <property name="shortcut">
-    <string>Ctrl+R</string>
+    <string>Check the codeplug against the limits of the radio. Write to Radio does this itself.</string>
    </property>
   </action>
   <action name="actionDownload">
@@ -241,6 +225,9 @@
    </property>
    <property name="toolTip">
     <string>Read the codeplug from the radio.</string>
+   </property>
+   <property name="shortcut">
+    <string>Ctrl+R</string>
    </property>
   </action>
   <action name="actionFullBackup">
