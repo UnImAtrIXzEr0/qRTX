@@ -235,7 +235,7 @@ Application::Application(int &argc, char *argv[])
   // no longer under the call sign of the qdmr author. migrateFromQdmr() takes the old ones over.
   setOrganizationName("qRTX");
   setOrganizationDomain(QString());
-  setApplicationVersion(VERSION_STRING);
+  setApplicationVersion(QRTX_VERSION_TEXT);
   setDesktopFileName("qrtx");
   migrateFromQdmr();
   setupLook();
@@ -307,9 +307,6 @@ Application::Application(int &argc, char *argv[])
       _currentPosition = _source->lastKnownPosition().coordinate();
     }
   }
-
-  // Check if updated
-  _releaseNotes.checkForUpdate();
 
   logDebug() << "Last known position: " << _currentPosition.toString();
   connect(_config, SIGNAL(modified(ConfigItem*)), this, SLOT(onConfigModifed()));
@@ -1143,8 +1140,9 @@ Application::showAbout() {
     banner->setStyleSheet("background-color: #262626;");
   }
 
-  QString version = tr("Version %1 (build %2, %3)")
-      .arg(VERSION_STRING).arg(QRTX_BUILD_STRING).arg(QRTX_BUILD_DATE);
+  QString version = QString(QRTX_VERSION).isEmpty()
+      ? tr("Test build %1, %2").arg(QRTX_BUILD_STRING).arg(QRTX_BUILD_DATE)
+      : tr("Version %1 (build %2, %3)").arg(QRTX_VERSION).arg(QRTX_BUILD_STRING).arg(QRTX_BUILD_DATE);
 
   if (QTextBrowser *about = dialog->findChild<QTextBrowser *>("aboutText")) {
     about->setHtml(tr(

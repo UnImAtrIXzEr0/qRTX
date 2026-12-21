@@ -5,8 +5,8 @@
 IDI_ICON1 ICON "@QRTX_ICO_FILE@"
 
 VS_VERSION_INFO VERSIONINFO
- FILEVERSION     @PROJECT_VERSION_MAJOR@,@PROJECT_VERSION_MINOR@,@PROJECT_VERSION_PATCH@,0
- PRODUCTVERSION  @PROJECT_VERSION_MAJOR@,@PROJECT_VERSION_MINOR@,@PROJECT_VERSION_PATCH@,0
+ FILEVERSION     @QRTX_VERSION_MAJOR@,@QRTX_VERSION_MINOR@,@QRTX_VERSION_PATCH@,0
+ PRODUCTVERSION  @QRTX_VERSION_MAJOR@,@QRTX_VERSION_MINOR@,@QRTX_VERSION_PATCH@,0
  FILEOS          VOS_NT_WINDOWS32
  FILETYPE        VFT_APP
 BEGIN
@@ -16,12 +16,12 @@ BEGIN
     BEGIN
       VALUE "CompanyName",      "DB2OE edition, based on qdmr by DM3MAT"
       VALUE "FileDescription",  "qRTX - codeplug programming for OpenRTX"
-      VALUE "FileVersion",      "@PROJECT_VERSION@ (@QRTX_BUILD_STRING@)"
+      VALUE "FileVersion",      "@QRTX_VERSION_TEXT@ (@QRTX_BUILD_STRING@)"
       VALUE "InternalName",     "qrtx"
       VALUE "LegalCopyright",   "Copyright (C) Hannes Matuschek DM3MAT, qdmr contributors, Dennis DB2OE. GPL-3.0-or-later"
       VALUE "OriginalFilename", "qrtx.exe"
       VALUE "ProductName",      "qRTX"
-      VALUE "ProductVersion",   "@PROJECT_VERSION@"
+      VALUE "ProductVersion",   "@QRTX_VERSION_TEXT@"
     END
   END
   BLOCK "VarFileInfo"

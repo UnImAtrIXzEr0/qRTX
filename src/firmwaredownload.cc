@@ -188,7 +188,10 @@ FirmwareDownloadDialog::refresh() {
     QJsonObject rel = v.toObject();
     if (rel.value("draft").toBool())
       continue;
-    if (rel.value("prerelease").toBool() && (! _showTest->isChecked()))
+    // A version (v1.0.0-beta.1) is a tested beta even as a pre-release: always listed. Automatic
+    // test builds only with "show test builds".
+    bool beta = rel.value("tag_name").toString().startsWith("v");
+    if (rel.value("prerelease").toBool() && (! beta) && (! _showTest->isChecked()))
       continue;
     if (assetUrl(rel, asset).isEmpty())
       continue;
@@ -196,7 +199,7 @@ FirmwareDownloadDialog::refresh() {
     if (title.isEmpty())
       title = rel.value("tag_name").toString();
     if (rel.value("prerelease").toBool())
-      title += tr(" (test)");
+      title += beta ? tr(" (beta)") : tr(" (test)");
     _release->addItem(title, _releases.size());
     _releases.append(rel);
   }
@@ -243,7 +246,10 @@ FirmwareDownloadDialog::onReleaseChanged() {
   QDateTime date = QDateTime::fromString(rel.value("published_at").toString(), Qt::ISODate);
   QString text = QString("<b>%1</b><br>").arg(rel.value("tag_name").toString().toHtmlEscaped());
   text += tr("Published: %1").arg(QLocale().toString(date.toLocalTime(), QLocale::ShortFormat));
-  if (rel.value("prerelease").toBool())
+  if (rel.value("prerelease").toBool() && rel.value("tag_name").toString().startsWith("v"))
+    text += "<br>" + tr("Beta version: tested on a radio, not yet a stable release. Keep a backup "
+                        "of your current firmware.");
+  else if (rel.value("prerelease").toBool())
     text += "<br>" + tr("Test build: made automatically, not tested on a radio. Keep a backup of "
                         "your current firmware.");
   QString body = rel.value("body").toString().trimmed();

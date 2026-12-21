@@ -20,6 +20,43 @@ if (GIT_FOUND AND EXISTS "${PROJECT_SOURCE_DIR}/.git")
                     ERROR_QUIET)
   endif()
 endif()
+# qRTX version, shared with the OpenRTX fork (DB2OE edition, e.g. 1.0.0-beta.1): taken from the
+# newest git tag "v<version>", "+N" N commits later. Only tags from v1 on count, so qdmr tags
+# (v0.x) are never taken for a qRTX version. Empty without such a tag (test builds): the program
+# then calls itself a test build. The project version (0.15.1) is the qdmr base and stays the
+# format version of YAML codeplug files; it is not shown as the qRTX version.
+set(QRTX_VERSION "")
+set(QRTX_VERSION_MAJOR 0)
+set(QRTX_VERSION_MINOR 0)
+set(QRTX_VERSION_PATCH 0)
+if (GIT_FOUND AND EXISTS "${PROJECT_SOURCE_DIR}/.git")
+  execute_process(COMMAND "${GIT_EXECUTABLE}" -c "safe.directory=${PROJECT_SOURCE_DIR}"
+                          describe --tags --abbrev=0 --match "v[1-9]*"
+                  WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
+                  OUTPUT_VARIABLE QRTX_VERSION_TAG OUTPUT_STRIP_TRAILING_WHITESPACE
+                  ERROR_QUIET RESULT_VARIABLE QRTX_TAG_RESULT)
+  if ((QRTX_TAG_RESULT EQUAL 0) AND (QRTX_VERSION_TAG MATCHES "^v(([0-9]+)\\.([0-9]+)\\.([0-9]+).*)$"))
+    set(QRTX_VERSION "${CMAKE_MATCH_1}")
+    set(QRTX_VERSION_MAJOR "${CMAKE_MATCH_2}")
+    set(QRTX_VERSION_MINOR "${CMAKE_MATCH_3}")
+    set(QRTX_VERSION_PATCH "${CMAKE_MATCH_4}")
+    execute_process(COMMAND "${GIT_EXECUTABLE}" -c "safe.directory=${PROJECT_SOURCE_DIR}"
+                            rev-list --count "${QRTX_VERSION_TAG}..HEAD"
+                    WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
+                    OUTPUT_VARIABLE QRTX_VERSION_AHEAD OUTPUT_STRIP_TRAILING_WHITESPACE
+                    ERROR_QUIET)
+    if ((QRTX_VERSION_AHEAD MATCHES "^[0-9]+$") AND (NOT QRTX_VERSION_AHEAD EQUAL 0))
+      string(APPEND QRTX_VERSION "+${QRTX_VERSION_AHEAD}")
+    endif()
+  endif()
+endif()
+if (QRTX_VERSION)
+  set(QRTX_VERSION_TEXT "${QRTX_VERSION}")
+else()
+  set(QRTX_VERSION_TEXT "test build")
+endif()
+message(STATUS "qRTX version: ${QRTX_VERSION_TEXT} (build ${QRTX_BUILD_STRING})")
+
 string(TIMESTAMP QRTX_BUILD_DATE "%Y-%m-%d")
 # Time of the source commit (Unix seconds): orders builds for the update check. Falls back to
 # the configure time without git.
@@ -76,7 +113,6 @@ qt6_add_executable(qdmr WIN32
   contactselectiondialog.cc contactselectiondialog.hh
   searchpopup.cc searchpopup.hh
   aprssystemdialog.cc aprssystemdialog.hh aprssystemdialog.ui
-  releasenotes.cc releasenotes.hh
   roamingzonedialog.cc roamingzonedialog.hh roamingzonedialog.ui
   roamingchannellistview.cc roamingchannellistview.hh roamingchannellistview.ui
   roamingchanneldialog.cc roamingchanneldialog.hh roamingchanneldialog.ui

@@ -528,7 +528,7 @@ DownloadableRepeaterDatabaseSource::prepareRequest(QNetworkRequest &request) {
   if (! request.hasRawHeader("User-Agent")) {
     request.setHeader(
           QNetworkRequest::UserAgentHeader,
-          QLatin1String("qdmr/%1 (%2)").arg(VERSION_STRING).arg(QGuiApplication::platformName()));
+          QLatin1String("qRTX/%1 (%2)").arg(QCoreApplication::applicationVersion()).arg(QGuiApplication::platformName()));
   }
 
   return true;
