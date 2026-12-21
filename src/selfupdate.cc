@@ -311,8 +311,9 @@ SelfUpdate::checkForUpdates(QWidget *parent) {
   // Newest qRTX release with a package for this system. Test builds ("qrtx-test-...") are made
   // automatically; versions ("v1.0.0-beta.1", shared with the firmware) are tested releases that
   // hold the firmware and qRTX. A versioned qRTX (beta or stable) is only offered versions, so
-  // beta users never get an untested test build. A test build is offered both.
-  const bool versioned = ! QString(QRTX_VERSION).isEmpty();
+  // beta users never get an untested test build. A test build is offered both; that includes
+  // builds after a version tag ("1.0.0-beta.1+3"), which are test builds too.
+  const bool versioned = (! QString(QRTX_VERSION).isEmpty()) && (! QString(QRTX_VERSION).contains('+'));
   QJsonObject newest; QDateTime newestDate;
   foreach (const QJsonValue &v, QJsonDocument::fromJson(data).array()) {
     QJsonObject rel = v.toObject();
