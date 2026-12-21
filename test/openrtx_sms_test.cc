@@ -100,7 +100,8 @@ OpenRTXSmsTest::testInfo() {
   QCOMPARE(info.sender, QString("db2oe"));
   QCOMPARE(info.recipient, QString("all"));
   QCOMPARE(info.via, QString("m17-m17 c"));
-  QCOMPARE(info.time, QDateTime(QDate(2026,12,20), QTime(15,30,5), QTimeZone::utc()));
+  QCOMPARE(info.time.date(), QDate(2026,12,20));
+  QCOMPARE(info.time.time(), QTime(15,30,5));
   QCOMPARE(info.length, 12);
 
   QVERIFY(OpenRTXSms::parseInfo("OK info 7 tx sent read - dd5xl - - 5 0", info));

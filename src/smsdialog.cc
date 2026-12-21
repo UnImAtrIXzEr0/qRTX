@@ -369,6 +369,12 @@ SmsDialog::refresh() {
     _timer.start();
 }
 
+static bool
+sameMessage(const OpenRTXSms::Info &a, const OpenRTXSms::Info &b) {
+  return (a.outgoing == b.outgoing) && (a.sender == b.sender) && (a.recipient == b.recipient)
+      && (a.via == b.via) && (a.time == b.time) && (a.length == b.length) && (a.type == b.type);
+}
+
 bool
 SmsDialog::updateInbox(OpenRTXXModemInterface &dev, QString &error) {
   ErrorStack err;
@@ -400,8 +406,10 @@ SmsDialog::updateInbox(OpenRTXXModemInterface &dev, QString &error) {
       error = tr("Reading message %1 failed: %2").arg(seq).arg(ierr.format());
       return false;
     }
-    // A message keeps its text: read it only once.
-    if (_inbox.contains(seq) && (_inbox[seq].length == info.length)
+    // A message keeps its text: read it only once. The radio numbers its messages anew when it
+    // loads the list again (mode change, restart), so a sequence number may then belong to
+    // another message: reuse a text only if the whole header still matches.
+    if (_inbox.contains(seq) && sameMessage(_inbox[seq], info)
         && (_inbox[seq].text.size() == info.length)) {
       info.text = _inbox[seq].text;
     } else if (info.length > 0) {
@@ -449,7 +457,7 @@ SmsDialog::showInbox() {
     auto item = new QTreeWidgetItem(_list);
     item->setData(0, Qt::UserRole, seq);
     item->setText(0, info.time.isValid()
-                  ? info.time.toLocalTime().toString("dd.MM. HH:mm") : QString("-"));
+                  ? info.time.toString("dd.MM. HH:mm") : QString("-"));
     QString from = displayCall(info.sender);
     if (! info.via.isEmpty())
       from += QString(" (via %1)").arg(info.via.toUpper());

@@ -49,7 +49,7 @@ public:
     QString status;
     bool unread = false;
     QString sender, recipient, via;
-    /** UTC, invalid if the radio had no time. */
+    /** Time as the radio shows it (its local time, no time zone), invalid if it had no time. */
     QDateTime time;
     int length = 0;
     int type = 0;
