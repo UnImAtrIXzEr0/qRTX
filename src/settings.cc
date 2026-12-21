@@ -419,16 +419,6 @@ Settings::enableSortFilter(const QString &objName, bool enable) {
   setValue(key, enable);
 }
 
-bool
-Settings::isUpdated() const {
-  if (! contains("version"))
-    return false;
-  return VERSION_STRING == value("version").toString();
-}
-void
-Settings::markUpdated() {
-  setValue("version", VERSION_STRING);
-}
 
 
 /* ********************************************************************************************* *

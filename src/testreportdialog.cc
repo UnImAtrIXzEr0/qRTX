@@ -207,7 +207,7 @@ TestReportDialog::report() const {
   r += QString("- **Firmware:** `%1`\n").arg(_ident.isEmpty() ? QString("not read") : _ident);
   if (! _hwInfo.isEmpty())
     r += QString("- **Hardware info:** `%1`\n").arg(printableText(_hwInfo));
-  r += QString("- **qRTX:** %1 (build %2), %3\n").arg(VERSION_STRING).arg(QRTX_BUILD_STRING)
+  r += QString("- **qRTX:** %1 (build %2), %3\n").arg(QRTX_VERSION_TEXT).arg(QRTX_BUILD_STRING)
       .arg(QSysInfo::prettyProductName());
   r += QString("- **Date:** %1\n\n").arg(QDateTime::currentDateTime().toString("yyyy-MM-dd"));
 

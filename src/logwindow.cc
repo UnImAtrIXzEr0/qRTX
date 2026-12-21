@@ -260,7 +260,7 @@ LogWindow::reload() {
 QString
 LogWindow::header() {
   return QString("qRTX %1 (%2), %3, %4, started log %5\n")
-      .arg(VERSION_STRING, QRTX_BUILD_STRING, QSysInfo::prettyProductName(),
+      .arg(QRTX_VERSION_TEXT, QRTX_BUILD_STRING, QSysInfo::prettyProductName(),
            QSysInfo::currentCpuArchitecture(),
            QDateTime::currentDateTime().toString(Qt::ISODate));
 }

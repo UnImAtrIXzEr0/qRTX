@@ -5,6 +5,8 @@ name: qrtx-packages
 on:
   push:
     branches: [ "main", "claude/**", "qrtx/**" ]
+    # Version tags (v1.0.0-beta.1): built and published as a beta candidate, see below.
+    tags: [ "v*" ]
   workflow_dispatch:
 
 permissions:
@@ -15,6 +17,10 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - uses: actions/checkout@v4
+      with:
+        # Full history with tags: src/CMakeLists.txt takes the qRTX version from the newest
+        # tag "v<version>".
+        fetch-depth: 0
 
     - name: Install dependencies
       run: |
@@ -145,6 +151,10 @@ jobs:
         shell: msys2 {0}
     steps:
     - uses: actions/checkout@v4
+      with:
+        # Full history with tags: src/CMakeLists.txt takes the qRTX version from the newest
+        # tag "v<version>".
+        fetch-depth: 0
 
     - uses: msys2/setup-msys2@v2
       with:
@@ -246,11 +256,17 @@ jobs:
   # The tag prefix keeps these releases apart from the firmware test builds ("test-..."): the
   # firmware job only prunes "test-*", and the qRTX firmware download skips releases without
   # openrtx_mduv3x0.bin.
+  #
+  # A pushed version tag (v1.0.0-beta.1, shared with the firmware) is published the same way as
+  # a beta candidate; the program then already shows the version. After the test, its files are
+  # copied unchanged into the version release, next to the firmware (docs/how-releases-are-made.md
+  # in the releases repository). build-info.json is named qrtx-build-info.json, so it does not
+  # clash with the one of the firmware there.
   publish-test-release:
     needs: [appimage, windows]
     if: >-
       github.event_name == 'push' &&
-      github.ref == 'refs/heads/main' &&
+      (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) &&
       vars.RELEASES_REPO != ''
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -282,10 +298,15 @@ jobs:
         cd release
         sha256sum qRTX-* > SHA256SUMS
         echo "TAG=qrtx-test-$(date -u +%Y%m%d-%H%M)-${GITHUB_SHA::8}" >> "$GITHUB_ENV"
-        cat > build-info.json <<JSON
+        # qRTX version for a pushed version tag, empty for branch builds
+        version=""
+        if [ "$GITHUB_REF_TYPE" = "tag" ]; then version="${GITHUB_REF_NAME#v}"; fi
+        echo "VERSION=${version}" >> "$GITHUB_ENV"
+        cat > qrtx-build-info.json <<JSON
         {
           "source": "${GITHUB_REPOSITORY}",
           "branch": "${GITHUB_REF_NAME}",
+          "version": "${version}",
           "commit": "${GITHUB_SHA}",
           "date": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
           "run": "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
@@ -295,10 +316,17 @@ jobs:
     - name: Create the release
       if: env.SKIP != '1'
       run: |
+        if [ -n "$VERSION" ]; then
+          title="qRTX beta candidate ${VERSION} (${GITHUB_SHA::8}, $(date -u +%Y-%m-%d))"
+          what="version tag ${GITHUB_REF_NAME}. Beta candidate, not yet tested, not a release"
+        else
+          title="qRTX test build ${GITHUB_SHA::8} ($(date -u +%Y-%m-%d))"
+          what="branch ${GITHUB_REF_NAME}. Test build, not a stable release"
+        fi
         gh release create "$TAG" release/* \
           --prerelease --latest=false \
-          --title "qRTX test build ${GITHUB_SHA::8} ($(date -u +%Y-%m-%d))" \
-          --notes "Automatic build of qRTX from ${GITHUB_REPOSITORY}@${GITHUB_SHA} (branch ${GITHUB_REF_NAME}). Test build, not a stable release. Linux: qRTX-x86_64.AppImage (or the tar.gz with udev rules and guide). Windows: qRTX-windows-x64.zip. Build log: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          --title "$title" \
+          --notes "Automatic build of qRTX from ${GITHUB_REPOSITORY}@${GITHUB_SHA} (${what}). Linux: qRTX-x86_64.AppImage (or the tar.gz with udev rules and guide). Windows: qRTX-windows-x64.zip. Build log: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
     - name: Prune old qRTX test releases
       if: env.SKIP != '1'
       # Sort by tag name (qrtx-test-<date>-<time>-<sha>), not created_at: GitHub sets a release's

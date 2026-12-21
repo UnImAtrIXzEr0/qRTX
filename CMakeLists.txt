@@ -1,4 +1,7 @@
 cmake_minimum_required(VERSION 3.25.0)
+# 0.15.1 is the qdmr base: library and YAML codeplug format version, not the qRTX version.
+# The qRTX version (shared with the firmware, e.g. 1.0.0-beta.1) comes from git tags, see
+# src/CMakeLists.txt.
 project(qdmr VERSION 0.15.1)
 
 set(RELEASE_SUFFIX "")

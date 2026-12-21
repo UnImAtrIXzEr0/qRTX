@@ -5,7 +5,6 @@
 #include <QIcon>
 #include "config.hh"
 #include <QGeoPositionInfoSource>
-#include "releasenotes.hh"
 #include "radio.hh"
 #include <QPointer>
 
@@ -131,7 +130,6 @@ protected:
   QGeoCoordinate _currentPosition;
   unsigned int _searchRadius;
 
-  ReleaseNotes _releaseNotes;
 
   // Last detected device:
   USBDeviceDescriptor _lastDevice;

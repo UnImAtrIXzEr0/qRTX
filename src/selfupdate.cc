@@ -24,6 +24,7 @@
 #include <QProcess>
 #include <QProgressDialog>
 #include <QPushButton>
+#include <QRegularExpression>
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QUrl>
@@ -307,11 +308,17 @@ SelfUpdate::checkForUpdates(QWidget *parent) {
     return;
   }
 
-  // Newest qRTX release with a package for this system.
+  // Newest qRTX release with a package for this system. Test builds ("qrtx-test-...") are made
+  // automatically; versions ("v1.0.0-beta.1", shared with the firmware) are tested releases that
+  // hold the firmware and qRTX. A versioned qRTX (beta or stable) is only offered versions, so
+  // beta users never get an untested test build. A test build is offered both.
+  const bool versioned = ! QString(QRTX_VERSION).isEmpty();
   QJsonObject newest; QDateTime newestDate;
   foreach (const QJsonValue &v, QJsonDocument::fromJson(data).array()) {
     QJsonObject rel = v.toObject();
-    if (rel.value("draft").toBool() || (! rel.value("tag_name").toString().startsWith("qrtx-")))
+    QString relTag = rel.value("tag_name").toString();
+    bool isVersion = QRegularExpression("^v[1-9][0-9]*\\.").match(relTag).hasMatch();
+    if (rel.value("draft").toBool() || ! (isVersion || ((! versioned) && relTag.startsWith("qrtx-"))))
       continue;
     if (assetUrl(rel, ReleaseAsset).isEmpty() || assetUrl(rel, "SHA256SUMS").isEmpty())
       continue;
@@ -322,6 +329,8 @@ SelfUpdate::checkForUpdates(QWidget *parent) {
     }
   }
   QString current = buildText(QRTX_BUILD_STRING, QRTX_BUILD_TIME);
+  if (versioned)
+    current = QString("%1 (%2)").arg(QRTX_VERSION, current);
   if (newest.isEmpty()) {
     QMessageBox::information(parent, tr("Check for Updates"),
                              tr("No qRTX release for this system found in %1.").arg(repository()));
@@ -331,6 +340,10 @@ SelfUpdate::checkForUpdates(QWidget *parent) {
   QString commit = QString(QRTX_BUILD_COMMIT);
   QString tagSha = tag.section('-', -1);
   bool same = (! commit.isEmpty()) && (tagSha.size() >= 7) && commit.startsWith(tagSha);
+  // A version release holds the files of the tested build, published later than its commit:
+  // compare the version, not the date.
+  if (tag.startsWith("v") && (! QString(QRTX_VERSION).isEmpty()))
+    same = same || (tag.mid(1) == QString(QRTX_VERSION));
   if (same || (newestDate.toSecsSinceEpoch() <= qint64(QRTX_BUILD_TIME))) {
     QMessageBox::information(parent, tr("Check for Updates"),
                              tr("qRTX is up to date (%1).\n\nNewest release: %2").arg(current, tag));
@@ -349,7 +362,8 @@ SelfUpdate::checkForUpdates(QWidget *parent) {
   box.addButton(tr("Cancel"), QMessageBox::RejectRole);
   box.setDefaultButton(install);
   if (newest.value("prerelease").toBool())
-    box.setInformativeText(tr("This is a test build, made automatically."));
+    box.setInformativeText(tag.startsWith("v") ? tr("This is a beta version.")
+                                               : tr("This is a test build, made automatically."));
   box.exec();
   if (box.clickedButton() == show) {
     QDesktopServices::openUrl(QUrl(page));
