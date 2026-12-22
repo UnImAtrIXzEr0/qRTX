@@ -717,13 +717,12 @@ Application::verifyCodeplug(Radio *radio, bool showSuccess) {
     return false;
   }
 
-  Settings settings;
-  RadioLimitContext ctx(settings.ignoreFrequencyLimits());
+  // Frequency limits always apply and warnings are always shown.
+  RadioLimitContext ctx;
   myRadio->limits().verifyConfig(intermediate, ctx);
 
   bool verified = true;
-  if ( (settings.ignoreVerificationWarning() && (ctx.maxSeverity()>RadioLimitIssue::Warning)) ||
-       ((!settings.ignoreVerificationWarning()) && (ctx.maxSeverity()>=RadioLimitIssue::Warning)) ) {
+  if (ctx.maxSeverity() >= RadioLimitIssue::Warning) {
     VerifyDialog dialog(ctx, (nullptr != radio));
     if (QDialog::Accepted != dialog.exec())
       verified = false;
