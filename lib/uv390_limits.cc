@@ -41,6 +41,18 @@ UV390Limits::UV390Limits(bool openRTX, QObject *parent)
         /// @todo check default radio ID.
       } );
 
+  // OpenRTX stores the transmit power in mW, so every power level can be written.
+  auto channelPower = [openRTX](std::initializer_list<unsigned> levels) -> RadioLimitEnum * {
+    if (! openRTX)
+      return new RadioLimitEnum(levels);
+    return new RadioLimitEnum {
+      unsigned(Channel::Power::Min), unsigned(Channel::Power::Low), unsigned(Channel::Power::Mid),
+      unsigned(Channel::Power::High), unsigned(Channel::Power::Max) };
+  };
+  // OpenRTX: a channel that transmits outside of the bands of the radio cannot be written.
+  const auto txSeverity = openRTX ? RadioLimitIssue::Severity::Critical
+                                  : RadioLimitIssue::Severity::Warning;
+
   /* Define limits for radio IDs. */
   add("radioIDs", new RadioLimitList{
         // OpenRTX (M17/FM) does not need a DMR ID, its callsign is set on the radio.
@@ -90,8 +102,8 @@ UV390Limits::UV390Limits(bool openRTX, QObject *parent)
               {"txFrequency", new RadioLimitTransmitFrequencies({{Frequency::fromMHz(136.),
                                                                   Frequency::fromMHz(174.)},
                                                                  {Frequency::fromMHz(400.),
-                                                                  Frequency::fromMHz(480.)}})},
-              {"power", new RadioLimitEnum{unsigned(Channel::Power::Low), unsigned(Channel::Power::High)}},
+                                                                  Frequency::fromMHz(480.)}}, txSeverity)},
+              {"power", channelPower({unsigned(Channel::Power::Low), unsigned(Channel::Power::High)})},
               {"timeout", new RadioLimitInterval()},
               {"scanlist", new RadioLimitObjRef({ScanList::staticMetaObject})},
               {"vox", new RadioLimitIgnored(RadioLimitIssue::Silent)},
@@ -116,12 +128,11 @@ UV390Limits::UV390Limits(bool openRTX, QObject *parent)
               {"rxFrequency", new RadioLimitFrequencies({{Frequency::fromMHz(136.), Frequency::fromMHz(174.)},
                                                          {Frequency::fromMHz(400.), Frequency::fromMHz(480.)}},RadioLimitIssue::Severity::Critical)},
               {"txFrequency", new RadioLimitTransmitFrequencies({{Frequency::fromMHz(136.), Frequency::fromMHz(174.)},
-                                                                 {Frequency::fromMHz(400.), Frequency::fromMHz(480.)}})},
-              {"power", new RadioLimitEnum {
+                                                                 {Frequency::fromMHz(400.), Frequency::fromMHz(480.)}}, txSeverity)},
+              {"power", channelPower({
                  unsigned(Channel::Power::Low),
                  unsigned(Channel::Power::Mid),
-                 unsigned(Channel::Power::High),
-               }},
+                 unsigned(Channel::Power::High)})},
               {"timeout", new RadioLimitInterval()},
               {"scanlist", new RadioLimitObjRef(ScanList::staticMetaObject)},
               {"vox", new RadioLimitIgnored(RadioLimitIssue::Silent)},
@@ -148,12 +159,11 @@ UV390Limits::UV390Limits(bool openRTX, QObject *parent)
               {"rxFrequency", new RadioLimitFrequencies({{Frequency::fromMHz(136.), Frequency::fromMHz(174.)},
                                                          {Frequency::fromMHz(400.), Frequency::fromMHz(480.)}},RadioLimitIssue::Severity::Critical)},
               {"txFrequency", new RadioLimitTransmitFrequencies({{Frequency::fromMHz(136.), Frequency::fromMHz(174.)},
-                                                                 {Frequency::fromMHz(400.), Frequency::fromMHz(480.)}})},
-              {"power", new RadioLimitEnum {
+                                                                 {Frequency::fromMHz(400.), Frequency::fromMHz(480.)}}, txSeverity)},
+              {"power", channelPower({
                  unsigned(Channel::Power::Low),
                  unsigned(Channel::Power::Mid),
-                 unsigned(Channel::Power::High),
-               }},
+                 unsigned(Channel::Power::High)})},
               {"timeout", new RadioLimitInterval()},
               {"scanlist", new RadioLimitObjRef(ScanList::staticMetaObject)},
               {"vox", new RadioLimitIgnored(RadioLimitIssue::Silent)},
@@ -172,8 +182,8 @@ UV390Limits::UV390Limits(bool openRTX, QObject *parent)
   add("zones", new RadioLimitList(
         Zone::staticMetaObject, openRTX ? 0 : 1, 250, new RadioLimitObject {
           { "name", new RadioLimitString(1, 16, RadioLimitString::Unicode) }, // 16 ASCII chars in name
-          { "A", new RadioLimitRefList(0, 64, Channel::staticMetaObject) },
-          { "B", new RadioLimitRefList(0, 64, Channel::staticMetaObject) },
+          { "A", new RadioLimitRefList(0, openRTX ? -1 : 64, Channel::staticMetaObject) },
+          { "B", new RadioLimitRefList(0, openRTX ? -1 : 64, Channel::staticMetaObject) },
           { "anytone", new RadioLimitIgnored(RadioLimitIssue::Hint) }     // ignore AnyTone extensions
         } ) );
 

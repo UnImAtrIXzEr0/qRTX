@@ -45,7 +45,7 @@
       </sizepolicy>
      </property>
      <property name="toolTip">
-      <string>Items are all atomic objects like radio IDs, channels, contacts and roaming channels.</string>
+      <string>Items are all atomic objects like channels and destinations.</string>
      </property>
      <property name="title">
       <string>Items</string>
@@ -98,7 +98,7 @@
       </sizepolicy>
      </property>
      <property name="toolTip">
-      <string>Sets are all objects, containing other elements like group lists, zones, scan lists and roaming zones.</string>
+      <string>Sets are all objects, containing other elements like memory banks.</string>
      </property>
      <property name="title">
       <string>Sets</string>

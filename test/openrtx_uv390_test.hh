@@ -22,6 +22,7 @@ private slots:
   void testLegacyCleanupPlan();
   void testDeviceMemory();
   void testLastHeard();
+  void testLimits();
 };
 
 #endif // OPENRTXUV390TEST_HH
