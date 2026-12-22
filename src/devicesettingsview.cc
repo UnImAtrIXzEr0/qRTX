@@ -297,6 +297,26 @@ DeviceSettingsView::DeviceSettingsView(QWidget *parent)
   _radioForm->setRowVisible(refTrim, false);
   _audio["ref_trim"] = refTrim;
   _audioForm["ref_trim"] = _radioForm;
+  // CTCSS hold time and receive correction per band (USB only, MD-UV3x0).
+  auto addSpin = [&](const QString &key, const QString &label, int from, int to, int step,
+                     const QString &suffix, const QString &tip) {
+    auto spin = new QSpinBox();
+    spin->setRange(from, to);
+    spin->setSingleStep(step);
+    spin->setSuffix(suffix);
+    _radioForm->addRow(label, hint(spin, tip));
+    _radioForm->setRowVisible(spin, false);
+    _audio[key] = spin;
+    _audioForm[key] = _radioForm;
+  };
+  addSpin("ctcss_hold", tr("CTCSS Hold"), 0, 1000, 50, tr(" ms"),
+          tr("FM with receive CTCSS: keeps the audio open for this time when the tone drops out "
+             "briefly, e.g. on a weak signal. 0: no hold time."));
+  QString rxTrimTip = tr("Moves the receive frequency on this band, for transmissions that are off "
+                         "center in the receive filter. Use it only after measuring; 0 is no "
+                         "correction. Ctrl+Shift+M hides this row.");
+  addSpin("rx_trim_vhf", tr("RX Trim 2 m"), -4000, 4000, 50, tr(" Hz"), rxTrimTip);
+  addSpin("rx_trim_uhf", tr("RX Trim 70 cm"), -4000, 4000, 50, tr(" Hz"), rxTrimTip);
   // Path of M17 through the radio (USB only, no menu on the radio). Hidden: for testing, a normal
   // user should not have to decide this.
   auto m17Chip = combo({{tr("Analog"), 0}, {tr("HR_C6000"), 1}});
@@ -305,11 +325,18 @@ DeviceSettingsView::DeviceSettingsView(QWidget *parent)
                         "the modem of the radio's baseband chip sends and receives M17. "
                         "Experimental. Ctrl+Shift+M hides this row.")));
   _radioForm->setRowVisible(m17Chip, false);
-  _audio[hiddenKey()] = m17Chip;
-  _audioForm[hiddenKey()] = _radioForm;
+  _audio["m17_chip"] = m17Chip;
+  _audioForm["m17_chip"] = _radioForm;
+  auto m17TxEq = onOff(new QCheckBox());
+  _radioForm->addRow(tr("M17 TX Equalizer"), hint(m17TxEq,
+                     tr("Corrects the low frequencies of the analog M17 transmit path. No effect "
+                        "with the HR_C6000 modem. Ctrl+Shift+M hides this row.")));
+  _radioForm->setRowVisible(m17TxEq, false);
+  _audio["m17_tx_eq"] = m17TxEq;
+  _audioForm["m17_tx_eq"] = _radioForm;
   auto showHidden = new QShortcut(QKeySequence("Ctrl+Shift+M"), this);
   showHidden->setContext(Qt::WindowShortcut);
-  connect(showHidden, &QShortcut::activated, this, &DeviceSettingsView::toggleHiddenRow);
+  connect(showHidden, &QShortcut::activated, this, &DeviceSettingsView::toggleHiddenRows);
   _micCard->setVisible(false);
   _spkCard->setVisible(false);
 
@@ -342,17 +369,21 @@ DeviceSettingsView::DeviceSettingsView(QWidget *parent)
 }
 
 void
-DeviceSettingsView::toggleHiddenRow() {
+DeviceSettingsView::toggleHiddenRows() {
   _showHidden = ! _showHidden;
   Settings().setValue("deviceSettingsHiddenRow", _showHidden);
-  bool present = _audioPresent.contains(hiddenKey());
-  _radioForm->setRowVisible(_audio[hiddenKey()], _showHidden && present);
+  bool present = false;
+  foreach (QString key, hiddenKeys()) {
+    bool known = _audioPresent.contains(key);
+    _audioForm[key]->setRowVisible(_audio[key], _showHidden && known);
+    present = present || known;
+  }
   if (! _showHidden)
-    emit message(tr("M17 Modem hidden."));
+    emit message(tr("Expert settings hidden."));
   else if (present)
-    emit message(tr("M17 Modem shown in the Radio card."));
+    emit message(tr("Expert settings shown in the Radio card."));
   else
-    emit message(tr("M17 Modem: press Read from Radio first, the firmware must support it."));
+    emit message(tr("Expert settings: press Read from Radio first, the firmware must support them."));
 }
 
 
@@ -440,7 +471,7 @@ DeviceSettingsView::setValues(const QMap<QString, QString> &values) {
       else if (auto spin = qobject_cast<QSpinBox *>(w))
         spin->setValue(values.value(key).toInt());
     }
-    _audioForm[key]->setRowVisible(_audio[key], present && (_showHidden || (key != hiddenKey())));
+    _audioForm[key]->setRowVisible(_audio[key], present && (_showHidden || (! hiddenKeys().contains(key))));
   }
   // Firmware with "m17_mic_db" has Gain M17 and Filter M17 in Settings > Audio > Microphone;
   // older firmware has Mic Gain and Mic Filter in Settings > M17.
@@ -555,7 +586,8 @@ DeviceSettingsView::writeToRadio() {
 
   QMap<QString, QString> page = values();
   if (! _showHidden)
-    page.remove(hiddenKey());
+    foreach (QString key, hiddenKeys())
+      page.remove(key);
   QMap<QString, QString> changes = changedValues(page, onRadio);
   if (changes.isEmpty()) {
     emit message(tr("The radio already has these settings, nothing was written."));
@@ -636,7 +668,7 @@ DeviceSettingsView::exportProfile() {
   QMap<QString, QString> v;
   QMap<QString, QString> all = values();
   for (auto it=all.begin(); it!=all.end(); it++)
-    if (shownKeys().contains(it.key()) && (it.key() != hiddenKey()))
+    if (shownKeys().contains(it.key()) && (! hiddenKeys().contains(it.key())))
       v[it.key()] = it.value();
 
   QFile file(name);
@@ -661,7 +693,8 @@ DeviceSettingsView::importProfile() {
   }
   QMap<QString, QString> loaded; QStringList ignored; QString error;
   QStringList allowed = shownKeys();
-  allowed.removeAll(hiddenKey());
+  foreach (QString key, hiddenKeys())
+    allowed.removeAll(key);
   if (! SettingsProfile::parse(file.read(64*1024), allowed, loaded, ignored, error)) {
     QMessageBox::critical(this, tr("Cannot Load"), error);
     return;
@@ -705,7 +738,8 @@ DeviceSettingsView::shownKeys() {
     "voice", "phonetic", "macro_latch", "gps", "gps_time", "meta_text", "standby_led",
     "fm_mic_att_nfm", "fm_mic_att_fm", "m17_mic_db", "m17_tx_bass", "m17_tx_treble", "fm_preemph",
     "fm_compressor", "fm_comp_point", "fm_mic_agc", "fm_agc_level", "m17_rx_level", "m17_rx_bass",
-    "m17_rx_treble", "fm_deemph", "ctcss_tail", "m17_dc", "ref_trim", hiddenKey() };
+    "m17_rx_treble", "fm_deemph", "ctcss_tail", "m17_dc", "ref_trim", "ctcss_hold",
+    "rx_trim_vhf", "rx_trim_uhf", "m17_chip", "m17_tx_eq" };
   return shown;
 }
 
@@ -714,12 +748,13 @@ DeviceSettingsView::audioKeys() {
   static const QStringList keys = {
     "fm_mic_att_nfm", "fm_mic_att_fm", "m17_mic_db", "m17_tx_bass", "m17_tx_treble", "fm_preemph",
     "fm_compressor", "fm_comp_point", "fm_mic_agc", "fm_agc_level", "m17_rx_level", "m17_rx_bass",
-    "m17_rx_treble", "fm_deemph", "ctcss_tail", "m17_dc", "ref_trim", hiddenKey() };
+    "m17_rx_treble", "fm_deemph", "ctcss_tail", "m17_dc", "ref_trim", "ctcss_hold",
+    "rx_trim_vhf", "rx_trim_uhf", "m17_chip", "m17_tx_eq" };
   return keys;
 }
 
-const QString &
-DeviceSettingsView::hiddenKey() {
-  static const QString key = "m17_chip";
-  return key;
+const QStringList &
+DeviceSettingsView::hiddenKeys() {
+  static const QStringList keys = { "m17_chip", "m17_tx_eq", "rx_trim_vhf", "rx_trim_uhf" };
+  return keys;
 }

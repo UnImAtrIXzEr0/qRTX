@@ -38,10 +38,10 @@ public:
   static const QStringList &shownKeys();
   /** Keys of Settings > Audio (and Radio > Tail Elim.), shown only if the firmware reports them. */
   static const QStringList &audioKeys();
-  /** Key of the hidden switch "M17 Modem": the row appears only after Ctrl+Shift+M on this page
-   * (again to hide it) and only if the firmware reports the setting. While it is hidden the
-   * setting is neither shown nor written; settings profiles never contain it. */
-  static const QString &hiddenKey();
+  /** Keys of the expert rows (M17 Modem, M17 TX Equalizer, RX Trim): they appear only after
+   * Ctrl+Shift+M on this page (again to hide them) and only if the firmware reports them.
+   * While hidden they are neither shown nor written; settings profiles never contain them. */
+  static const QStringList &hiddenKeys();
 
 public slots:
   void readFromRadio();
@@ -58,8 +58,8 @@ signals:
 
 protected:
   void store() const;
-  /** Shows or hides the row of @c hiddenKey, kept between sessions. */
-  void toggleHiddenRow();
+  /** Shows or hides the rows of @c hiddenKeys, kept between sessions. */
+  void toggleHiddenRows();
   /** Finds the radio, checks for the SET capability. Returns false with a message box if not. */
   bool findRadio(class USBDeviceDescriptor &port);
 
@@ -83,7 +83,7 @@ protected:
   QFormLayout *_m17Form, *_radioForm;
   /** Filter M17 in the Microphone card; mirrors _micFilter, which newer firmware moved there. */
   QCheckBox *_micFilterAudio;
-  /** The row of @c hiddenKey may be shown. */
+  /** The rows of @c hiddenKeys may be shown. */
   bool _showHidden = false;
   /** Settings the page does not show (e.g. contrast), kept as read. */
   QMap<QString, QString> _other;
