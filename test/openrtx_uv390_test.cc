@@ -13,6 +13,7 @@
 #include <QtEndian>
 #include <QTimeZone>
 #include "zone.hh"
+#include "uv390_limits.hh"
 #include <QFile>
 #include <QTest>
 
@@ -577,6 +578,49 @@ OpenRTXUV390Test::testLastHeard() {
   QVERIFY2(csv.at(2).startsWith("11,2026-12-18T13:47:05Z,"), qPrintable(csv.at(2)));
   QVERIFY(csv.at(2).endsWith(",DB2OE,ALL,M17-M17 C,DB0ABC,-97,52.500000,-13.250000"));
   QVERIFY(csv.at(1).contains(",3,4711,12.3,DL1ABC,"));
+}
+
+void
+OpenRTXUV390Test::testLimits() {
+  // qRTX shows every warning before it writes, so valid channels must not cause one.
+  Config config;
+  auto zone = new Zone("Large bank");
+  config.zones()->add(zone);
+  auto addChannel = [&config, zone](Channel *ch, unsigned mW, double rx, double tx) {
+    ch->setName("Test");
+    ch->setRXFrequency(Frequency::fromMHz(rx));
+    ch->setTXFrequency(Frequency::fromMHz(tx));
+    ch->setPowerMilliwatts(mW);
+    config.channelList()->add(ch);
+    zone->A()->add(ch);
+    return ch;
+  };
+  for (int i=0; i<20; i++) {
+    for (unsigned mW: Channel::openRTXPowerLevels()) {
+      addChannel(new FMChannel(), mW, 145.5, 145.5);
+      addChannel(new M17Channel(), mW, 439.5625, 431.9625);
+    }
+  }
+  QVERIFY(zone->A()->count() > 64);
+
+  UV390Limits limits(true);
+  RadioLimitContext valid;
+  limits.verifyConfig(&config, valid);
+  for (int i=0; i<valid.count(); i++)
+    QVERIFY2(valid.message(i).severity() < RadioLimitIssue::Warning,
+             qPrintable(valid.message(i).format()));
+
+  // Transmitting outside of the bands of the radio prevents the write, receive only does not.
+  for (Channel *ch: QList<Channel *>{new FMChannel(), new M17Channel()}) {
+    addChannel(ch, 1000, 439.5, 500.0);
+    RadioLimitContext invalid;
+    limits.verifyConfig(&config, invalid);
+    QCOMPARE(invalid.maxSeverity(), RadioLimitIssue::Critical);
+    ch->setRXOnly(true);
+    RadioLimitContext rxOnly;
+    limits.verifyConfig(&config, rxOnly);
+    QVERIFY(rxOnly.maxSeverity() < RadioLimitIssue::Warning);
+  }
 }
 
 QTEST_GUILESS_MAIN(OpenRTXUV390Test)

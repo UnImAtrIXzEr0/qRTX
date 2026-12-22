@@ -17,7 +17,7 @@ DTMFContactDialog::DTMFContactDialog(DTMFContact *contact, Config *context, QWid
   QDialog(parent), _myContact(new DTMFContact(this)), _contact(contact), _config(context),
   ui(new Ui::DTMFContactDialog)
 {
-  setWindowTitle(tr("Edit DMR Contact"));
+  setWindowTitle(tr("Edit DTMF Contact"));
   if (_contact)
     _myContact->copy(*_contact);
 
