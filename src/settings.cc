@@ -160,15 +160,6 @@ Settings::setDisableAutoDetect(bool disable) {
 }
 
 bool
-Settings::updateCodeplug() const {
-  return value("updateCodeplug", true).toBool();
-}
-void
-Settings::setUpdateCodeplug(bool update) {
-  setValue("updateCodeplug", update);
-}
-
-bool
 Settings::updateDeviceClock() const {
   return value("updateDeviceClock", false).toBool();
 }
@@ -208,7 +199,6 @@ Codeplug::Flags
 Settings::codePlugFlags() const {
   Codeplug::Flags flags;
   flags.setUpdateDeviceClock(updateDeviceClock());
-  flags.setUpdateCodeplug(updateCodeplug());
   flags.setAutoEnableGPS(autoEnableGPS());
   flags.setAutoEnableRoaming(autoEnableRoaming());
   return flags;
@@ -268,30 +258,9 @@ Settings::setCallSignDBPrefixes(const QSet<unsigned> &prefixes) {
 }
 
 bool
-Settings::ignoreVerificationWarning() const {
-  return value("ignoreVerificationWarning", true).toBool();
-}
-void
-Settings::setIgnoreVerificationWarning(bool ignore) {
-  setValue("ignoreVerificationWarning", ignore);
-}
-
-bool
-Settings::ignoreFrequencyLimits() const {
-  return value("ignoreFrequencyLimits", false).toBool();
-}
-void
-Settings::setIgnoreFrequencyLimits(bool ignore) {
-  setValue("ignoreFrequencyLimits", ignore);
-}
-
-bool
-Settings::showDMRFeatures() const {
-  return value("showDMRFeatures", false).toBool();
-}
-void
-Settings::setShowDMRFeatures(bool show) {
-  setValue("showDMRFeatures", show);
+Settings::showDMRFeatures() {
+  // Not stored: a value "showDMRFeatures" written by an earlier version is ignored.
+  return false;
 }
 
 bool
@@ -457,18 +426,12 @@ SettingsDialog::SettingsDialog(QWidget *parent)
   Ui::SettingsDialog::hearhamEnable->setChecked(settings.hearhamSourceEnabled());
   Ui::SettingsDialog::radioIdEnable->setChecked(settings.radioIdRepeaterSourceEnabled());
 
-  connect(Ui::SettingsDialog::ignoreFrequencyLimits, SIGNAL(toggled(bool)),
-          this, SLOT(onIgnoreFrequencyLimitsSet(bool)));
   connect(queryLocation, SIGNAL(toggled(bool)), this, SLOT(onSystemLocationToggled(bool)));
 
   Ui::SettingsDialog::disableAutoDetect->setChecked(settings.disableAutoDetect());
-  Ui::SettingsDialog::updateCodeplug->setChecked(settings.updateCodeplug());
   Ui::SettingsDialog::updateDeviceClock->setChecked(settings.updateDeviceClock());
   Ui::SettingsDialog::autoEnableGPS->setChecked(settings.autoEnableGPS());
   Ui::SettingsDialog::autoEnableRoaming->setChecked(settings.autoEnableRoaming());
-  Ui::SettingsDialog::ignoreVerificationWarnings->setChecked(settings.ignoreVerificationWarning());
-  Ui::SettingsDialog::ignoreFrequencyLimits->setChecked(settings.ignoreFrequencyLimits());
-  Ui::SettingsDialog::showDMRFeatures->setChecked(settings.showDMRFeatures());
 
   Ui::SettingsDialog::dbLimitEnable->setChecked(settings.limitCallSignDBEntries());
   if (! settings.limitCallSignDBEntries())
@@ -568,14 +531,12 @@ SettingsDialog::SettingsDialog(QWidget *parent)
   }
   verticalLayout_2->insertWidget(verticalLayout_2->indexOf(_reflectorBox)+1, _backupBox);
 
-  connect(Ui::SettingsDialog::showDMRFeatures, &QCheckBox::toggled,
-          this, &SettingsDialog::updateDMRVisibility);
   // Keep the boxes compact, the free space goes below them.
   for (auto box: QList<QGroupBox *>{radioInterfaceBox, radioProgrammingBox, callSignDBBox,
                                     _reflectorBox, _backupBox})
     box->setSizePolicy(QSizePolicy::MinimumExpanding, QSizePolicy::Maximum);
   verticalLayout_2->addStretch(1);
-  updateDMRVisibility(Ui::SettingsDialog::showDMRFeatures->isChecked());
+  updateDMRVisibility(Settings::showDMRFeatures());
 
   resize(620, minimumSizeHint().height());
 }
@@ -605,15 +566,6 @@ SettingsDialog::onSystemLocationToggled(bool enabled) {
 }
 
 void
-SettingsDialog::onIgnoreFrequencyLimitsSet(bool enabled) {
-  if (enabled) {
-    Ui::SettingsDialog::ignoreFrequencyLimits->setText(tr("Warning!"));
-  } else {
-    Ui::SettingsDialog::ignoreFrequencyLimits->setText("");
-  }
-}
-
-void
 SettingsDialog::positionUpdated(const QGeoPositionInfo &info) {
   logDebug() << "Application: Current position: " << info.coordinate().toString();
   if (info.isValid() && queryLocation->isChecked()) {
@@ -626,16 +578,11 @@ SettingsDialog::updateDMRVisibility(bool dmr) {
   // Everything below only matters for DMR codeplugs and the DMR databases.
   tabWidget->setTabVisible(tabWidget->indexOf(dataSourcesTab), dmr);
   callSignDBBox->setVisible(dmr);
-  QList<QWidget *> dmrRows = {label_4, autoEnableGPS, label_5, autoEnableRoaming,
-                              label_19, updateDeviceClock};
-  for (auto w: dmrRows)
-    w->setVisible(dmr);
+  radioProgrammingBox->setVisible(dmr);
   tabWidget->tabBar()->setVisible(dmr);
   // A hidden tab still counts for the size of the tab widget, unless its size is ignored.
   dataSourcesTab->setSizePolicy(dmr ? QSizePolicy::Preferred : QSizePolicy::Ignored,
                                 dmr ? QSizePolicy::Preferred : QSizePolicy::Ignored);
-  if (isVisible())
-    resize(width(), minimumSizeHint().height());
 }
 
 void
@@ -684,13 +631,9 @@ SettingsDialog::accept() {
   settings.enableHearhamSource(Ui::SettingsDialog::hearhamEnable->isChecked());
   settings.enableRadioIdRepeaterSource(Ui::SettingsDialog::radioIdEnable->isChecked());
 
-  settings.setUpdateCodeplug(updateCodeplug->isChecked());
   settings.setUpdateDeviceClock(updateDeviceClock->isChecked());
   settings.setAutoEnableGPS(autoEnableGPS->isChecked());
   settings.setAutoEnableRoaming(autoEnableRoaming->isChecked());
-  settings.setIgnoreVerificationWarning(ignoreVerificationWarnings->isChecked());
-  settings.setIgnoreFrequencyLimits(ignoreFrequencyLimits->isChecked());
-  settings.setShowDMRFeatures(showDMRFeatures->isChecked());
   settings.setLimitCallSignDBEnties(dbLimitEnable->isChecked());
   settings.setMaxCallSignDBEntries(dbLimit->value());
   settings.setSelectUsingUserDMRID(useUserId->isChecked());

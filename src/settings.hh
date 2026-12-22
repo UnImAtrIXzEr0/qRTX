@@ -56,9 +56,6 @@ public:
   bool disableAutoDetect() const;
   void setDisableAutoDetect(bool disable);
 
-  bool updateCodeplug() const;
-  void setUpdateCodeplug(bool update);
-
   bool updateDeviceClock() const;
   void setUpdateDeviceClock(bool update);
 
@@ -82,16 +79,9 @@ public:
   QSet<unsigned> callSignDBPrefixes();
   void setCallSignDBPrefixes(const QSet<unsigned> &prefixes);
 
-  bool ignoreVerificationWarning() const;
-  void setIgnoreVerificationWarning(bool ignore);
-
-  bool ignoreFrequencyLimits() const;
-  void setIgnoreFrequencyLimits(bool ignore);
-
-  /** Shows the DMR parts of the codeplug (radio IDs, group lists, scan lists, roaming,
-   * TyT settings, extensions). Off by default: OpenRTX on the MD-UV3x0 uses M17 and FM only. */
-  bool showDMRFeatures() const;
-  void setShowDMRFeatures(bool show);
+  /** The DMR parts of the user interface (radio IDs, group lists, scan lists, roaming, TyT
+   * settings, extensions) are hidden: OpenRTX on the MD-UV3x0 uses M17 and FM only. */
+  static bool showDMRFeatures();
 
   bool hideChannelNote() const;
   void setHideChannelNote(bool hide);
@@ -146,7 +136,6 @@ public slots:
 protected slots:
   void onSystemLocationToggled(bool enable);
   void positionUpdated(const QGeoPositionInfo &info);
-  void onIgnoreFrequencyLimitsSet(bool enabled);
   void onDBLimitToggled(bool enable);
   void onUseUserDMRIdToggled(bool enable);
   void updateDMRVisibility(bool dmr);
