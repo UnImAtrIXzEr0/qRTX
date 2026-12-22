@@ -27,6 +27,8 @@ public slots:
 protected slots:
   /** Updates the counters in the page headers. */
   void updateCounts();
+  /** Shows the number of new M17 messages in the navigation. */
+  void updateUnread();
   /** Shows whether a radio running OpenRTX is connected. */
   void updateRadioStatus();
 
@@ -49,6 +51,8 @@ private:
   class PageFrame *_channelPage, *_zonePage, *_contactPage;
   class QPushButton *_stationButton = nullptr;
   class DeviceSettingsView *_deviceSettings;
+  class M17ChatView *_chat;
+  class QTreeWidgetItem *_chatItem;
   class QLabel *_radioStatus;
   class QAction *_testReportAction = nullptr;
   class QAction *_liveValuesAction = nullptr;
@@ -58,6 +62,8 @@ private:
   /** Port of the radio last identified by the status card, its identification and whether it
    * was checked (the card only asks a radio once, when it appears). */
   QString _probedPort, _probedIdent;
+  /** Port of the radio that answered. */
+  QString _radioPort;
   bool _probed = false;
   qint64 _probedAt = 0;
   QWidget *_zoneTab;

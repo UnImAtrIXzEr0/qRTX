@@ -63,7 +63,10 @@ qdmr for them.
 | Pick reflectors from the official M17 host list, with search. | Ready-made texts for M17 messages on the radio. |
 | **Memory banks** | **Activity** |
 | <a href="doc/screenshots/memory-banks.png"><img src="doc/screenshots/memory-banks.png" alt="Memory banks" width="400"></a> | <a href="doc/screenshots/activity.png"><img src="doc/screenshots/activity.png" alt="Activity page" width="400"></a> |
-| Groups of channels, as selected on the radio under *Memory Banks*. | M17 messages, M17 last heard list and live values of the connected radio. |
+| Groups of channels, as selected on the radio under *Memory Banks*. | M17 last heard list and live values of the connected radio. |
+| **M17 messages** | |
+| <a href="doc/screenshots/messages.png"><img src="doc/screenshots/messages.png" alt="M17 messages as a chat" width="400"></a> | |
+| Text messages of the radio as a chat, received and sent, with a history on the computer. | |
 | **Maintenance** | **Firmware library** |
 | <a href="doc/screenshots/maintenance.png"><img src="doc/screenshots/maintenance.png" alt="Maintenance page" width="400"></a> | <a href="doc/screenshots/firmware-library.png"><img src="doc/screenshots/firmware-library.png" alt="Firmware library" width="400"></a> |
 | Firmware update, library, full backup, clean-up, test report, USB access. | Downloaded, imported and backed-up firmware; mark one as known good. |
@@ -74,7 +77,7 @@ qdmr for them.
 | <a href="doc/screenshots/about.png"><img src="doc/screenshots/about.png" alt="About qRTX" width="340"></a> | |
 | Origin, license and supported radios. | |
 
-Captured from `main` (34899b3; channels and activity from 04b07c0 + this change) on Linux with a demo codeplug; callsigns other than DB2OE are made
+Captured from `main` (34899b3; channels from 04b07c0, messages and activity later) on Linux with a demo codeplug; callsigns other than DB2OE are made
 up. Demo of the firmware itself: see
 [openrtx-releases](https://github.com/UnImAtrIXzEr0/openrtx-releases#readme).
 

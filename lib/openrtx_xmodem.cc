@@ -56,6 +56,30 @@ OpenRTXXModemInterface::OpenRTXXModemInterface(const QString &portName, const Er
 static std::atomic<int> openConnections(0);
 static std::atomic<qint64> lastClose(0);
 
+/** Longest time a connection waits for a background poll: one command of it, with retries. */
+#define BACKGROUND_TIMEOUT 8000
+
+static QMutex backgroundLock;
+/** Connections waiting for a background poll to end. */
+static std::atomic<int> backgroundWaiting(0);
+/** True in the thread that holds the lock. */
+static thread_local bool inBackground = false;
+
+OpenRTXXModemInterface::BackgroundAccess::BackgroundAccess() {
+  backgroundLock.lock();
+  inBackground = true;
+}
+
+OpenRTXXModemInterface::BackgroundAccess::~BackgroundAccess() {
+  inBackground = false;
+  backgroundLock.unlock();
+}
+
+bool
+OpenRTXXModemInterface::BackgroundAccess::giveWay(int own) const {
+  return (backgroundWaiting > 0) || (openConnections > own);
+}
+
 OpenRTXXModemInterface::~OpenRTXXModemInterface() {
   close();
 }
@@ -511,6 +535,12 @@ OpenRTXXModemInterface::findRadio(USBDeviceDescriptor &port, QString &ident, int
 
 bool
 OpenRTXXModemInterface::openPort(const QString &portName, const ErrorStack &err) {
+  if (! inBackground) {
+    backgroundWaiting++;
+    if (backgroundLock.tryLock(BACKGROUND_TIMEOUT))
+      backgroundLock.unlock();
+    backgroundWaiting--;
+  }
   logDebug() << "Open serial port " << portName << ".";
   QSerialPortInfo info(portName);
   if (info.isNull())
