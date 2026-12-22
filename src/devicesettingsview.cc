@@ -206,7 +206,7 @@ DeviceSettingsView::DeviceSettingsView(QWidget *parent)
   for (int v=0; v<=12; v++)
     eq.append({QString("%1%2 dB").arg(v>6 ? "+" : "").arg(v-6), v});
   QList<QPair<QString, int>> m17Gain = {{tr("Default"), 0}};
-  m17Gain.append(dbItems(6, 31, 1, false));
+  m17Gain.append(dbItems(6, 42, 1, false));  // up to 31 dB before firmware 1.0.0-beta.2
   QList<QPair<QString, int>> compPoint, agcLevel;
   for (int v=0; v<=15; v++) compPoint.append({QString::number(v), v});
   for (int v=0; v<=7; v++) agcLevel.append({QString::number(v+1), v});
