@@ -192,6 +192,11 @@ public:
    * milliseconds (a job may be about to reopen it). Used to keep status polls off the port. */
   static bool recentlyBusy(int ms=10000);
 
+  /** Sets a function polled while the radio sends data (reads and backups). Once it returns
+   * @c true the transfer is ended the same way as a partial read and the read fails. Writing to
+   * the radio never polls it: a write cannot be cancelled. */
+  void setReadCancelled(const std::function<bool()> &cancelled);
+
   /** Closes the port. */
   void close() override;
   ~OpenRTXXModemInterface();
@@ -218,10 +223,15 @@ protected:
    * rest), or at the end of the transfer. With @c exact, a shorter transfer is an error. */
   bool receive(QByteArray &image, qint64 size, bool exact, const Progress &progress,
                int startTimeout, const ErrorStack &err);
+  /** Ends a running receive() if the user cancelled it. Call it only when the radio waits for
+   * an answer. */
+  bool abortReceive(const ErrorStack &err);
   /** Discards all pending input. */
   void drain(int timeout);
 
 protected:
+  /** Polled by receive(), see setReadCancelled(). */
+  std::function<bool()> _readCancelled;
   /** Set once verifyRadio() succeeded on this connection. */
   bool _verified = false;
   /** The identification accepted by verifyRadio(). */

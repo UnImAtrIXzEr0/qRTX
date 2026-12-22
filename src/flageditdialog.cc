@@ -23,6 +23,18 @@ FlagEditDialog::closeEvent(QCloseEvent *event) {
   QDialog::closeEvent(event);
 }
 
+void
+FlagEditDialog::accept() {
+  // Before the dialog gets hidden, see accepted().
+  _accepted = true;
+  QDialog::accept();
+}
+
+bool
+FlagEditDialog::accepted() const {
+  return _accepted;
+}
+
 int
 FlagEditDialog::value() const {
   QByteArray keys;

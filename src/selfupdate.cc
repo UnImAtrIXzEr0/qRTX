@@ -5,6 +5,7 @@
 #include "build_info.h"
 #include "firmwaredownload.hh"
 
+#include "confirmdialog.hh"
 #include <QApplication>
 #include <QCryptographicHash>
 #include <QDateTime>
@@ -268,6 +269,7 @@ fetch(QNetworkAccessManager &network, const QUrl &url, QByteArray &data, QString
     QApplication::setOverrideCursor(Qt::WaitCursor);
   }
   loop.exec();
+  const bool cancelled = progress && progress->wasCanceled();
   if (progress)
     progress->deleteLater();
   else
@@ -281,6 +283,9 @@ fetch(QNetworkAccessManager &network, const QUrl &url, QByteArray &data, QString
       error = tr("GitHub refused the request (rate limit?). Please try again later.");
     else
       error = reply->errorString();
+    // Cancelled by the user: no error to report.
+    if (cancelled)
+      error.clear();
   }
   reply->deleteLater();
   return ok;
@@ -375,17 +380,20 @@ SelfUpdate::checkForUpdates(QWidget *parent) {
 
 #if defined(Q_OS_LINUX)
   if (qgetenv("APPIMAGE").isEmpty()) {
-    QMessageBox::information(parent, tr("Check for Updates"),
-                             tr("This qRTX is not an AppImage and cannot replace itself. Please "
-                                "download the new version from the release page."));
-    QDesktopServices::openUrl(QUrl(page));
+    if (confirmAction(parent, tr("Check for Updates"),
+                      tr("This qRTX is not an AppImage and cannot replace itself. Please "
+                         "download the new version from the release page."),
+                      tr("Open Release Page"), QMessageBox::Information))
+      QDesktopServices::openUrl(QUrl(page));
     return;
   }
 #endif
 
   QByteArray package, sums;
   if (! fetch(network, assetUrl(newest, ReleaseAsset), package, error, false, parent)) {
-    QMessageBox::critical(parent, tr("Download Failed"), error);
+    // Empty: cancelled by the user.
+    if (! error.isEmpty())
+      QMessageBox::critical(parent, tr("Download Failed"), error);
     return;
   }
   if (! fetch(network, assetUrl(newest, "SHA256SUMS"), sums, error, false)) {

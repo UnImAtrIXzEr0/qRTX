@@ -94,11 +94,11 @@ RoamingZoneListView::onRemRoamingZone() {
   int rowcount = rows.second - rows.first + 1;
   if (rows.first==rows.second) {
     QString name = _config->roamingZones()->zone(rows.first)->name();
-    if (QMessageBox::No == QMessageBox::question(
+    if (QMessageBox::Yes != QMessageBox::question(
           nullptr, tr("Delete roaming zone?"), tr("Delete roaming zone %1?").arg(name)))
       return;
   } else {
-    if (QMessageBox::No == QMessageBox::question(
+    if (QMessageBox::Yes != QMessageBox::question(
           nullptr, tr("Delete roaming zones?"), tr("Delete %1 roaming zones?").arg(rowcount)))
       return;
   }

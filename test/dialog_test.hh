@@ -1,0 +1,37 @@
+#ifndef DIALOG_TEST_HH
+#define DIALOG_TEST_HH
+
+#include <QObject>
+
+/** Closing a window (close button or Esc) must never start or accept anything. */
+class DialogTest: public QObject
+{
+  Q_OBJECT
+
+private slots:
+  void initTestCase();
+  /** confirmAction(), the question before the full device backup. */
+  void testConfirm_data();
+  void testConfirm();
+  /** Battery warning before backup, flashing and clean-up. */
+  void testBatteryGate_data();
+  void testBatteryGate();
+  /** Jobs that read: cancelled by button, Esc and close, but the window stays until they end. */
+  void testJobCancel_data();
+  void testJobCancel();
+  /** Jobs that write: cannot be cancelled or closed. */
+  void testJobNotCancellable();
+  /** Closing the firmware download while a request runs. */
+  void testDownloadCancel_data();
+  void testDownloadCancel();
+  /** Flags edited in a list: only OK writes them. */
+  void testFlagDialog_data();
+  void testFlagDialog();
+  /** Transfer window of a full device backup against a simulated radio. */
+  void testBackupCancel_data();
+  void testBackupCancel();
+  /** The window of a write has no Cancel button and ignores Esc and close. */
+  void testWriteNotCancellable();
+};
+
+#endif // DIALOG_TEST_HH

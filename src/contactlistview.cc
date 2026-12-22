@@ -250,11 +250,11 @@ ContactListView::onRemContact() {
   int numrows = rows.second-rows.first+1;
   if (rows.first == rows.second) {
     QString name = _config->contacts()->contact(rows.first)->name();
-    if (QMessageBox::No == QMessageBox::question(
+    if (QMessageBox::Yes != QMessageBox::question(
           nullptr, tr("Delete contact?"), tr("Delete contact %1?").arg(name)))
       return;
   } else {
-    if (QMessageBox::No == QMessageBox::question(
+    if (QMessageBox::Yes != QMessageBox::question(
           nullptr, tr("Delete contacts?"), tr("Delete %1 contacts?").arg(numrows)))
       return;
   }

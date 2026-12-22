@@ -1,0 +1,359 @@
+#include "dialog_test.hh"
+#include "confirmdialog.hh"
+#include "batterygate.hh"
+#include "jobrunner.hh"
+#include "firmwaredownload.hh"
+#include "flageditdialog.hh"
+#include "radiotransferdialog.hh"
+#include "openrtx_uv390.hh"
+#include <QTest>
+#include <QApplication>
+#include <QAbstractButton>
+#include <QCheckBox>
+#include <QDialogButtonBox>
+#include <QDir>
+#include <QElapsedTimer>
+#include <QListWidget>
+#include <QMetaEnum>
+#include <QPointer>
+#include <QProgressDialog>
+#include <QPushButton>
+#include <QSettings>
+#include <QSignalSpy>
+#include <QTcpServer>
+#include <QTemporaryDir>
+#include <QThread>
+#include <QTimer>
+#include <atomic>
+#include <functional>
+#if defined(Q_OS_LINUX)
+#include <pty.h>
+#include <termios.h>
+#include <unistd.h>
+#include <poll.h>
+#endif
+
+enum class How { Close, Escape, Cancel, Accept };
+Q_DECLARE_METATYPE(How)
+
+static void
+rejectRows() {
+  QTest::addColumn<How>("how");
+  QTest::newRow("window closed") << How::Close;
+  QTest::newRow("Esc") << How::Escape;
+  QTest::newRow("Cancel") << How::Cancel;
+}
+
+/* Leaves the dialog the way a user does. close() is what the window's X does. */
+static void
+leave(QWidget *dialog, How how) {
+  switch (how) {
+  case How::Close: dialog->close(); return;
+  case How::Escape: QTest::keyClick(dialog, Qt::Key_Escape); return;
+  case How::Cancel:
+  case How::Accept:
+    foreach (QAbstractButton *b, dialog->findChildren<QAbstractButton *>()) {
+      bool cancel = b->text().remove('&') == "Cancel";
+      if (qobject_cast<QPushButton *>(b) && (cancel == (How::Cancel == how))) {
+        b->click();
+        return;
+      }
+    }
+    QFAIL("Button not found.");
+  }
+}
+
+static void
+leaveModal(How how, int delay=50) {
+  QTimer::singleShot(delay, qApp, [how]() {
+    QVERIFY(QApplication::activeModalWidget());
+    leave(QApplication::activeModalWidget(), how);
+  });
+}
+
+void
+DialogTest::initTestCase() {
+  // The settings go to the temporary XDG_CONFIG_HOME set in main().
+  QApplication::setOrganizationName("qrtx-test");
+  QApplication::setApplicationName("dialog-test");
+}
+
+void
+DialogTest::testConfirm_data() {
+  rejectRows();
+  QTest::newRow("Start") << How::Accept;
+}
+
+void
+DialogTest::testConfirm() {
+  QFETCH(How, how);
+  leaveModal(how);
+  QCOMPARE(confirmAction(nullptr, "Full Device Backup", "Text", "Start Backup"),
+           How::Accept == how);
+}
+
+void
+DialogTest::testBatteryGate_data() {
+  rejectRows();
+}
+
+void
+DialogTest::testBatteryGate() {
+  QFETCH(How, how);
+  BatteryCheck::Reading low;
+  QVERIFY(BatteryCheck::parse("BATT mv=7000 pct=10", low));
+  foreach (const BatteryCheck::Reading &reading,
+           QList<BatteryCheck::Reading>({low, BatteryCheck::Reading()})) {
+    QTimer::singleShot(50, qApp, [how]() {
+      QWidget *box = QApplication::activeModalWidget();
+      QVERIFY(box);
+      // Even with the confirmation ticked
+      box->findChild<QCheckBox *>()->setChecked(true);
+      leave(box, how);
+    });
+    QVERIFY(! BatteryGate::confirm(nullptr, reading, "The backup"));
+  }
+}
+
+void
+DialogTest::testJobCancel_data() {
+  rejectRows();
+}
+
+void
+DialogTest::testJobCancel() {
+  QFETCH(How, how);
+  std::atomic<bool> cancelled(false), stayed(false);
+  leaveModal(how, 200);
+  QTimer::singleShot(400, qApp, [&stayed]() {
+    // The job needs a moment to stop: the window must still be there.
+    auto dialog = qobject_cast<QProgressDialog *>(QApplication::activeModalWidget());
+    stayed = dialog && dialog->isVisible() && dialog->labelText().startsWith("Cancelling");
+  });
+  bool ok = runJob(nullptr, "Reading", [&cancelled](const JobProgress &progress) {
+    for (int i=0; (i<500) && (! cancelled); i++) {
+      progress(i/5, "Step");
+      QThread::msleep(10);
+    }
+    QThread::msleep(500);
+    return ! cancelled;
+  }, &cancelled);
+  QVERIFY(! ok);
+  QVERIFY(cancelled);
+  QVERIFY(stayed);
+}
+
+void
+DialogTest::testJobNotCancellable() {
+  bool visible = false, button = true;
+  QTimer::singleShot(200, qApp, [&visible, &button]() {
+    QWidget *dialog = QApplication::activeModalWidget();
+    QVERIFY(dialog);
+    button = nullptr != dialog->findChild<QPushButton *>();
+    leave(dialog, How::Escape);
+    leave(dialog, How::Close);
+    visible = dialog->isVisible();
+  });
+  QVERIFY(runJob(nullptr, "Writing", [](const JobProgress &) {
+    QThread::msleep(500);
+    return true;
+  }));
+  QVERIFY(visible);
+  QVERIFY(! button);
+}
+
+void
+DialogTest::testDownloadCancel_data() {
+  rejectRows();
+}
+
+void
+DialogTest::testDownloadCancel() {
+  QFETCH(How, how);
+  // Accepts the connection, but never answers.
+  QTcpServer server;
+  QVERIFY(server.listen(QHostAddress::LocalHost));
+  qputenv("QRTX_RELEASES_API", QString("http://127.0.0.1:%1").arg(server.serverPort()).toUtf8());
+  qputenv("no_proxy", "127.0.0.1");
+  FirmwareDownloadDialog dialog;
+  bool requested = false;
+  QTimer::singleShot(500, &dialog, [&]() {
+    requested = server.hasPendingConnections();
+    leave(&dialog, how);
+  });
+  QElapsedTimer timer; timer.start();
+  QCOMPARE(dialog.exec(), int(QDialog::Rejected));
+  QVERIFY(requested);
+  QVERIFY(dialog.firmware().isEmpty());
+  QVERIFY(timer.elapsed() < 5000);
+}
+
+void
+DialogTest::testFlagDialog_data() {
+  rejectRows();
+  QTest::newRow("OK") << How::Accept;
+}
+
+void
+DialogTest::testFlagDialog() {
+  QFETCH(How, how);
+  FlagEditDialog dialog(QMetaEnum::fromType<Qt::Alignment>());
+  // The item view takes the value as soon as the dialog gets hidden, before exec() returns.
+  bool acceptedWhenHidden = false;
+  struct Filter: public QObject {
+    std::function<void()> hidden;
+    bool eventFilter(QObject *, QEvent *event) override {
+      if (QEvent::Hide == event->type())
+        hidden();
+      return false;
+    }
+  } filter;
+  filter.hidden = [&]() { acceptedWhenHidden = dialog.accepted(); };
+  dialog.installEventFilter(&filter);
+  leaveModal(how);
+  dialog.exec();
+  QCOMPARE(acceptedWhenHidden, How::Accept == how);
+}
+
+#if defined(Q_OS_LINUX)
+/* Radio with OpenRTX on a pseudo terminal: identifies itself and sends a flash backup by XMODEM. */
+class FakeRadio: public QThread
+{
+public:
+  FakeRadio() {
+    char name[128];
+    struct termios raw; cfmakeraw(&raw); raw.c_cflag |= CS8 | CREAD | CLOCAL;
+    if (0 == openpty(&_master, &_slave, name, &raw, nullptr))
+      port = name;
+  }
+  ~FakeRadio() {
+    stop = true; wait();
+    ::close(_master); ::close(_slave);
+  }
+  QString port;
+  std::atomic<bool> stop{false}, cancelled{false};
+  std::atomic<int> blocks{0};
+
+protected:
+  int get(int timeout=100) {
+    struct pollfd p = { _master, POLLIN, 0 };
+    char c;
+    if ((1 != ::poll(&p, 1, timeout)) || (1 != ::read(_master, &c, 1)))
+      return -1;
+    return uint8_t(c);
+  }
+  void put(const QByteArray &data) {
+    for (qint64 n=0; (n<data.size()) && (! stop); ) {
+      ssize_t ret = ::write(_master, data.constData()+n, data.size()-n);
+      if (ret > 0)
+        n += ret;
+    }
+  }
+  void run() override {
+    QByteArray line;
+    while (! stop) {
+      int c = get();
+      if ('\n' == c) {
+        line = line.trimmed();
+        if ("ORTX?" == line)
+          put("OpenRTX MD-UV3x0 test ORTXSEG1 WL RTXC FULL\r\n");
+        else if (line.startsWith("ORTX-READ")) {
+          put("OK READ\r\n");
+          send();
+        }
+        line.clear();
+      } else if (0 <= c)
+        line.append(char(c));
+    }
+  }
+  void send() {
+    while ((! stop) && ('C' != get())) { }
+    const QByteArray data(1024, char(0xff));
+    uint16_t crc = OpenRTXXModemInterface::crc16(data.constData(), data.size());
+    for (uint8_t seq=1; ! stop; seq++) {
+      QByteArray packet;
+      packet.append(char(0x02)).append(char(seq)).append(char(~seq)).append(data)
+          .append(char(crc >> 8)).append(char(crc & 0xff));
+      put(packet);
+      int c = -1;
+      while ((! stop) && (0x06 != c) && (0x18 != c))
+        c = get();
+      if (0x18 == c) {
+        cancelled = true;
+        return;
+      }
+      blocks++;
+      QThread::usleep(200);
+    }
+  }
+  int _master = -1, _slave = -1;
+};
+#endif
+
+void
+DialogTest::testBackupCancel_data() {
+  rejectRows();
+}
+
+void
+DialogTest::testBackupCancel() {
+#if defined(Q_OS_LINUX)
+  QFETCH(How, how);
+  QTemporaryDir backups;
+  QSettings().setValue(OpenRTXUV390::backupDirectoryKey(), backups.path());
+  FakeRadio fake;
+  QVERIFY(! fake.port.isEmpty());
+  fake.start();
+
+  ErrorStack err;
+  OpenRTXUV390 radio(new OpenRTXXModemInterface(fake.port, err));
+  radio.setFullBackup(true);
+  QSignalSpy error(&radio, &Radio::downloadError), finished(&radio, &Radio::downloadFinished);
+  TransferFlags flags; flags.setBlocking(false);
+  QVERIFY2(radio.startDownload(flags, err), qPrintable(err.format()));
+  RadioTransferDialog dialog("Full device backup", &radio, true);
+  dialog.show();
+  QTRY_VERIFY_WITH_TIMEOUT(fake.blocks > 20, 10000);
+
+  leave(&dialog, how);
+  // Stays until the radio has stopped, the application closes it then.
+  QVERIFY(dialog.isVisible());
+  QVERIFY(radio.downloadCancelled());
+  QTRY_COMPARE_WITH_TIMEOUT(error.count(), 1, 10000);
+  QVERIFY(fake.cancelled);
+  QCOMPARE(finished.count(), 0);
+  QVERIFY(QDir(backups.path()).entryList(QDir::Files).isEmpty());
+  QVERIFY(radio.wait(1000));
+#else
+  QSKIP("Needs a pseudo terminal.");
+#endif
+}
+
+void
+DialogTest::testWriteNotCancellable() {
+  OpenRTXUV390 radio;
+  // finish() deletes the dialog.
+  QPointer<RadioTransferDialog> window = new RadioTransferDialog("Write codeplug", &radio, false);
+  RadioTransferDialog &dialog = *window;
+  dialog.show();
+  QVERIFY(nullptr == dialog.findChild<QPushButton *>());
+  leave(&dialog, How::Escape);
+  leave(&dialog, How::Close);
+  QVERIFY(dialog.isVisible());
+  QVERIFY(! radio.downloadCancelled());
+  dialog.finish();
+  QVERIFY(! dialog.isVisible());
+}
+
+int
+main(int argc, char *argv[]) {
+  // Never touch the settings and the firmware library of the user running the tests.
+  QTemporaryDir home;
+  qputenv("XDG_CONFIG_HOME", home.path().toUtf8());
+  qputenv("XDG_DATA_HOME", home.path().toUtf8());
+  if (! qEnvironmentVariableIsSet("QT_QPA_PLATFORM"))
+    qputenv("QT_QPA_PLATFORM", "offscreen");
+  QApplication app(argc, argv);
+  DialogTest test;
+  return QTest::qExec(&test, argc, argv);
+}

@@ -4,6 +4,7 @@
 #include "openrtx_uv390.hh"
 #include "logger.hh"
 #include "batterygate.hh"
+#include <atomic>
 #include <QVBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
@@ -121,16 +122,20 @@ LegacyCleanupDialog::run(QWidget *parent) {
 
   // 2. Full device backup, saved before anything else happens.
   QByteArray flash, secRegs; ErrorStack err;
+  std::atomic<bool> cancelled(false);
   bool ok = runJob(parent, tr("Reading the full device backup..."),
                    [&](const JobProgress &progress) {
     OpenRTXXModemInterface dev(port, err);
     if (! dev.isOpen())
       return false;
+    dev.setReadCancelled([&cancelled]() { return cancelled.load(); });
     bool res = dev.readFlash(flash, OpenRTXUV390::FlashSize,
                              [&progress](int p) { progress(p, QString()); }, 120000, err, &secRegs);
     dev.close();
     return res;
-  });
+  }, &cancelled);
+  if (cancelled)
+    return;
   if (! ok) {
     QMessageBox::critical(parent, tr("Backup Failed"),
                           tr("The full device backup could not be read. Nothing was changed.\n\n%1")

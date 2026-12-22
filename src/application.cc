@@ -56,6 +56,7 @@
 #include "userdatabase.hh"
 #include "verifydialog.hh"
 #include "batterygate.hh"
+#include "confirmdialog.hh"
 
 inline QStringList getLanguages() {
   QStringList languages = {QLocale::system().name()};
@@ -388,7 +389,8 @@ Application::newCodeplug() {
     if (QMessageBox::Ok != QMessageBox::question(0, tr("Unsaved changes to codeplug"),
                                                  tr("There are unsaved changes to the current codeplug. "
                                                     "These changes are lost if you proceed."),
-                                                 QMessageBox::Cancel|QMessageBox::Ok))
+                                                 QMessageBox::Cancel|QMessageBox::Ok,
+                                                 QMessageBox::Cancel))
       return;
   }
 
@@ -407,7 +409,8 @@ Application::loadCodeplug() {
     if (QMessageBox::Ok != QMessageBox::question(nullptr, tr("Unsaved changes to codeplug"),
                                                  tr("There are unsaved changes to the current codeplug. "
                                                     "These changes are lost if you proceed."),
-                                                 QMessageBox::Cancel|QMessageBox::Ok))
+                                                 QMessageBox::Cancel|QMessageBox::Ok,
+                                                 QMessageBox::Cancel))
       return;
   }
 
@@ -750,7 +753,8 @@ Application::downloadCodeplug() {
     if (QMessageBox::Ok != QMessageBox::question(nullptr, tr("Unsaved changes to codeplug"),
                                                  tr("There are unsaved changes to the current codeplug. "
                                                     "These changes are lost if you proceed."),
-                                                 QMessageBox::Cancel|QMessageBox::Ok))
+                                                 QMessageBox::Cancel|QMessageBox::Ok,
+                                                 QMessageBox::Cancel))
       return;
   }
 
@@ -773,7 +777,7 @@ Application::downloadCodeplug() {
     _mainWindow->setEnabled(false);
     auto progress = _mainWindow->findChild<TaskProgressListView *>("progress");
     progress->addTask(new RadioTransferTaskProgress(tr("Read codeplug"), radio));
-    showTransferDialog(tr("Read codeplug"), radio);
+    showTransferDialog(tr("Read codeplug"), radio, true);
   } else {
     ErrorMessageView(err).exec();
   }
@@ -788,7 +792,8 @@ Application::fullDeviceBackup() {
     if (QMessageBox::Ok != QMessageBox::question(nullptr, tr("Unsaved changes to codeplug"),
                                                  tr("There are unsaved changes to the current codeplug. "
                                                     "These changes are lost if you proceed."),
-                                                 QMessageBox::Cancel|QMessageBox::Ok))
+                                                 QMessageBox::Cancel|QMessageBox::Ok,
+                                                 QMessageBox::Cancel))
       return;
   }
 
@@ -811,12 +816,17 @@ Application::fullDeviceBackup() {
     return;
   }
 
-  QMessageBox::information(
-        nullptr, tr("Full device backup"),
+  // Closing this window must not start the backup.
+  if (! confirmAction(
+        _mainWindow, tr("Full Device Backup"),
         tr("The complete flash (16 MB) and, with current firmware, the calibration data are read "
            "and saved in\n%1\n\nThis takes a few minutes. The codeplug is shown afterwards as "
            "usual. The folder can be changed in the preferences.")
-        .arg(QDir::toNativeSeparators(OpenRTXUV390::backupDirectory())));
+        .arg(QDir::toNativeSeparators(OpenRTXUV390::backupDirectory())),
+        tr("Start Backup"))) {
+    radio->deleteLater();
+    return;
+  }
 
   QMetaObject::invokeMethod(radio, "setFullBackup", Qt::DirectConnection, Q_ARG(bool, true));
   radio->setProperty("qrtxFullBackup", true);
@@ -831,7 +841,7 @@ Application::fullDeviceBackup() {
     _mainWindow->setEnabled(false);
     auto progress = _mainWindow->findChild<TaskProgressListView *>("progress");
     progress->addTask(new RadioTransferTaskProgress(tr("Full device backup"), radio));
-    showTransferDialog(tr("Full device backup"), radio);
+    showTransferDialog(tr("Full device backup"), radio, true);
   } else {
     ErrorMessageView(err).exec();
   }
@@ -840,6 +850,14 @@ Application::fullDeviceBackup() {
 void
 Application::onCodeplugDownloadError(Radio *radio) {
   closeTransferDialog();
+  if (radio->downloadCancelled()) {
+    // Cancelled by the user: no error, the codeplug shown stays as it is.
+    _mainWindow->statusBar()->showMessage(tr("Read cancelled"));
+    _mainWindow->setEnabled(true);
+    if (radio->wait(250))
+      radio->deleteLater();
+    return;
+  }
   _mainWindow->statusBar()->showMessage(tr("Read error"));
   ErrorMessageView(radio->errorStack()).exec();
   _mainWindow->setEnabled(true);
@@ -940,7 +958,7 @@ Application::uploadCodeplug() {
     _mainWindow->setEnabled(false);
     auto progress = _mainWindow->findChild<TaskProgressListView *>("progress");
     progress->addTask(new RadioTransferTaskProgress(tr("Write codeplug"), radio));
-    showTransferDialog(tr("Write codeplug"), radio);
+    showTransferDialog(tr("Write codeplug"), radio, false);
   } else {
     ErrorMessageView(err).exec();
   }
@@ -1340,11 +1358,11 @@ Application::onPaletteChanged(const QPalette &palette) {
 }
 
 void
-Application::showTransferDialog(const QString &title, Radio *radio) {
+Application::showTransferDialog(const QString &title, Radio *radio, bool reading) {
   closeTransferDialog();
   // No parent: the main window is disabled during the transfer, the dialog must stay usable to
   // look at. The dialog filter centres it over the main window.
-  _transferDialog = new RadioTransferDialog(title, radio);
+  _transferDialog = new RadioTransferDialog(title, radio, reading);
   _transferDialog->show();
 }
 
