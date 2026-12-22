@@ -68,6 +68,11 @@ public:
   /** Bytes of that block holding the three 256 byte security registers. */
   static constexpr qint64 SecRegSize = 768;
 
+  /** Sets a function polled while the radio sends data (reads and backups). Once it returns
+   * @c true the transfer is ended the same way as a partial read and the read fails. Writing to
+   * the radio never polls it: a write cannot be cancelled. */
+  void setReadCancelled(const std::function<bool()> &cancelled);
+
   /** Receives the first @c size bytes of the flash. Waits up to @c startTimeout ms for the user to
    * start the backup on the radio. If @c secRegs is given and the firmware supports it ("FULL" in
    * the identification), the security registers (calibration data, hardware info) are read as well
@@ -191,11 +196,6 @@ public:
   /** True while any connection to a radio is open or was closed within the last @c ms
    * milliseconds (a job may be about to reopen it). Used to keep status polls off the port. */
   static bool recentlyBusy(int ms=10000);
-
-  /** Sets a function polled while the radio sends data (reads and backups). Once it returns
-   * @c true the transfer is ended the same way as a partial read and the read fails. Writing to
-   * the radio never polls it: a write cannot be cancelled. */
-  void setReadCancelled(const std::function<bool()> &cancelled);
 
   /** Closes the port. */
   void close() override;

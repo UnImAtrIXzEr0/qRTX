@@ -143,22 +143,6 @@ add_test(NAME DR1801    COMMAND dr1801_test)
 add_test(NAME DM32UV    COMMAND dm32uv_test)
 
 
-qt_add_executable(batterycheck_test batterycheck_test.cc batterycheck_test.hh)
-target_link_libraries(batterycheck_test PRIVATE Qt6::Core Qt6::Test libdmrconf ${ADDITIONAL_LIBS})
-add_test(NAME BatteryCheck COMMAND batterycheck_test)
-
-qt_add_executable(radiostatus_test radiostatus_test.cc radiostatus_test.hh)
-target_link_libraries(radiostatus_test PRIVATE Qt6::Core Qt6::SerialPort Qt6::Test libdmrconf ${ADDITIONAL_LIBS})
-add_test(NAME RadioStatus COMMAND radiostatus_test)
-
-qt_add_executable(settingsprofile_test settingsprofile_test.cc settingsprofile_test.hh)
-target_link_libraries(settingsprofile_test PRIVATE Qt6::Core Qt6::Test libdmrconf ${ADDITIONAL_LIBS})
-add_test(NAME SettingsProfile COMMAND settingsprofile_test)
-
-qt_add_executable(openrtx_sms_test openrtx_sms_test.cc openrtx_sms_test.hh)
-target_link_libraries(openrtx_sms_test PRIVATE Qt6::Core Qt6::SerialPort Qt6::Test libdmrconf ${ADDITIONAL_LIBS})
-add_test(NAME OpenRTXSms COMMAND openrtx_sms_test)
-
 # Dialogs of the application: closing a window must never start anything
 set(APP_DIR ${PROJECT_SOURCE_DIR}/src)
 qt_add_executable(dialog_test dialog_test.cc dialog_test.hh
@@ -177,3 +161,19 @@ if (UNIX AND NOT APPLE)
   target_link_libraries(dialog_test PRIVATE util)
 endif()
 add_test(NAME Dialogs COMMAND dialog_test)
+
+qt_add_executable(batterycheck_test batterycheck_test.cc batterycheck_test.hh)
+target_link_libraries(batterycheck_test PRIVATE Qt6::Core Qt6::Test libdmrconf ${ADDITIONAL_LIBS})
+add_test(NAME BatteryCheck COMMAND batterycheck_test)
+
+qt_add_executable(radiostatus_test radiostatus_test.cc radiostatus_test.hh)
+target_link_libraries(radiostatus_test PRIVATE Qt6::Core Qt6::SerialPort Qt6::Test libdmrconf ${ADDITIONAL_LIBS})
+add_test(NAME RadioStatus COMMAND radiostatus_test)
+
+qt_add_executable(settingsprofile_test settingsprofile_test.cc settingsprofile_test.hh)
+target_link_libraries(settingsprofile_test PRIVATE Qt6::Core Qt6::Test libdmrconf ${ADDITIONAL_LIBS})
+add_test(NAME SettingsProfile COMMAND settingsprofile_test)
+
+qt_add_executable(openrtx_sms_test openrtx_sms_test.cc openrtx_sms_test.hh)
+target_link_libraries(openrtx_sms_test PRIVATE Qt6::Core Qt6::SerialPort Qt6::Test libdmrconf ${ADDITIONAL_LIBS})
+add_test(NAME OpenRTXSms COMMAND openrtx_sms_test)
