@@ -86,7 +86,7 @@ qt6_add_executable(qdmr WIN32
   logwindow.cc logwindow.hh
   selfupdate.cc selfupdate.hh
   legacycleanupdialog.cc legacycleanupdialog.hh
-  batterygate.cc batterygate.hh
+  batterygate.cc batterygate.hh confirmdialog.cc confirmdialog.hh
   qrtxui.cc qrtxui.hh devicesettingsview.cc devicesettingsview.hh messagetemplatesview.cc messagetemplatesview.hh
   testreportdialog.cc testreportdialog.hh livevaluesdialog.cc livevaluesdialog.hh
   lastheardview.cc lastheardview.hh smsdialog.cc smsdialog.hh

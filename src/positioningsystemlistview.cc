@@ -79,11 +79,11 @@ PositioningSystemListView::onRemGPS() {
   int rowcount = rows.second-rows.first+1;
   if (rows.first == rows.second) {
     QString name = _config->posSystems()->system(rows.first)->name();
-    if (QMessageBox::No == QMessageBox::question(
+    if (QMessageBox::Yes != QMessageBox::question(
           nullptr, tr("Delete positioning system?"), tr("Delete positioning system %1?").arg(name)))
       return;
   } else {
-    if (QMessageBox::No == QMessageBox::question(
+    if (QMessageBox::Yes != QMessageBox::question(
           nullptr, tr("Delete positioning system?"), tr("Delete %1 positioning systems?").arg(rowcount)))
       return;
   }

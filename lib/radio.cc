@@ -66,6 +66,21 @@ Radio::lastTransferProgress() const {
   return _lastProgress;
 }
 
+bool
+Radio::canCancelDownload() const {
+  return false;
+}
+
+void
+Radio::cancelDownload() {
+  _downloadCancelled = true;
+}
+
+bool
+Radio::downloadCancelled() const {
+  return _downloadCancelled;
+}
+
 Radio::~Radio() {
   // pass...
 }

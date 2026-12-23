@@ -56,11 +56,11 @@ ZoneListView::onRemZone() {
   int rowcount = rows.second-rows.first+1;
   if (rows.first == rows.second) {
     QString name = _config->zones()->zone(rows.first)->name();
-    if (QMessageBox::No == QMessageBox::question(
+    if (QMessageBox::Yes != QMessageBox::question(
           nullptr, tr("Delete zone?"), tr("Delete zone %1?").arg(name)))
       return;
   } else {
-    if (QMessageBox::No == QMessageBox::question(
+    if (QMessageBox::Yes != QMessageBox::question(
           nullptr, tr("Delete zones?"), tr("Delete %1 zones?").arg(rowcount)))
       return;
   }
@@ -76,7 +76,7 @@ ZoneListView::onRemZone() {
   foreach (Zone *zone, lists) {
     if (! OpenRTXDeviceMemory::isDeviceMemory(zone))
       continue;
-    if (QMessageBox::No == QMessageBox::question(
+    if (QMessageBox::Yes != QMessageBox::question(
           nullptr, tr("Delete Device Memory?"),
           tr("Delete the bank 'Device Memory' from this file? The channels saved on the radio "
              "stay as they are, qRTX does not change them any more until they are read again. "

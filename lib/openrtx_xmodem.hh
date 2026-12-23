@@ -68,6 +68,11 @@ public:
   /** Bytes of that block holding the three 256 byte security registers. */
   static constexpr qint64 SecRegSize = 768;
 
+  /** Sets a function polled while the radio sends data (reads and backups). Once it returns
+   * @c true the transfer is ended the same way as a partial read and the read fails. Writing to
+   * the radio never polls it: a write cannot be cancelled. */
+  void setReadCancelled(const std::function<bool()> &cancelled);
+
   /** Receives the first @c size bytes of the flash. Waits up to @c startTimeout ms for the user to
    * start the backup on the radio. If @c secRegs is given and the firmware supports it ("FULL" in
    * the identification), the security registers (calibration data, hardware info) are read as well
@@ -218,10 +223,15 @@ protected:
    * rest), or at the end of the transfer. With @c exact, a shorter transfer is an error. */
   bool receive(QByteArray &image, qint64 size, bool exact, const Progress &progress,
                int startTimeout, const ErrorStack &err);
+  /** Ends a running receive() if the user cancelled it. Call it only when the radio waits for
+   * an answer. */
+  bool abortReceive(const ErrorStack &err);
   /** Discards all pending input. */
   void drain(int timeout);
 
 protected:
+  /** Polled by receive(), see setReadCancelled(). */
+  std::function<bool()> _readCancelled;
   /** Set once verifyRadio() succeeded on this connection. */
   bool _verified = false;
   /** The identification accepted by verifyRadio(). */

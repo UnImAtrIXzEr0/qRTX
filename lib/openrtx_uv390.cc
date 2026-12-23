@@ -147,6 +147,11 @@ OpenRTXUV390::saveDeviceBackup(const QByteArray &secRegs, const QByteArray &flas
 }
 
 bool
+OpenRTXUV390::canCancelDownload() const {
+  return true;
+}
+
+bool
 OpenRTXUV390::startDownload(const TransferFlags &flags, const ErrorStack &err) {
   if (StatusIdle != _task)
     return false;
@@ -211,6 +216,13 @@ OpenRTXUV390::startUploadSatelliteConfig(SatelliteDatabase *db, const TransferFl
 
 
 void
+OpenRTXUV390::closeDevice() {
+  // reconnect() leaves no device behind if the radio did not come back or the user cancelled.
+  if (_dev)
+    _dev->close();
+}
+
+void
 OpenRTXUV390::run() {
   if (StatusDownload == _task) {
     if ((nullptr == _dev) || (! _dev->isOpen())) {
@@ -219,12 +231,12 @@ OpenRTXUV390::run() {
       return;
     }
     if (! download()) {
-      _dev->close();
+      closeDevice();
       _task = StatusError;
       emit downloadError(this);
       return;
     }
-    _dev->close();
+    closeDevice();
     _task = StatusIdle;
     emit downloadFinished(this, &codeplug());
   } else if (StatusUpload == _task) {
@@ -234,12 +246,12 @@ OpenRTXUV390::run() {
       return;
     }
     if (! upload()) {
-      _dev->close();
+      closeDevice();
       _task = StatusError;
       emit uploadError(this);
       return;
     }
-    _dev->close();
+    closeDevice();
     _task = StatusIdle;
     emit uploadComplete(this);
   }
@@ -255,12 +267,15 @@ OpenRTXUV390::download() {
   _fullBackup = false;
   emit transferStatus(full ? tr("Reading the complete flash memory and the calibration...")
                            : tr("Reading the codeplug from the radio..."));
+  _dev->setReadCancelled([this]() { return downloadCancelled(); });
   if (! _dev->readFlash(image, full ? FlashSize : ReadSize,
                         [this](int p) { emit downloadProgress(p); },
                         120000, _errorStack, &secRegs)) {
     errMsg(_errorStack) << "Cannot read flash of the radio.";
     return false;
   }
+  if (downloadCancelled())
+    return false;
 
   // Keep a backup of the flash content
   QDir dir(backupDirectory());
@@ -328,6 +343,8 @@ OpenRTXUV390::download() {
         && readDeviceMemory(area, templates, devmemErr)) {
       _codeplug.setDeviceMemory(area);
       _codeplug.setMessageTemplates(templates);
+    } else if (downloadCancelled()) {
+      return false;
     } else {
       logWarn() << "Cannot read the channels saved on the radio (device memory), they are "
                    "not shown and will not be changed: " << devmemErr.format(" ");
@@ -476,15 +493,18 @@ OpenRTXUV390::reconnect(const QString &status, const ErrorStack &err) {
     _dev = nullptr;
   }
   emit transferStatus(status);
+  // A cancelled download does not wait for the radio. Uploads cannot be cancelled.
+  auto cancelled = [this]() { return downloadCancelled(); };
   // Give the radio time to leave the bus before looking for it again.
   QThread::msleep(1500);
   USBDeviceDescriptor port; QString ident;
-  if (! OpenRTXXModemInterface::waitForRadio(port, ident)) {
+  if (! OpenRTXXModemInterface::waitForRadio(port, ident, 45000, cancelled)) {
     errMsg(err) << "The radio did not come back after its restart.";
     return false;
   }
   _dev = new OpenRTXXModemInterface(port, err);
   _dev->setParent(nullptr);
+  _dev->setReadCancelled(cancelled);
   if (! _dev->isOpen())
     return false;
   return _dev->verifyRadio(err);

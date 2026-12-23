@@ -8,6 +8,7 @@
 #ifndef RADIO_HH
 #define RADIO_HH
 
+#include <atomic>
 #include <QThread>
 #include <QMutex>
 #include "radioinfo.hh"
@@ -133,6 +134,13 @@ public:
   /** Percentage of the last download or upload progress, -1 if none yet. */
   int lastTransferProgress() const;
 
+  /** @c true if a running download can be ended with @c cancelDownload(). Uploads never can. */
+  virtual bool canCancelDownload() const;
+  /** Asks a running download to stop. It then ends with @c downloadError(). Thread safe. */
+  void cancelDownload();
+  /** @c true once @c cancelDownload() was called. */
+  bool downloadCancelled() const;
+
 protected:
   /** The current state/task. */
   Status _task;
@@ -143,6 +151,7 @@ private:
   mutable QMutex _statusLock;
   QString _lastStatus;
   int _lastProgress = -1;
+  std::atomic<bool> _downloadCancelled{false};
 };
 
 #endif // RADIO_HH

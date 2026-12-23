@@ -49,11 +49,11 @@ ScanListsView::onRemScanList() {
   int rowcount = rows.second-rows.first+1;
   if (rows.first == rows.second) {
     QString name = _config->scanlists()->scanlist(rows.first)->name();
-    if (QMessageBox::No == QMessageBox::question(
+    if (QMessageBox::Yes != QMessageBox::question(
           nullptr, tr("Delete scan list?"), tr("Delete scan list %1?").arg(name)))
       return;
   } else {
-    if (QMessageBox::No == QMessageBox::question(
+    if (QMessageBox::Yes != QMessageBox::question(
           nullptr, tr("Delete scan lists?"), tr("Delete %1 scan lists?").arg(rowcount)))
       return;
   }

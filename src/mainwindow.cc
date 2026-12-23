@@ -566,7 +566,8 @@ MainWindow::closeEvent(QCloseEvent *event) {
     if (QMessageBox::Ok != QMessageBox::question(nullptr, tr("Unsaved changes to codeplug."),
                                                  tr("There are unsaved changes to the current codeplug. "
                                                     "These changes are lost if you proceed."),
-                                                 QMessageBox::Cancel|QMessageBox::Ok))
+                                                 QMessageBox::Cancel|QMessageBox::Ok,
+                                                 QMessageBox::Cancel))
       event->ignore();
     return;
   }
