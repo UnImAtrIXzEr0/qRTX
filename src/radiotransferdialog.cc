@@ -3,11 +3,13 @@
 #include <QVBoxLayout>
 #include <QLabel>
 #include <QProgressBar>
-#include <QKeyEvent>
+#include <QDialogButtonBox>
+#include <QPushButton>
 #include <QCloseEvent>
 
-RadioTransferDialog::RadioTransferDialog(const QString &title, Radio *radio, QWidget *parent)
-  : QDialog(parent, Qt::Dialog | Qt::CustomizeWindowHint | Qt::WindowTitleHint)
+RadioTransferDialog::RadioTransferDialog(const QString &title, Radio *radio, bool reading,
+                                         QWidget *parent)
+  : QDialog(parent, Qt::Dialog | Qt::CustomizeWindowHint | Qt::WindowTitleHint), _radio(radio)
 {
   setWindowTitle(title);
   setObjectName("transferDialog");
@@ -34,6 +36,16 @@ RadioTransferDialog::RadioTransferDialog(const QString &title, Radio *radio, QWi
   layout->addWidget(_bar);
   layout->addSpacing(4);
   layout->addWidget(warning);
+
+  if (reading && radio && radio->canCancelDownload()) {
+    setWindowFlag(Qt::WindowCloseButtonHint);
+    auto buttons = new QDialogButtonBox(QDialogButtonBox::Cancel);
+    _cancel = buttons->button(QDialogButtonBox::Cancel);
+    // Not the default button: Enter must not end a running backup.
+    _cancel->setAutoDefault(false);
+    connect(_cancel, &QPushButton::clicked, this, &RadioTransferDialog::cancel);
+    layout->addWidget(buttons);
+  }
 
   if (radio) {
     connect(radio, &Radio::downloadProgress, this, &RadioTransferDialog::onProgress);
@@ -65,22 +77,26 @@ RadioTransferDialog::onProgress(int percent) {
 
 void
 RadioTransferDialog::onStatus(const QString &text) {
+  if (_cancelling)
+    return;
   _step->setText(text);
 }
 
 void
-RadioTransferDialog::keyPressEvent(QKeyEvent *event) {
-  if ((! _finished) && (Qt::Key_Escape == event->key())) {
-    event->accept();
+RadioTransferDialog::cancel() {
+  if ((nullptr == _cancel) || _cancelling || _finished || _radio.isNull())
     return;
-  }
-  QDialog::keyPressEvent(event);
+  _radio->cancelDownload();
+  onStatus(tr("Cancelling, waiting for the radio..."));
+  _cancelling = true;
+  _cancel->setEnabled(false);
 }
 
 void
 RadioTransferDialog::closeEvent(QCloseEvent *event) {
   if (! _finished) {
     event->ignore();
+    cancel();
     return;
   }
   QDialog::closeEvent(event);
@@ -88,6 +104,9 @@ RadioTransferDialog::closeEvent(QCloseEvent *event) {
 
 void
 RadioTransferDialog::reject() {
+  // Esc ends here as well.
   if (_finished)
     QDialog::reject();
+  else
+    cancel();
 }

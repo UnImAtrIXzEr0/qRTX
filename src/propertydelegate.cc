@@ -161,7 +161,8 @@ PropertyDelegate::setModelData(QWidget *editor, QAbstractItemModel *abstractmode
   // Dispatch by type
   if (prop.isFlagType()) {
     auto edit = dynamic_cast<FlagEditDialog *>(editor);
-    prop.write(obj, edit->value());
+    if (edit->accepted())
+      prop.write(obj, edit->value());
   } else if (prop.isEnumType()) {
     prop.write(obj, dynamic_cast<QComboBox *>(editor)->currentData());
   } else if (QMetaType::Bool == prop.typeId()) {

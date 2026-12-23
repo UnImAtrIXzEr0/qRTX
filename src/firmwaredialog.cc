@@ -10,6 +10,7 @@
 #include "opengd77_interface.hh"
 #include "settings.hh"
 #include "batterygate.hh"
+#include <atomic>
 #include <memory>
 #include <QVBoxLayout>
 #include <QHBoxLayout>
@@ -236,18 +237,23 @@ FirmwareDialog::backupFirmware(bool beforeUpdate) {
   }
 
   QByteArray image; uint32_t address = 0; QString ident;
-  ErrorStack err;
+  ErrorStack err; std::atomic<bool> cancelled(false);
   bool ok = runJob(this, tr("Backing up the firmware from the radio..."),
                    [&](const JobProgress &progress) {
     OpenRTXXModemInterface dev(port, err);
     if (! dev.isOpen())
       return false;
+    dev.setReadCancelled([&cancelled]() { return cancelled.load(); });
     bool res = dev.readFirmware(image, address, ident, [&progress](int p) {
       progress(p, QString());
     }, err);
     dev.close();
     return res;
-  });
+  }, &cancelled);
+  if (cancelled) {
+    _cancelled = true;
+    return false;
+  }
   if (! ok) {
     QMessageBox::critical(this, tr("Firmware Backup Failed"),
                           tr("The firmware could not be read from the radio.\n\n%1").arg(err.format()));
@@ -290,9 +296,15 @@ FirmwareDialog::switchToBootloader() {
 
   // The radio restarts after every transfer (e.g. the firmware backup), wait until it is back.
   USBDeviceDescriptor port; QString ident;
+  std::atomic<bool> cancelled(false);
+  auto isCancelled = [&cancelled]() { return cancelled.load(); };
   bool found = runJob(this, tr("Looking for the radio..."), [&](const JobProgress &) {
-    return OpenRTXXModemInterface::waitForRadio(port, ident, 20000);
-  });
+    return OpenRTXXModemInterface::waitForRadio(port, ident, 20000, isCancelled);
+  }, &cancelled);
+  if (cancelled) {
+    _cancelled = true;
+    return false;
+  }
   if ((! found) || (! ident.split(' ', Qt::SkipEmptyParts).contains("BOOT")))
     return false;
 
@@ -308,6 +320,7 @@ FirmwareDialog::switchToBootloader() {
   QPushButton *manualButton = ask.addButton(tr("Use the Buttons"), QMessageBox::RejectRole);
   ask.addButton(QMessageBox::Cancel);
   ask.setDefaultButton(autoButton);
+  ask.setEscapeButton(QMessageBox::Cancel);
   ask.exec();
   if (ask.clickedButton() == manualButton)
     return false;
@@ -321,10 +334,13 @@ FirmwareDialog::switchToBootloader() {
     OpenRTXXModemInterface dev(port, err);
     if (! dev.isOpen())
       return false;
-    bool res = dev.requestBootloader(nullptr, err);
+    bool res = dev.requestBootloader(isCancelled, err);
     dev.close();
     return res;
-  });
+  }, &cancelled);
+  // The radio may have confirmed just before the user cancelled: then it is in bootloader mode.
+  _cancelled = (! ok) && cancelled;
+  _switchedToBootloader = ok;
   if (! ok) {
     QMessageBox::warning(this, tr("Bootloader Mode Not Started"),
                          tr("The radio did not switch to bootloader mode.\n\n%1").arg(err.format()));
@@ -340,7 +356,11 @@ FirmwareDialog::waitForDfu() {
   wait.setWindowModality(Qt::WindowModal);
   wait.setMinimumDuration(0);
   while (TyTFirmwareFlasher::detect().isEmpty()) {
-    if (wait.wasCanceled() || (timer.elapsed() > 60000))
+    if (wait.wasCanceled()) {
+      _cancelled = true;
+      return false;
+    }
+    if (timer.elapsed() > 60000)
       return false;
     QApplication::processEvents(QEventLoop::AllEvents, 200);
     QThread::msleep(300);
@@ -379,12 +399,14 @@ FirmwareDialog::onStartBootloader() {
              "over USB, or start bootloader mode with PTT and the button above it."));
     return;
   }
-  _cancelled = false;
+  _cancelled = _switchedToBootloader = false;
   if (switchToBootloader())
     QMessageBox::information(this, tr("Bootloader Mode"),
                              tr("The radio is in bootloader mode. Select a firmware and click "
                                 "'Write to Radio...'."));
-  else if (! _cancelled)
+  else if (_cancelled)
+    warnBootloaderMode();
+  else
     QMessageBox::information(
           this, tr("Bootloader Mode"),
           tr("The firmware on the radio cannot switch to bootloader mode by itself (it needs a "
@@ -398,6 +420,7 @@ FirmwareDialog::writeToRadio(int idx) {
   FirmwareLibrary::Entry entry = _library.entries().at(idx);
   if (FirmwareLibrary::Kind::Bootloader == entry.kind)
     return false;
+  _switchedToBootloader = false;
 
   QByteArray data; QString error;
   TyTFirmware fw; ErrorStack err;
@@ -476,7 +499,11 @@ FirmwareDialog::writeToRadio(int idx) {
             QMessageBox::Yes | QMessageBox::No, QMessageBox::No))
         return false;
     }
+    _cancelled = false;
     if (! backupFirmware(true)) {
+      // Cancelling the backup cancels the update.
+      if (_cancelled)
+        return false;
       if (QMessageBox::Yes != QMessageBox::warning(
             this, tr("No Backup of the Current Firmware"),
             tr("The firmware currently on the radio could not be saved. Without a backup you can "
@@ -493,8 +520,11 @@ FirmwareDialog::writeToRadio(int idx) {
   }
 
   // 2. Bootloader mode.
-  if (! waitForBootloader())
+  if (! waitForBootloader()) {
+    if (_cancelled)
+      warnBootloaderMode();
     return false;
+  }
 
   QList<USBDeviceDescriptor> found = TyTFirmwareFlasher::detect();
   if (found.isEmpty())
@@ -554,8 +584,11 @@ FirmwareDialog::writeToRadio(int idx) {
   QPushButton *write = confirm.addButton(tr("Write Firmware"), QMessageBox::AcceptRole);
   confirm.setDefaultButton(QMessageBox::Cancel);
   confirm.exec();
-  if (confirm.clickedButton() != write)
+  if (confirm.clickedButton() != write) {
+    flasher.close();
+    warnBootloaderMode();
     return false;
+  }
 
   // 5. Write.
   bool ok = runJob(this, tr("Writing firmware..."), [&](const JobProgress &progress) {
@@ -580,9 +613,10 @@ FirmwareDialog::writeToRadio(int idx) {
     Settings().setValue("firmware/firstBackupPending", true);
     if (waitForOpenRTX()) {
       QMessageBox::information(this, tr("Firmware Written"),
-                               tr("OpenRTX runs. qRTX now saves the complete memory of the radio "
-                                  "(16 MB, with the calibration and the data of the previous "
-                                  "firmware). Afterwards it offers to remove that old data."));
+                               tr("OpenRTX runs. Next comes the backup of the complete memory of "
+                                  "the radio (16 MB, with the calibration and the data of the "
+                                  "previous firmware); you start it in the next window. "
+                                  "Afterwards qRTX offers to remove that old data."));
     } else {
       QMessageBox::information(this, tr("Firmware Written"),
                                tr("The firmware was written. Switch the radio off and on again, "
@@ -598,6 +632,17 @@ FirmwareDialog::writeToRadio(int idx) {
                            tr("The firmware was written. Switch the radio off and on again.\n\n"
                               "If it works, mark it as working in the firmware library."));
   return true;
+}
+
+void
+FirmwareDialog::warnBootloaderMode() {
+  if (! _switchedToBootloader)
+    return;
+  QMessageBox::warning(this, tr("Radio in Bootloader Mode"),
+                       tr("No firmware was written. The radio is already in bootloader mode and "
+                          "stays there, also after switching it off and on, until a firmware is "
+                          "written. Write one from Maintenance > Firmware Library when you are "
+                          "ready."));
 }
 
 bool

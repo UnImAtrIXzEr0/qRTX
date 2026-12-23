@@ -749,6 +749,23 @@ OpenRTXXModemInterface::drain(int timeout) {
   readAll();
 }
 
+void
+OpenRTXXModemInterface::setReadCancelled(const std::function<bool()> &cancelled) {
+  _readCancelled = cancelled;
+}
+
+bool
+OpenRTXXModemInterface::abortReceive(const ErrorStack &err) {
+  if ((! _readCancelled) || (! _readCancelled()))
+    return false;
+  // Same end as a partial read: the radio stops sending and restarts.
+  writeAll(QByteArray(2, char(CAN)), err);
+  drain(500);
+  logInfo() << "Reading from the radio cancelled by the user.";
+  errMsg(err) << "Cancelled.";
+  return true;
+}
+
 
 bool
 OpenRTXXModemInterface::receive(QByteArray &image, qint64 size, bool exact,
@@ -764,6 +781,8 @@ OpenRTXXModemInterface::receive(QByteArray &image, qint64 size, bool exact,
                      "on the radio and press PTT.";
       return false;
     }
+    if (abortReceive(err))
+      return false;
     if (! writeAll(QByteArray(1, char(CRC)), err))
       return false;
     QElapsedTimer wait; wait.start();
@@ -797,6 +816,8 @@ OpenRTXXModemInterface::receive(QByteArray &image, qint64 size, bool exact,
     if (! readExact(block.data(), blockSize, PACKET_TIMEOUT, err))
       return false;
     if (! readExact(crc, 2, PACKET_TIMEOUT, err))
+      return false;
+    if (abortReceive(err))
       return false;
 
     uint16_t crcValue = (uint16_t(uint8_t(crc[0])) << 8) | uint8_t(crc[1]);

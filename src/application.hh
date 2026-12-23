@@ -117,7 +117,8 @@ protected:
   MainWindow *_mainWindow;
   /** Prominent progress of the running codeplug transfer, if any. */
   QPointer<class RadioTransferDialog> _transferDialog;
-  void showTransferDialog(const QString &title, Radio *radio);
+  /** @c reading: the transfer only reads from the radio, the user may cancel it. */
+  void showTransferDialog(const QString &title, Radio *radio, bool reading);
   void closeTransferDialog();
   QTranslator *_translator;
 

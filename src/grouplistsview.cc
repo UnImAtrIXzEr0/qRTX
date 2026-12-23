@@ -52,11 +52,11 @@ GroupListsView::onRemRxGroup() {
   int rowcount = rows.second-rows.first+1;
   if (rows.first == rows.second) {
     QString name = _config->rxGroupLists()->list(rows.first)->name();
-    if (QMessageBox::No == QMessageBox::question(
+    if (QMessageBox::Yes != QMessageBox::question(
           nullptr, tr("Delete RX group list?"), tr("Delete RX group list %1?").arg(name)))
       return;
   } else {
-    if (QMessageBox::No == QMessageBox::question(
+    if (QMessageBox::Yes != QMessageBox::question(
           nullptr, tr("Delete RX group list?"), tr("Delete %1 RX group lists?").arg(rowcount)))
       return;
   }

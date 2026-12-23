@@ -67,11 +67,11 @@ RadioIDListView::onDeleteID() {
   int numrows = rows.second-rows.first+1;
   if (rows.first == rows.second) {
     QString name = _config->radioIDs()->get(rows.first)->as<RadioID>()->name();
-    if (QMessageBox::No == QMessageBox::question(
+    if (QMessageBox::Yes != QMessageBox::question(
           nullptr, tr("Delete radio ID?"), tr("Delete radio ID %1?").arg(name)))
       return;
   } else {
-    if (QMessageBox::No == QMessageBox::question(
+    if (QMessageBox::Yes != QMessageBox::question(
           nullptr, tr("Delete scan lists?"), tr("Delete %1 scan lists?").arg(numrows)))
       return;
   }

@@ -54,9 +54,9 @@ FirmwareDownloadDialog::FirmwareDownloadDialog(const QString &platform, QWidget 
   _repository = new QLineEdit(settings.value(RepositoryKey, DefaultRepository).toString());
   _repository->setPlaceholderText(DefaultRepository);
   _repository->setToolTip(tr("GitHub repository holding the releases, as owner/name."));
-  auto refreshButton = new QPushButton(tr("Refresh"));
+  _refreshButton = new QPushButton(tr("Refresh"));
   repoRow->addWidget(_repository, 1);
-  repoRow->addWidget(refreshButton);
+  repoRow->addWidget(_refreshButton);
   form->addRow(tr("Repository:"), repoRow);
 
   _showTest = new QCheckBox(tr("Show test builds"));
@@ -92,7 +92,7 @@ FirmwareDownloadDialog::FirmwareDownloadDialog(const QString &platform, QWidget 
 
   connect(box, &QDialogButtonBox::rejected, this, &QDialog::reject);
   connect(_downloadButton, &QPushButton::clicked, this, &FirmwareDownloadDialog::download);
-  connect(refreshButton, &QPushButton::clicked, this, &FirmwareDownloadDialog::refresh);
+  connect(_refreshButton, &QPushButton::clicked, this, &FirmwareDownloadDialog::refresh);
   connect(_repository, &QLineEdit::returnPressed, this, &FirmwareDownloadDialog::refresh);
   connect(_showTest, &QCheckBox::toggled, this, &FirmwareDownloadDialog::refresh);
   connect(_radio, &QComboBox::currentIndexChanged, this, &FirmwareDownloadDialog::refresh);
@@ -127,12 +127,25 @@ FirmwareDownloadDialog::fetch(const QUrl &url, QByteArray &data, QString &error,
     request.setRawHeader("Accept", "application/vnd.github+json");
   request.setTransferTimeout(TimeoutMs);
 
-  QApplication::setOverrideCursor(Qt::WaitCursor);
+  if (_rejected)
+    return false;
+  // Everything but Cancel is disabled, so that no second request starts meanwhile.
+  QList<QWidget *> disabled;
+  foreach (QWidget *w, QList<QWidget *>({_repository, _refreshButton, _showTest, _radio, _release,
+                                         _downloadButton}))
+    if (w->isEnabled()) {
+      w->setEnabled(false);
+      disabled.append(w);
+    }
+  setCursor(Qt::BusyCursor);
   QNetworkReply *reply = _network.get(request);
+  _reply = reply;
   QEventLoop loop;
   connect(reply, &QNetworkReply::finished, &loop, &QEventLoop::quit);
-  loop.exec(QEventLoop::ExcludeUserInputEvents);
-  QApplication::restoreOverrideCursor();
+  loop.exec();
+  unsetCursor();
+  foreach (QWidget *w, disabled)
+    w->setEnabled(true);
 
   int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
   data = reply->readAll();
@@ -147,7 +160,15 @@ FirmwareDownloadDialog::fetch(const QUrl &url, QByteArray &data, QString &error,
       error = reply->errorString();
   }
   reply->deleteLater();
-  return ok;
+  return ok && (! _rejected);
+}
+
+void
+FirmwareDownloadDialog::reject() {
+  _rejected = true;
+  if (_reply)
+    _reply->abort();
+  QDialog::reject();
 }
 
 void
@@ -177,6 +198,8 @@ FirmwareDownloadDialog::refresh() {
   QString api = qEnvironmentVariable("QRTX_RELEASES_API", "https://api.github.com");
   if (! fetch(QUrl(QString("%1/repos/%2/releases?per_page=50").arg(api, repo)),
               data, error, true)) {
+    if (_rejected)
+      return;
     _details->setText(tr("Cannot load the releases of %1: %2").arg(repo.toHtmlEscaped(),
                                                                     error.toHtmlEscaped()));
     return;
@@ -271,6 +294,8 @@ FirmwareDownloadDialog::download() {
 
   QByteArray image, sums, info; QString error;
   if (! fetch(assetUrl(rel, asset), image, error, false)) {
+    if (_rejected)
+      return;
     QMessageBox::critical(this, tr("Download Failed"), error);
     return;
   }
@@ -278,6 +303,8 @@ FirmwareDownloadDialog::download() {
   // The checksum file is required: an image that cannot be checked is not stored.
   QUrl sumsUrl = assetUrl(rel, "SHA256SUMS");
   if (sumsUrl.isEmpty() || (! fetch(sumsUrl, sums, error, false))) {
+    if (_rejected)
+      return;
     QMessageBox::critical(this, tr("Download Failed"),
                           tr("Release %1 has no usable SHA256SUMS, the download cannot be checked.").arg(tag));
     return;
@@ -304,6 +331,8 @@ FirmwareDownloadDialog::download() {
     if (! commit.isEmpty())
       _origin += QString(" (%1@%2)").arg(obj.value("source").toString(), commit.left(12));
   }
+  if (_rejected)
+    return;
 
   _firmware = image;
   if ("DM-1701" == _radio->currentData().toString())

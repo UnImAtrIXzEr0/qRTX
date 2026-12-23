@@ -4,6 +4,8 @@
 #include <QDialog>
 #include <QJsonArray>
 #include <QNetworkAccessManager>
+#include <QNetworkReply>
+#include <QPointer>
 
 class QComboBox;
 class QLineEdit;
@@ -37,13 +39,18 @@ public:
   /** Origin for the library entry (release URL and source commit). */
   const QString &origin() const;
 
+public slots:
+  /** Cancel, Esc and closing the window also stop a running download. */
+  void reject() override;
+
 protected slots:
   void refresh();
   void onReleaseChanged();
   void download();
 
 protected:
-  /** Fetches a URL, waiting with a busy cursor. Returns false and sets error on failure. */
+  /** Fetches a URL, waiting with a busy cursor. Returns false and sets error on failure.
+   * Meanwhile only Cancel can be used. */
   bool fetch(const QUrl &url, QByteArray &data, QString &error, bool api);
   /** The selected release object or an empty object. */
   QJsonObject selectedRelease() const;
@@ -60,7 +67,12 @@ protected:
   QComboBox *_radio;
   QComboBox *_release;
   QLabel *_details;
+  QPushButton *_refreshButton;
   QPushButton *_downloadButton;
+  /** The running request, if any. */
+  QPointer<QNetworkReply> _reply;
+  /** The user cancelled: whatever is still running must not accept the dialog. */
+  bool _rejected = false;
   QByteArray _firmware;
   QString _name, _origin;
 };

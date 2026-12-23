@@ -57,7 +57,10 @@ protected:
   /** Switches a radio running OpenRTX to bootloader mode over USB, if its firmware can. Returns
    * false if not possible or refused; sets _cancelled if the user cancelled. */
   bool switchToBootloader();
-  /** Waits up to 60 s for a radio in bootloader mode. */
+  /** After a cancelled update: tells the user that the radio stays in bootloader mode, if qRTX
+   * switched it there. */
+  void warnBootloaderMode();
+  /** Waits up to 60 s for a radio in bootloader mode; sets _cancelled if the user cancelled. */
   bool waitForDfu();
   /** Another firmware runs (or none was found): its program cannot be read. Asks for the original
    * firmware file or an explicit "continue without". Returns false to stop. */
@@ -69,6 +72,8 @@ protected:
   FirmwareLibrary _library;
   QTreeWidget *_list;
   bool _cancelled = false;
+  /** The radio was switched to bootloader mode by qRTX: its firmware no longer starts. */
+  bool _switchedToBootloader = false;
   bool _firstBackupWanted = false;
   /** The radio ran OpenRTX a moment ago (e.g. before the firmware backup, after which it
    * restarts): wait for it instead of giving up when its port is gone for a moment. */

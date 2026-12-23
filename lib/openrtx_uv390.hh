@@ -61,6 +61,8 @@ public:
    * (may be empty), then the flash image. Returns the file name or an empty string on error. */
   static QString saveDeviceBackup(const QByteArray &secRegs, const QByteArray &flash);
 
+  bool canCancelDownload() const override;
+
 public slots:
   bool startDownload(const TransferFlags &flags, const ErrorStack &err=ErrorStack()) override;
   bool startUpload(Config *config, const Codeplug::Flags &flags = Codeplug::Flags(),
@@ -72,6 +74,8 @@ public slots:
 
 protected:
   void run() override;
+  /** Closes the connection, if there is one. */
+  void closeDevice();
   /** Reads the flash, saves a backup and decodes the codeplug. */
   bool download();
   /** Encodes and writes the codeplug. */

@@ -209,11 +209,11 @@ ChannelListView::onRemChannel() {
   int rowcount = rows.second-rows.first+1;
   if (rows.first == rows.second) {
     QString name = _config->channelList()->channel(rows.first)->name();
-    if (QMessageBox::No == QMessageBox::question(
+    if (QMessageBox::Yes != QMessageBox::question(
           nullptr, tr("Delete channel?"), tr("Delete channel %1?").arg(name)))
       return;
   } else {
-    if (QMessageBox::No == QMessageBox::question(
+    if (QMessageBox::Yes != QMessageBox::question(
           nullptr, tr("Delete channel?"), tr("Delete %1 channels?").arg(rowcount)))
       return;
   }
