@@ -32,7 +32,7 @@
 #include "testreportdialog.hh"
 #include "livevaluesdialog.hh"
 #include "lastheardview.hh"
-#include "smsdialog.hh"
+#include "m17chatview.hh"
 #include "usbaccess.hh"
 #include "shortcuts.hh"
 #include "logwindow.hh"
@@ -170,12 +170,9 @@ MainWindow::MainWindow(Config *config, QWidget *parent)
     LastHeardDialog dialog(this);
     dialog.exec();
   });
-  _smsAction = new QAction(tr("M17 Messages..."), this);
+  _smsAction = new QAction(tr("M17 Messages"), this);
   _smsAction->setToolTip(tr("Read the messages on the radio, send M17 text messages through it and follow their state."));
-  connect(_smsAction, &QAction::triggered, this, [this]() {
-    SmsDialog dialog(_config, this);
-    dialog.exec();
-  });
+  connect(_smsAction, &QAction::triggered, this, [this]() { _nav->setCurrentItem(_chatItem); });
   // Radio menu, in the order of the navigation: codeplug transfer, activity, maintenance, setup.
   // Verify is part of Write to Radio and the radio card in the navigation shows the connected
   // radio, so neither has an entry of its own.
@@ -277,9 +274,19 @@ MainWindow::MainWindow(Config *config, QWidget *parent)
   auto templatesPage = new PageFrame(tr("Message Templates"),
       tr("Texts to pick on the radio when writing an M17 message."), templatesView);
   templatesPage->addHeaderWidget(templatesView->addButton());
+  _chat = new M17ChatView(config);
+  auto chatPage = new PageFrame(tr("M17 Messages"),
+      tr("Text messages received and sent by the radio. This computer keeps the history."), _chat);
+  {
+    auto start = new QPushButton(qrtxIcon("message", Qt::white), tr("New Message..."));
+    start->setObjectName("primary");
+    chatPage->addHeaderWidget(start);
+    connect(start, &QPushButton::clicked, _chat, &M17ChatView::newMessage);
+    connect(_chat, &M17ChatView::unreadChanged, this, &MainWindow::updateUnread);
+  }
   auto stationPage = new PageFrame(tr("Activity"),
-      tr("M17 messages, the stations the radio heard and its live values. Each opens a window "
-         "that talks to the connected radio."), createStationView());
+      tr("The stations the radio heard and its live values. Each opens a window that talks to the "
+         "connected radio."), createStationView());
   auto toolsPage = new PageFrame(tr("Maintenance"),
       tr("Firmware, backups and clean-up of a radio running OpenRTX."), createToolsView());
 
@@ -320,6 +327,8 @@ MainWindow::MainWindow(Config *config, QWidget *parent)
   };
   section(tr("Radio"));
   page(tr("Device Settings"), "device", devicePage);
+  _chatItem = page(tr("M17 Messages"), "message", chatPage);
+  updateUnread();
   page(tr("Activity"), "station", stationPage);
   section(tr("Memory"));
   _channelItem = page(tr("Channels"), "channels", _channelPage);
@@ -433,10 +442,20 @@ MainWindow::updateCounts() {
 }
 
 void
+MainWindow::updateUnread() {
+  const int unread = _chat->unread();
+  _chatItem->setText(0, unread ? tr("M17 Messages (%1)").arg(unread) : tr("M17 Messages"));
+  QFont f = _chatItem->font(0);
+  f.setBold(unread > 0);
+  _chatItem->setFont(0, f);
+}
+
+void
 MainWindow::updateRadioStatus() {
   QList<USBDeviceDescriptor> ports = OpenRTXXModemInterface::detect();
   if (ports.isEmpty()) {
     _probed = false; _probedPort.clear(); _probedIdent.clear();
+    _chat->setRadio(QString(), QString());
     ui->actionDownload->setEnabled(true);
     ui->actionUpload->setEnabled(true);
     _radioStatus->setText(tr("<span style='color:#6b7783'>&#9679;</span>&nbsp; Not connected"));
@@ -452,6 +471,10 @@ MainWindow::updateRadioStatus() {
     names.append(p.device().toString());
   std::sort(names.begin(), names.end());
   QString port = names.join(",");
+  // The message page asks the radio all the time: stop it if the devices changed, else the port
+  // never counts as idle and the new ones are not asked.
+  if (port != _probedPort)
+    _chat->setRadio(QString(), QString());
   // A port that did not answer (radio still starting, menu open) is asked again every 10 s.
   bool retry = _probed && _probedIdent.isEmpty()
       && (QDateTime::currentMSecsSinceEpoch() - _probedAt > 10000);
@@ -459,6 +482,7 @@ MainWindow::updateRadioStatus() {
       && (! OpenRTXXModemInterface::recentlyBusy(8000))) {
     USBDeviceDescriptor found;
     OpenRTXXModemInterface::findRadio(found, _probedIdent);
+    _radioPort = found.device().toString();
     _probedPort = port;
     _probedAt = QDateTime::currentMSecsSinceEpoch();
     _probed = true;
@@ -473,6 +497,10 @@ MainWindow::updateRadioStatus() {
   // answer is not locked: Read and Write ask again and say what is wrong.
   bool ok = (OpenRTXXModemInterface::Compatibility::Supported == compat)
       || (OpenRTXXModemInterface::Compatibility::NoAnswer == compat);
+  if ((OpenRTXXModemInterface::Compatibility::Supported == compat) && (port == _probedPort))
+    _chat->setRadio(_radioPort, _probedIdent);
+  else
+    _chat->setRadio(QString(), QString());
   ui->actionDownload->setEnabled(ok);
   ui->actionUpload->setEnabled(ok);
   _radioStatus->setToolTip(OpenRTXXModemInterface::compatibilityText(compat, _probedIdent));
@@ -530,9 +558,6 @@ createCardGrid(const QList<ToolCard> &tools) {
 QWidget *
 MainWindow::createStationView() {
   return createCardGrid({
-    { _smsAction, "message", tr("M17 Messages"),
-      tr("Read the messages on the radio, send M17 text messages through it and follow "
-         "their state.") },
     { _lastHeardAction, "reflectors", tr("M17 Last Heard"),
       tr("The M17 stations the radio received: time, duration, signal and destination. Save "
          "the list as CSV or clear it.") },

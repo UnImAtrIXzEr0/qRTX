@@ -177,3 +177,7 @@ add_test(NAME SettingsProfile COMMAND settingsprofile_test)
 qt_add_executable(openrtx_sms_test openrtx_sms_test.cc openrtx_sms_test.hh)
 target_link_libraries(openrtx_sms_test PRIVATE Qt6::Core Qt6::SerialPort Qt6::Test libdmrconf ${ADDITIONAL_LIBS})
 add_test(NAME OpenRTXSms COMMAND openrtx_sms_test)
+
+qt_add_executable(openrtx_chat_test openrtx_chat_test.cc openrtx_chat_test.hh)
+target_link_libraries(openrtx_chat_test PRIVATE Qt6::Core Qt6::SerialPort Qt6::Test libdmrconf ${ADDITIONAL_LIBS})
+add_test(NAME OpenRTXChat COMMAND openrtx_chat_test)

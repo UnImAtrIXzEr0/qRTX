@@ -197,6 +197,21 @@ public:
    * milliseconds (a job may be about to reopen it). Used to keep status polls off the port. */
   static bool recentlyBusy(int ms=10000);
 
+  /** Held by a worker thread that polls the radio while the user may start something else.
+   *
+   * Any connection opened by another thread waits until the poll has ended, and @c giveWay tells
+   * the poll to end soon. So a poll never makes Read, Write or a dialog fail with a busy port. */
+  class BackgroundAccess
+  {
+  public:
+    BackgroundAccess();
+    ~BackgroundAccess();
+    BackgroundAccess(const BackgroundAccess &) = delete;
+    BackgroundAccess &operator=(const BackgroundAccess &) = delete;
+    /** True if the radio is in use or wanted elsewhere. @c own: connections the poll has open. */
+    bool giveWay(int own) const;
+  };
+
   /** Closes the port. */
   void close() override;
   ~OpenRTXXModemInterface();

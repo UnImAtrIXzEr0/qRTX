@@ -236,6 +236,12 @@ QPushButton#primary:hover, QDialogButtonBox QPushButton:default:hover {
   background: #de2a31;
 }
 
+QPushButton#primary:disabled {
+  background: #e4e9ee;
+  border-color: #d7dde3;
+  color: #8a96a3;
+}
+
 /* Segmented filter (e.g. All / Reflectors / Stations) */
 QPushButton#segment {
   border-radius: 0px;
@@ -455,4 +461,29 @@ QLabel#transferWarning {
   padding: 10px 12px;
   color: #7a4a00;
   font-weight: 600;
+}
+
+/* M17 messages. The conversations and bubbles are painted by delegates. */
+QListWidget#conversations::item, QListWidget#messages::item {
+  padding: 0px;
+  border: none;
+}
+QListWidget#messages {
+  background: #f6f8fa;
+}
+QPlainTextEdit#chatInput {
+  background: white;
+  border: 1px solid #c9d1d9;
+  border-radius: 8px;
+  padding: 4px;
+}
+QPlainTextEdit#chatInput:focus {
+  border: 1px solid #c8161d;
+}
+QLabel#chatNotice {
+  background: #fff4e5;
+  border: 1px solid #f0c27a;
+  border-radius: 6px;
+  padding: 7px 10px;
+  color: #7a4a00;
 }
