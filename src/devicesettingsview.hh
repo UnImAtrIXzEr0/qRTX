@@ -73,13 +73,15 @@ protected:
   QCheckBox *_standbyLed;
   QFormLayout *_displayForm;
   bool _hasStandbyLed = false;
+  /** The radio reported the GPS settings: firmware without a GPS receiver leaves them out. */
+  bool _hasGps = false;
   /** Settings > Audio of newer firmware (Microphone, Speaker). Each row is shown only once the
    * radio reported its key, keyed as the firmware names them. */
   QMap<QString, QWidget *> _audio;
   QMap<QString, QFormLayout *> _audioForm;
   /** Keys of _audio the radio (or the last session) reported. */
   QStringList _audioPresent;
-  class Card *_micCard, *_spkCard;
+  class Card *_micCard, *_spkCard, *_gpsCard;
   QFormLayout *_m17Form, *_radioForm;
   /** Filter M17 in the Microphone card; mirrors _micFilter, which newer firmware moved there. */
   QCheckBox *_micFilterAudio;
