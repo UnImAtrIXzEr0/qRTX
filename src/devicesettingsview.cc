@@ -172,6 +172,8 @@ DeviceSettingsView::DeviceSettingsView(QWidget *parent)
   gps->form()->addRow(tr("GPS Enabled"), _gps);
   gps->form()->addRow(tr("GPS Set Time"), hint(_gpsTime, tr("Set the clock of the radio from GPS.")));
 
+  _gpsCard = gps;
+
   // Time & Date
   auto time = new Card(tr("Time & Date"));
   _timeZoneBox = new QComboBox();
@@ -355,7 +357,7 @@ DeviceSettingsView::DeviceSettingsView(QWidget *parent)
   // Defaults of the firmware, then the last values.
   QMap<QString, QString> values = {
     {"callsign", ""}, {"locator", ""}, {"brightness", "100"}, {"standby", "0"}, {"timer", "6"},
-    {"battery_icon", "0"}, {"timezone", "0"}, {"gps", "0"}, {"gps_time", "0"}, {"voice", "0"},
+    {"battery_icon", "0"}, {"timezone", "0"}, {"voice", "0"},
     {"phonetic", "0"}, {"macro_latch", "1"}, {"auto_shift", "0"}, {"step", "0"},
     {"tx_timeout", "0"}, {"m17_can_rx", "0"}, {"m17_mic_gain", "0"}, {"m17_mic_filter", "0"},
     {"m17_send_loc", "0"}, {"meta_text", ""} };
@@ -408,8 +410,10 @@ DeviceSettingsView::values() const {
   v["voice"] = comboValue(_voice);
   v["phonetic"] = _phonetic->isChecked() ? "1" : "0";
   v["macro_latch"] = _macroLatch->isChecked() ? "1" : "0";
-  v["gps"] = _gps->isChecked() ? "1" : "0";
-  v["gps_time"] = _gpsTime->isChecked() ? "1" : "0";
+  if (_hasGps) {
+    v["gps"] = _gps->isChecked() ? "1" : "0";
+    v["gps_time"] = _gpsTime->isChecked() ? "1" : "0";
+  }
   if (_hasStandbyLed)
     v["standby_led"] = _standbyLed->isChecked() ? "1" : "0";
   foreach (QString key, _audioPresent) {
@@ -452,6 +456,9 @@ DeviceSettingsView::setValues(const QMap<QString, QString> &values) {
   _macroLatch->setChecked("1" == values.value("macro_latch", "1"));
   _gps->setChecked("1" == values.value("gps"));
   _gpsTime->setChecked("1" == values.value("gps_time"));
+  // Not reported by a radio without a GPS receiver (e.g. the DM-1701): hide the card.
+  _hasGps = values.contains("gps");
+  _gpsCard->setVisible(_hasGps);
   // Newer firmware only; read from a radio without it, the setting disappears again.
   _hasStandbyLed = values.contains("standby_led");
   _standbyLed->setChecked("0" != values.value("standby_led", "1"));
@@ -498,6 +505,10 @@ DeviceSettingsView::store() const {
     settings.setValue(it.key(), it.value());
   if (! _hasStandbyLed)
     settings.remove("standby_led");
+  if (! _hasGps) {
+    settings.remove("gps");
+    settings.remove("gps_time");
+  }
   foreach (QString key, audioKeys())
     if (! _audioPresent.contains(key))
       settings.remove(key);
