@@ -22,7 +22,7 @@ with qRTX [here](https://github.com/UnImAtrIXzEr0/qRTX/issues), not to the qdmr 
 | Radio | Firmware | Status |
 | --- | --- | --- |
 | TYT MD-UV380 / MD-UV390, Retevis RT3S (MD-UV3x0) | OpenRTX, DB2OE edition | supported, tested on hardware |
-| Baofeng DM-1701 / Retevis RT84 | OpenRTX, DB2OE edition | **untested**: support is new, a first hardware test is under way |
+| Baofeng DM-1701 / Retevis RT84 | OpenRTX, DB2OE edition | **experimental**: qRTX has no recorded test with this radio; the firmware had a first test by one tester |
 
 qRTX and the firmware changes are developed mainly on the MD-UV3x0. The firmware is also built for
 other radios, see the
@@ -35,16 +35,57 @@ qdmr for them.
 
 ## Features
 
+As of 1.0.0-beta.2. Entries marked 🔧 are checked with a local build, automatic tests or a
+simulated radio, but have no recorded test with a real radio yet. The others were used on one RT3S
+with qRTX on Linux. On Windows, finding the radio and setting up the driver are not confirmed yet.
+
+**Codeplug**
+
 - Read and write the codeplug over USB in the native OpenRTX format (RTXC): FM and M17 channels,
-  memory banks, M17 reflectors and stations, message templates. The radio starts the transfer
-  itself, no menu on the radio needed.
-- Device settings (callsign, display, M17 options and more) and the radio's Device Memory.
-- Full device backup (complete SPI flash with calibration data) before the first write.
-- Firmware update through the TYT bootloader, backup of the running firmware, a firmware
-  library, and download of new firmware from the releases repository (checked against
-  `SHA256SUMS`, no GitHub login).
+  memory banks, message templates. The radio starts the transfer itself, no menu on the radio
+  needed.
+- M17 reflectors and stations as destinations, with a searchable directory of reflectors.
+- *Device Memory*: the channels saved on the radio, to edit or to move into the codeplug.
+- Checks the codeplug before writing. Transmit frequencies outside 136-174 and 400-480 MHz are
+  refused. 🔧
+
+**Settings of the radio**
+
+- Device settings read and written directly: callsign, display, radio, M17, microphone and speaker.
+- Frequency trim of the reference oscillator. 🔧
+- Settings profiles: save to a file and load again. 🔧
+- Rarely needed settings (M17 modem, transmit equalizer, receive trim) stay hidden until you press
+  Ctrl+Shift+M on the *Device Settings* page. 🔧
+
+**M17 messages and activity**
+
+- M17 messages as a chat with one conversation per station, sending, and a history on the
+  computer. 🔧
+- M17 Last Heard log of the radio: read, save as CSV, clear. 🔧
+- Live values of the radio (level, battery, bit errors and more), optionally logged as CSV. 🔧
+
+**Firmware and backup**
+
+- Firmware update through the TYT bootloader, without a key combination when the radio already runs
+  this firmware. The running firmware is saved first.
+- Firmware library with download from the releases repository, checked against `SHA256SUMS`, no
+  GitHub login.
+- Full device backup (complete SPI flash with calibration data), with a configurable folder.
 - Clean-up of codeplug leftovers of the vendor firmware.
-- Sets up USB access itself (udev rules on Linux, WinUSB driver for the bootloader on Windows).
+- Battery check before flashing, full backup and clean-up. 🔧
+
+**Program**
+
+- Sets up USB access itself (udev rules on Linux, WinUSB driver for the bootloader on Windows). 🔧
+- Finds the radio by asking it, also when other devices use the same USB ID. 🔧
+- Creates shortcuts at the first start, updates itself, shows a live log and writes a test report
+  for bug reports. 🔧
+
+### Fixed in 1.0.0-beta.2
+
+- Closing the notice of the full device backup with X started the backup anyway. Closing a window
+  now cancels, and long reads have a *Cancel* button. 🔧
+- Warnings before writing were ignored by default. They are now always shown. 🔧
 
 ## Screenshots
 
@@ -86,8 +127,10 @@ up. Demo of the firmware itself: see
 qRTX and the firmware are separate projects that belong together. Their ready-to-run packages are
 published in one shared releases repository,
 [UnImAtrIXzEr0/openrtx-releases](https://github.com/UnImAtrIXzEr0/openrtx-releases/releases):
-qRTX as pre-releases named `qrtx-test-<date>-<commit>` (Linux AppImage, Windows zip), built
-automatically from `main` of this repository and not tested on a radio before publishing.
+the current beta is
+[1.0.0-beta.2](https://github.com/UnImAtrIXzEr0/openrtx-releases/releases/tag/v1.0.0-beta.2), with
+qRTX and the firmware in one release. Automatic builds of `main` are published as pre-releases
+named `qrtx-test-<date>-<commit>` and are not tested on a radio.
 
 qRTX guides (in this repository):
 
