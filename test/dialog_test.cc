@@ -4,15 +4,19 @@
 #include "jobrunner.hh"
 #include "firmwaredownload.hh"
 #include "flageditdialog.hh"
+#include "frequencytrimdialog.hh"
 #include "radiotransferdialog.hh"
 #include "openrtx_uv390.hh"
+#include "usbserial.hh"
 #include <QTest>
 #include <QApplication>
 #include <QAbstractButton>
 #include <QCheckBox>
 #include <QDialogButtonBox>
 #include <QDir>
+#include <QDoubleSpinBox>
 #include <QElapsedTimer>
+#include <QLabel>
 #include <QListWidget>
 #include <QMetaEnum>
 #include <QPointer>
@@ -20,6 +24,7 @@
 #include <QPushButton>
 #include <QSettings>
 #include <QSignalSpy>
+#include <QSpinBox>
 #include <QTcpServer>
 #include <QTemporaryDir>
 #include <QThread>
@@ -233,6 +238,10 @@ public:
   QString port;
   std::atomic<bool> stop{false}, cancelled{false};
   std::atomic<int> blocks{0};
+  /** Answer to ORTX-GET, set before start(). */
+  QByteArray settings;
+  /** Arguments of ORTX-SET, read after stopping the radio. */
+  QList<QByteArray> written;
 
 protected:
   int get(int timeout=100) {
@@ -257,6 +266,12 @@ protected:
         line = line.trimmed();
         if ("ORTX?" == line)
           put("OpenRTX MD-UV3x0 test ORTXSEG1 WL RTXC FULL\r\n");
+        else if ("ORTX-GET" == line)
+          put(settings + "END\r\n");
+        else if (line.startsWith("ORTX-SET ")) {
+          written.append(line.mid(9));
+          put("OK\r\n");
+        }
         else if (line.startsWith("ORTX-READ")) {
           put("OK READ\r\n");
           send();
@@ -343,6 +358,114 @@ DialogTest::testWriteNotCancellable() {
   QVERIFY(! radio.downloadCancelled());
   dialog.finish();
   QVERIFY(! dialog.isVisible());
+}
+
+void
+DialogTest::testFrequencyTrim() {
+  const double step = FrequencyTrimDialog::ppbPerStep("MD-UV3x0");
+  QCOMPARE(FrequencyTrimDialog::ppbPerStep("MD-3x0"), 0.0);
+  // 890 Hz too low at 435 MHz: 21 steps up, and on top of a stored value
+  QCOMPARE(FrequencyTrimDialog::newTrim(0, 435e6, 434999110, step), 21);
+  QCOMPARE(FrequencyTrimDialog::newTrim(5, 435e6, 434999110, step), 26);
+  QCOMPARE(FrequencyTrimDialog::newTrim(0, 435e6, 435000890, step), -21);
+  // The same error in Hz is three times as many ppm on 2 m
+  QCOMPARE(FrequencyTrimDialog::newTrim(0, 145e6, 144999860, step), 10);
+  QCOMPARE(FrequencyTrimDialog::newTrim(7, 435e6, 435e6, step), 7);
+  // Never beyond the range of the firmware
+  QCOMPARE(FrequencyTrimDialog::newTrim(0, 435e6, 434e6, step), 383);
+  QCOMPARE(FrequencyTrimDialog::newTrim(0, 435e6, 436e6, step), -383);
+}
+
+void
+DialogTest::testFrequencyTrimDialog_data() {
+  rejectRows();
+}
+
+void
+DialogTest::testFrequencyTrimDialog() {
+  QFETCH(How, how);
+  FrequencyTrimDialog dialog("Radio", 5, 96.6);
+  dialog.show();
+  QPushButton *write = nullptr;
+  foreach (QPushButton *b, dialog.findChildren<QPushButton *>())
+    if ("Write to Radio" == b->text().remove('&'))
+      write = b;
+  QVERIFY(write);
+  auto nominal = dialog.findChild<QDoubleSpinBox *>("nominal");
+  auto measured = dialog.findChild<QDoubleSpinBox *>("measured");
+  auto reset = dialog.findChild<QPushButton *>("reset");
+
+  // Starts with the stored value: nothing to write
+  QCOMPARE(dialog.trim(), 5);
+  QVERIFY(! write->isEnabled());
+  measured->setValue(434.999110);
+  QCOMPARE(dialog.trim(), 26);
+  QVERIFY(write->isEnabled());
+  // Enter ends the input, but does not write
+  QSignalSpy accepted(&dialog, &QDialog::accepted);
+  QTest::keyClick(measured, Qt::Key_Return);
+  QCOMPARE(accepted.count(), 0);
+  QVERIFY(dialog.isVisible());
+  // Another frequency drops the old measurement
+  nominal->setValue(145);
+  QCOMPARE(dialog.trim(), 5);
+  QVERIFY(! write->isEnabled());
+  reset->click();
+  QCOMPARE(dialog.trim(), 0);
+  QVERIFY(write->isEnabled());
+
+  leave(&dialog, how);
+  QCOMPARE(accepted.count(), 0);
+  dialog.show();
+  write->click();
+  QCOMPARE(accepted.count(), 1);
+}
+
+void
+DialogTest::testFrequencyTrimRadio() {
+#if defined(Q_OS_LINUX)
+  FakeRadio fake;
+  QVERIFY(! fake.port.isEmpty());
+  fake.settings = "brightness=80\r\nref_trim=-3\r\nrx_trim_vhf=0\r\nrx_trim_uhf=250\r\n";
+  fake.start();
+  USBSerial::Descriptor port(0x0483, 0x5740, fake.port);
+
+  // Polls for the dialog, which opens after the settings were read
+  auto operate = [](std::function<void(FrequencyTrimDialog *)> action) {
+    auto timer = new QTimer(qApp);
+    QObject::connect(timer, &QTimer::timeout, [timer, action]() {
+      auto dialog = qobject_cast<FrequencyTrimDialog *>(QApplication::activeModalWidget());
+      if (! dialog)
+        return;
+      timer->stop(); timer->deleteLater();
+      action(dialog);
+    });
+    timer->start(50);
+  };
+
+  int shown = 0;
+  operate([&shown](FrequencyTrimDialog *dialog) {
+    shown = dialog->trim();
+    QVERIFY(dialog->findChild<QLabel *>("rxTrim")->isVisible());
+    dialog->findChild<QDoubleSpinBox *>("measured")->setValue(434.999110);
+    leave(dialog, How::Cancel);
+  });
+  QVERIFY(FrequencyTrimDialog::run(port, "MD-UV3x0", nullptr).isEmpty());
+  QCOMPARE(shown, -3);
+
+  operate([](FrequencyTrimDialog *dialog) {
+    dialog->findChild<QDoubleSpinBox *>("measured")->setValue(434.999110);
+    foreach (QPushButton *b, dialog->findChildren<QPushButton *>())
+      if ("Write to Radio" == b->text().remove('&'))
+        b->click();
+  });
+  QVERIFY(! FrequencyTrimDialog::run(port, "MD-UV3x0", nullptr).isEmpty());
+  fake.stop = true;
+  QVERIFY(fake.wait(2000));
+  QCOMPARE(fake.written, QList<QByteArray>({"ref_trim=18"}));
+#else
+  QSKIP("Needs a pseudo terminal.");
+#endif
 }
 
 int

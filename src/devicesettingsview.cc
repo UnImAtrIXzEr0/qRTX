@@ -22,6 +22,7 @@
 #include <QFile>
 #include <QDateTime>
 #include "settingsprofile.hh"
+#include "frequencytrimdialog.hh"
 #include <QRegularExpressionValidator>
 #include <QShortcut>
 
@@ -279,26 +280,14 @@ DeviceSettingsView::DeviceSettingsView(QWidget *parent)
   _radioForm->setRowVisible(m17Dc, false);
   _audio["m17_dc"] = m17Dc;
   _audioForm["m17_dc"] = _radioForm;
-  // Reference oscillator correction (USB only): moves the 26 MHz reference on top of the factory
-  // calibration, for RX and TX in all modes. One step is about 0.0966 ppm (measured on an RT3S).
-  auto refTrim = new QSpinBox();
-  refTrim->setRange(-383, 383);
-  auto refTrimSuffix = [refTrim](int v) {
-    refTrim->setSuffix(QString::fromUtf8(" (\u2248 %1%2 Hz @ 435 MHz, %1%3 Hz @ 145 MHz)")
-                       .arg((v > 0) ? "+" : "").arg(qRound(v * 42.0)).arg(qRound(v * 14.06)));
-  };
-  refTrimSuffix(0);
-  connect(refTrim, QOverload<int>::of(&QSpinBox::valueChanged), refTrim, refTrimSuffix);
-  _radioForm->addRow(tr("Frequency Trim"), hint(refTrim,
-                     tr("Corrects the reference oscillator of the radio, for receiving and "
-                        "transmitting in all modes, on top of the factory calibration. One step "
-                        "is about 0.1 ppm (42 Hz at 435 MHz). Use it only when the measured "
-                        "frequency is off, e.g. after a hardware modification; 0 is no "
-                        "correction. Receiving takes the new value after the next transmission "
-                        "or channel change.")));
-  _radioForm->setRowVisible(refTrim, false);
-  _audio["ref_trim"] = refTrim;
-  _audioForm["ref_trim"] = _radioForm;
+  // Reference oscillator correction: belongs to one radio, so it has its own dialog and is
+  // neither a value of this page nor of the profiles.
+  auto refTrim = new QPushButton(tr("Correct..."));
+  _radioForm->addRow(tr("Frequency"), hint(refTrim,
+                     tr("Service: corrects the frequency of the connected radio for receiving and "
+                        "transmitting, on top of the factory calibration. Needs a measuring "
+                        "device.")));
+  connect(refTrim, &QPushButton::clicked, this, &DeviceSettingsView::correctFrequency);
   // CTCSS hold time and receive correction per band (USB only, MD-UV3x0).
   auto addSpin = [&](const QString &key, const QString &label, int from, int to, int step,
                      const QString &suffix, const QString &tip) {
@@ -516,7 +505,7 @@ DeviceSettingsView::store() const {
 }
 
 bool
-DeviceSettingsView::findRadio(USBDeviceDescriptor &port) {
+DeviceSettingsView::findRadio(USBDeviceDescriptor &port, QString *platform) {
   if (OpenRTXXModemInterface::detect().isEmpty()) {
     QMessageBox::information(this, tr("No Radio Found"),
                              tr("No radio running OpenRTX was found. Switch the radio on normally "
@@ -543,7 +532,19 @@ DeviceSettingsView::findRadio(USBDeviceDescriptor &port) {
                          .arg(ident.isEmpty() ? tr("no answer") : ident));
     return false;
   }
+  if (platform)
+    *platform = OpenRTXXModemInterface::platformOf(ident);
   return true;
+}
+
+void
+DeviceSettingsView::correctFrequency() {
+  USBDeviceDescriptor port; QString platform;
+  if (! findRadio(port, &platform))
+    return;
+  QString done = FrequencyTrimDialog::run(port, platform, this);
+  if (! done.isEmpty())
+    emit message(done);
 }
 
 void
@@ -749,7 +750,7 @@ DeviceSettingsView::shownKeys() {
     "voice", "phonetic", "macro_latch", "gps", "gps_time", "meta_text", "standby_led",
     "fm_mic_att_nfm", "fm_mic_att_fm", "m17_mic_db", "m17_tx_bass", "m17_tx_treble", "fm_preemph",
     "fm_compressor", "fm_comp_point", "fm_mic_agc", "fm_agc_level", "m17_rx_level", "m17_rx_bass",
-    "m17_rx_treble", "fm_deemph", "ctcss_tail", "m17_dc", "ref_trim", "ctcss_hold",
+    "m17_rx_treble", "fm_deemph", "ctcss_tail", "m17_dc", "ctcss_hold",
     "rx_trim_vhf", "rx_trim_uhf", "m17_chip", "m17_tx_eq" };
   return shown;
 }
@@ -759,7 +760,7 @@ DeviceSettingsView::audioKeys() {
   static const QStringList keys = {
     "fm_mic_att_nfm", "fm_mic_att_fm", "m17_mic_db", "m17_tx_bass", "m17_tx_treble", "fm_preemph",
     "fm_compressor", "fm_comp_point", "fm_mic_agc", "fm_agc_level", "m17_rx_level", "m17_rx_bass",
-    "m17_rx_treble", "fm_deemph", "ctcss_tail", "m17_dc", "ref_trim", "ctcss_hold",
+    "m17_rx_treble", "fm_deemph", "ctcss_tail", "m17_dc", "ctcss_hold",
     "rx_trim_vhf", "rx_trim_uhf", "m17_chip", "m17_tx_eq" };
   return keys;
 }

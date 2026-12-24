@@ -51,6 +51,9 @@ public slots:
   /** Loads a profile file into the page. Nothing is written to the radio: the user checks the
    * page and writes it with "Write to Radio" (which shows every change first). */
   void importProfile();
+  /** Service: corrects the reference oscillator of the connected radio, see
+   * @c FrequencyTrimDialog. */
+  void correctFrequency();
 
 signals:
   /** A status message for the status bar. */
@@ -60,8 +63,9 @@ protected:
   void store() const;
   /** Shows or hides the rows of @c hiddenKeys, kept between sessions. */
   void toggleHiddenRows();
-  /** Finds the radio, checks for the SET capability. Returns false with a message box if not. */
-  bool findRadio(class USBDeviceDescriptor &port);
+  /** Finds the radio, checks for the SET capability. Returns false with a message box if not.
+   * @c platform receives the platform name of the firmware. */
+  bool findRadio(class USBDeviceDescriptor &port, QString *platform=nullptr);
 
 protected:
   QLineEdit *_callsign, *_locator, *_metaText;

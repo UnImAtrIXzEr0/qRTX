@@ -32,6 +32,14 @@ private slots:
   void testBackupCancel();
   /** The window of a write has no Cancel button and ignores Esc and close. */
   void testWriteNotCancellable();
+  /** Frequency correction worked out from a measured carrier. */
+  void testFrequencyTrim();
+  /** Frequency correction dialog: only its Write button accepts. */
+  void testFrequencyTrimDialog_data();
+  void testFrequencyTrimDialog();
+  /** Frequency correction against a simulated radio: what is written, and that nothing is
+   * written on Cancel. */
+  void testFrequencyTrimRadio();
 };
 
 #endif // DIALOG_TEST_HH
