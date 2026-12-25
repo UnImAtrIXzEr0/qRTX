@@ -4332,10 +4332,6 @@ Der OpenRTX-Codeplug, die im Funkgerät gespeicherten Kanäle, die OpenRTX-Einst
         <translation>An %1 hat kein Funkgerät geantwortet. Prüfen Sie, ob es normal eingeschaltet ist (nicht im Bootloader-Modus, kein Menü offen) und kein anderes Programm den Anschluss benutzt, und versuchen Sie es erneut. Einzelheiten stehen unter Hilfe &gt; Protokoll.</translation>
     </message>
     <message>
-        <source>Not Available for This Radio</source>
-        <translation>Für dieses Funkgerät nicht verfügbar</translation>
-    </message>
-    <message>
         <source>Firmware Too Old</source>
         <translation>Firmware zu alt</translation>
     </message>
@@ -4536,8 +4532,20 @@ Die vorher angelegte Vollsicherung ist
         <translation>Altdaten löschen</translation>
     </message>
     <message>
-        <source>The clean-up is not available for the %1 yet. The old data stay on the radio; OpenRTX works without the clean-up.</source>
-        <translation>Das Entfernen der Altdaten ist für das %1 noch nicht verfügbar. Die alten Daten bleiben im Funkgerät; OpenRTX funktioniert auch so.</translation>
+        <source>Clean-Up Not Tested on This Radio</source>
+        <translation>Entfernen der Altdaten auf diesem Gerät nicht getestet</translation>
+    </message>
+    <message>
+        <source>The clean-up has not been tested on a real radio of this type yet (%1). The areas follow from the memory layout in the firmware.
+
+First write your channels with qRTX and check on the radio that they are there. Keep the full device backup: it is then the only copy of the old data.
+
+Continue?</source>
+        <translation>Das Entfernen der Altdaten wurde noch nicht an einem echten Gerät dieser Art getestet (%1). Die Bereiche ergeben sich aus der Speicheraufteilung in der Firmware.
+
+Schreiben Sie zuerst Ihre Kanäle mit qRTX und prüfen Sie am Funkgerät, dass sie da sind. Bewahren Sie die Vollsicherung auf: Sie ist danach die einzige Kopie der alten Daten.
+
+Fortfahren?</translation>
     </message>
 </context>
 <context>

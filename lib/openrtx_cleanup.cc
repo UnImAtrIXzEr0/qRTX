@@ -28,6 +28,14 @@ OpenRTXCleanup::plan(const QByteArray &flash, const QList<uint32_t> &keep, const
     return false;
   }
 
+  // A smaller flash answers with its content repeated: the DMR database area would then be the
+  // codeplug area.
+  if (0 == memcmp(flash.constData(), flash.constData()+FlashSize/2, FlashSize/2)) {
+    errMsg(err) << "The flash of this radio is smaller than 16 MB or empty, its areas are not "
+                   "known.";
+    return false;
+  }
+
   // The RTXC codeplug must be there and valid, it is kept.
   const uint8_t *rtxc = reinterpret_cast<const uint8_t *>(flash.constData()) + TyTChannelStart;
   if (! OpenRTXRTXC::isContainer(rtxc, TyTChannelEnd-TyTChannelStart)) {

@@ -8,7 +8,7 @@
 #include "errorstack.hh"
 
 /** Plans the removal of data the OpenRTX firmware no longer uses from the SPI flash of an
- * MD-UV3x0 / RT3S: the TyT codeplug, TyT data behind the native OpenRTX codeplug (RTXC) and the
+ * MD-UV3x0 / RT3S, MD-380/390 or DM-1701: the TyT codeplug, TyT data behind the native OpenRTX codeplug (RTXC) and the
  * TyT DMR user database.
  *
  * The plan is made from a complete image of the 16 MB flash (full device backup). Only areas the

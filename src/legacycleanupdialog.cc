@@ -98,17 +98,6 @@ LegacyCleanupDialog::run(QWidget *parent) {
                             "Log.").arg(asked.join(", ")));
     return;
   }
-  // Not offered on radios that were never tested with qRTX (DM-1701), nor on the MD-380/390, where
-  // the old data lie elsewhere: the full device backup is enough to keep their data, removing it
-  // is not needed for OpenRTX to work.
-  QString platform = OpenRTXXModemInterface::platformOf(ident);
-  if (OpenRTXXModemInterface::isUntestedPlatform(platform)) {
-    QMessageBox::information(parent, tr("Not Available for This Radio"),
-                             tr("The clean-up is not available for the %1 yet. The old data stay "
-                                "on the radio; OpenRTX works without the clean-up.")
-                             .arg(OpenRTXXModemInterface::platformDisplayName(platform)));
-    return;
-  }
   QStringList caps = ident.split(' ', Qt::SkipEmptyParts);
   if ((! caps.contains("FULL")) || (! caps.contains("WL")) || (! caps.contains("RTXC"))) {
     QMessageBox::warning(parent, tr("Firmware Too Old"),
@@ -118,6 +107,20 @@ LegacyCleanupDialog::run(QWidget *parent) {
                          .arg(ident.isEmpty() ? tr("no answer") : ident));
     return;
   }
+  // Same areas on every supported radio: the firmware keeps its codeplug at 0x110000 and its own data
+  // from 0xFA0000, the calibration is in the security registers. The TyT codeplug of the MD-380/390
+  // lies in the first area, the DM-1701 has the layout of the MD-UV3x0.
+  const QString platform = OpenRTXXModemInterface::platformOf(ident);
+  if (OpenRTXXModemInterface::isUntestedPlatform(platform)
+      && (QMessageBox::Yes != QMessageBox::warning(
+            parent, tr("Clean-Up Not Tested on This Radio"),
+            tr("The clean-up has not been tested on a real radio of this type yet (%1). The areas "
+               "follow from the memory layout in the firmware.\n\n"
+               "First write your channels with qRTX and check on the radio that they are there. "
+               "Keep the full device backup: it is then the only copy of the old data.\n\n"
+               "Continue?").arg(OpenRTXXModemInterface::platformDisplayName(platform)),
+            QMessageBox::Yes | QMessageBox::No, QMessageBox::No)))
+    return;
   if (! BatteryGate::confirm(parent, BatteryGate::read(port), tr("The clean-up")))
     return;
 

@@ -297,6 +297,22 @@ OpenRTXUV390Test::testMD3x0Codeplug() {
   Config native;
   QVERIFY2(codeplug.decode(&native, err), err.format().toLocal8Bit().constData());
   QCOMPARE(native.channelList()->count(), 3);
+
+  // Clean-up: removes the TyT codeplug of the MD-380 completely, the native one stays.
+  QByteArray flash(0x1000000, char(0xff));
+  for (int i=0; i<codeplug.image(0).numElements(); i++) {
+    const DFUFile::Element &e = codeplug.image(0).element(i);
+    memcpy(flash.data()+e.address(), e.data().constData(), e.data().size());
+  }
+  flash[0xffb000] = 0x66;
+  OpenRTXCleanup cleanup;
+  QVERIFY2(cleanup.plan(flash, err), err.format().toLocal8Bit().constData());
+  QByteArray cleaned = flash;
+  cleanup.apply(cleaned);
+  QCOMPARE(cleaned.mid(0x2000, 0x3e000), QByteArray(0x3e000, char(0xff)));
+  const uint32_t tail = cleanup.codeplugEnd();
+  QCOMPARE(cleaned.mid(0x110000, tail-0x110000), flash.mid(0x110000, tail-0x110000));
+  QCOMPARE(uint8_t(cleaned.at(0xffb000)), uint8_t(0x66));
 }
 
 void
@@ -350,6 +366,9 @@ OpenRTXUV390Test::testLegacyCleanupPlan() {
   flash[0x0100] = 0x55;
   flash[0xffb000] = 0x66;
   flash[0xfa0000] = 0x77; flash[0xfaffff] = 0x78;   // device memory
+
+  // A flash of 8 MB shows its content twice: no plan.
+  QVERIFY(! OpenRTXCleanup().plan(flash.left(0x800000) + flash.left(0x800000)));
 
   QVERIFY(cleanup.plan(flash, err));
   QCOMPARE(cleanup.ranges().size(), 4);

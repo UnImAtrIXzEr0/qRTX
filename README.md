@@ -30,8 +30,7 @@ other radios, see the
 [firmware test status](https://github.com/UnImAtrIXzEr0/openrtx-releases#supported-radios);
 qRTX does not support those.
 
-On the experimental radios qRTX saves the memory and the calibration before every codeplug write,
-and the clean-up of old data is not offered.
+On the experimental radios qRTX saves the memory and the calibration before every codeplug write.
 
 qRTX checks the radio before every transfer. Other radios, the vendor firmware and other OpenRTX
 builds are detected and **never written**. The DMR radios of qdmr are not offered in qRTX; use
