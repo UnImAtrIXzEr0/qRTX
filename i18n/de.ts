@@ -5632,6 +5632,22 @@ Nachrichten, die das Funkgerät noch hat, bleiben im Funkgerät.</translation>
         <source>Set up this computer for the radio: udev rules (Linux) or the WinUSB driver for firmware updates (Windows). No extra tools needed.</source>
         <translation>Richtet diesen Computer für das Funkgerät ein: udev-Regeln (Linux) oder den WinUSB-Treiber für Firmware-Updates (Windows). Weitere Programme sind nicht nötig.</translation>
     </message>
+    <message>
+        <source>&amp;Restore Device Backup...</source>
+        <translation>Vollsicherung &amp;zurückspielen...</translation>
+    </message>
+    <message>
+        <source>Write a full device backup back to the radio it was read from. The current state is saved first.</source>
+        <translation>Eine Vollsicherung in das Funkgerät zurückschreiben, aus dem sie stammt. Der jetzige Stand wird vorher gesichert.</translation>
+    </message>
+    <message>
+        <source>Restore Device Backup</source>
+        <translation>Vollsicherung zurückspielen</translation>
+    </message>
+    <message>
+        <source>Write a full backup back to the same radio. The current state is saved first.</source>
+        <translation>Eine Vollsicherung in dasselbe Funkgerät zurückschreiben. Der jetzige Stand wird vorher gesichert.</translation>
+    </message>
 </context>
 <context>
     <name>MelodyEdit</name>
@@ -6620,6 +6636,186 @@ M17Hosts.txt: %2</translation>
     <message>
         <source>Cannot query repeaterbook.com: %1</source>
         <translation>repeaterbook.com kann nicht abfragen werden: %1</translation>
+    </message>
+</context>
+<context>
+    <name>RestoreDialog</name>
+    <message>
+        <source>Restore Device Backup</source>
+        <translation>Vollsicherung zurückspielen</translation>
+    </message>
+    <message>
+        <source>Full device backups (*.ortxdev)</source>
+        <translation>Vollsicherungen (*.ortxdev)</translation>
+    </message>
+    <message>
+        <source>Cannot Read the Backup</source>
+        <translation>Sicherung nicht lesbar</translation>
+    </message>
+    <message>
+        <source>No Radio Found</source>
+        <translation>Kein Funkgerät gefunden</translation>
+    </message>
+    <message>
+        <source>No radio running OpenRTX was found. Switch the radio on normally and connect it over USB.</source>
+        <translation>Es wurde kein Funkgerät mit OpenRTX gefunden. Schalten Sie das Funkgerät normal ein und verbinden Sie es über USB.</translation>
+    </message>
+    <message>
+        <source>Firmware Too Old</source>
+        <translation>Firmware zu alt</translation>
+    </message>
+    <message>
+        <source>The firmware on the radio does not support restoring a backup. Update the firmware first.
+
+Radio: %1</source>
+        <translation>Die Firmware im Funkgerät unterstützt das Zurückspielen einer Sicherung nicht. Aktualisieren Sie zuerst die Firmware.
+
+Funkgerät: %1</translation>
+    </message>
+    <message>
+        <source>Restoring a backup</source>
+        <translation>Das Zurückspielen einer Sicherung</translation>
+    </message>
+    <message>
+        <source>Saving the current state of the radio...</source>
+        <translation>Der jetzige Stand des Funkgeräts wird gesichert...</translation>
+    </message>
+    <message>
+        <source>Backup Failed</source>
+        <translation>Sicherung fehlgeschlagen</translation>
+    </message>
+    <message>
+        <source>The radio could not be read. Nothing was changed.
+
+%1</source>
+        <translation>Das Funkgerät konnte nicht gelesen werden. Es wurde nichts geändert.
+
+%1</translation>
+    </message>
+    <message>
+        <source>Cannot Restore This Backup</source>
+        <translation>Diese Sicherung passt nicht</translation>
+    </message>
+    <message>
+        <source>%1
+
+Nothing was changed.</source>
+        <translation>%1
+
+Es wurde nichts geändert.</translation>
+    </message>
+    <message>
+        <source>Nothing to Restore</source>
+        <translation>Nichts zurückzuspielen</translation>
+    </message>
+    <message>
+        <source>The radio already holds the data of this backup.</source>
+        <translation>Das Funkgerät enthält die Daten dieser Sicherung bereits.</translation>
+    </message>
+    <message>
+        <source>The current state of the radio could not be saved. Nothing was changed.</source>
+        <translation>Der jetzige Stand des Funkgeräts konnte nicht gesichert werden. Es wurde nichts geändert.</translation>
+    </message>
+    <message>
+        <source>Restoring the backup...</source>
+        <translation>Die Sicherung wird zurückgespielt...</translation>
+    </message>
+    <message>
+        <source>Restore Failed</source>
+        <translation>Zurückspielen fehlgeschlagen</translation>
+    </message>
+    <message>
+        <source>Writing to the radio failed, the chosen areas may be incomplete. Settings, calibration and firmware are not affected. Start the restore again. The state from before is saved as
+%1
+
+%2</source>
+        <translation>Das Schreiben in das Funkgerät ist fehlgeschlagen, die gewählten Bereiche können unvollständig sein. Einstellungen, Kalibrierung und Firmware sind nicht betroffen. Starten Sie das Zurückspielen noch einmal. Der vorherige Stand ist gesichert als
+%1
+
+%2</translation>
+    </message>
+    <message>
+        <source>Nothing was changed.
+
+%1</source>
+        <translation>Es wurde nichts geändert.
+
+%1</translation>
+    </message>
+    <message>
+        <source>Checking the result...</source>
+        <translation>Das Ergebnis wird geprüft...</translation>
+    </message>
+    <message>
+        <source>Restore Not Checked</source>
+        <translation>Zurückspielen nicht geprüft</translation>
+    </message>
+    <message>
+        <source>The backup was written, but the radio could not be read afterwards to check the result.
+
+%1</source>
+        <translation>Die Sicherung wurde geschrieben, aber das Funkgerät konnte danach nicht gelesen werden, um das Ergebnis zu prüfen.
+
+%1</translation>
+    </message>
+    <message>
+        <source>Restore Check Failed</source>
+        <translation>Prüfung fehlgeschlagen</translation>
+    </message>
+    <message>
+        <source>After writing, the radio does not hold the data of the backup. Start the restore again. The state from before is saved as
+%1</source>
+        <translation>Nach dem Schreiben enthält das Funkgerät nicht die Daten der Sicherung. Starten Sie das Zurückspielen noch einmal. Der vorherige Stand ist gesichert als
+%1</translation>
+    </message>
+    <message>
+        <source>Backup Partly Restored</source>
+        <translation>Sicherung teilweise zurückgespielt</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n sector(s) of 4 kB kept their old content, everything else was restored. Details are in Help &gt; Log.</source>
+        <translation>
+            <numerusform>Ein Sektor von 4 kB behielt seinen alten Inhalt, alles andere wurde zurückgespielt. Einzelheiten stehen unter Hilfe &gt; Log.</numerusform>
+            <numerusform>%n Sektoren von 4 kB behielten ihren alten Inhalt, alles andere wurde zurückgespielt. Einzelheiten stehen unter Hilfe &gt; Log.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Backup Restored</source>
+        <translation>Sicherung zurückgespielt</translation>
+    </message>
+    <message>
+        <source>The backup was restored and checked. Read the codeplug from the radio before you change it.
+
+The state from before is saved as
+%1</source>
+        <translation>Die Sicherung wurde zurückgespielt und geprüft. Lesen Sie den Codeplug aus dem Funkgerät, bevor Sie ihn ändern.
+
+Der vorherige Stand ist gesichert als
+%1</translation>
+    </message>
+    <message>
+        <source>Backup: &lt;code&gt;%1&lt;/code&gt;&lt;br&gt;It belongs to the connected radio. The current state of the radio was saved as &lt;code&gt;%2&lt;/code&gt;.&lt;br&gt;&lt;br&gt;Choose what to restore. Only the data that differ are written:</source>
+        <translation>Sicherung: &lt;code&gt;%1&lt;/code&gt;&lt;br&gt;Sie gehört zum angeschlossenen Funkgerät. Der jetzige Stand des Funkgeräts wurde als &lt;code&gt;%2&lt;/code&gt; gesichert.&lt;br&gt;&lt;br&gt;Wählen Sie, was zurückgespielt wird. Geschrieben wird nur, was abweicht:</translation>
+    </message>
+    <message>
+        <source>Area</source>
+        <translation>Bereich</translation>
+    </message>
+    <message>
+        <source>Different</source>
+        <translation>Abweichend</translation>
+    </message>
+    <message>
+        <source>same</source>
+        <translation>gleich</translation>
+    </message>
+    <message>
+        <source>Not restored: OpenRTX settings, calibration, bootloader and firmware. Channels written since the backup are lost in the chosen areas.</source>
+        <translation>Nicht zurückgespielt werden OpenRTX-Einstellungen, Kalibrierung, Bootloader und Firmware. Kanäle, die nach der Sicherung geschrieben wurden, gehen in den gewählten Bereichen verloren.</translation>
+    </message>
+    <message>
+        <source>Restore</source>
+        <translation>Zurückspielen</translation>
     </message>
 </context>
 <context>

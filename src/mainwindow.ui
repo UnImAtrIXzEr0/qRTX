@@ -241,6 +241,14 @@
     <string>Save the complete flash and the calibration data of a radio running OpenRTX. The backup can be restored, but not edited.</string>
    </property>
   </action>
+  <action name="actionRestoreBackup">
+   <property name="text">
+    <string>&amp;Restore Device Backup...</string>
+   </property>
+   <property name="toolTip">
+    <string>Write a full device backup back to the radio it was read from. The current state is saved first.</string>
+   </property>
+  </action>
   <action name="actionCleanUpLegacy">
    <property name="text">
     <string>&amp;Clean Up Legacy Data...</string>

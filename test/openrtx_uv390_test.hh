@@ -21,6 +21,7 @@ private slots:
   void testRTXCInvalidFallsBackToTyT();
   void testMD3x0Codeplug();
   void testLegacyCleanupPlan();
+  void testRestorePlan();
   void testDeviceMemory();
   void testLastHeard();
   void testLimits();

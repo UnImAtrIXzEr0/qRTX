@@ -46,6 +46,7 @@ private slots:
   void testWriteNotCancellable();
   /** Frequency correction worked out from a measured carrier. */
   void testFrequencyTrim();
+  void testRestoreSelection();
   /** Frequency correction dialog: only its Write button accepts. */
   void testFrequencyTrimDialog_data();
   void testFrequencyTrimDialog();
