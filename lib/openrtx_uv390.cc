@@ -12,6 +12,7 @@
 #include <QStandardPaths>
 #include <QSettings>
 #include <QThread>
+#include <memory>
 
 RadioLimits *OpenRTXUV390::_limits = nullptr;
 
@@ -224,6 +225,8 @@ OpenRTXUV390::closeDevice() {
 
 void
 OpenRTXUV390::run() {
+  // The radio restarts several times: keep the polls of this program off the port until the end.
+  OpenRTXXModemInterface::Transfer transfer;
   if (StatusDownload == _task) {
     if ((nullptr == _dev) || (! _dev->isOpen())) {
       _task = StatusError;
@@ -497,17 +500,13 @@ OpenRTXUV390::reconnect(const QString &status, const ErrorStack &err) {
   auto cancelled = [this]() { return downloadCancelled(); };
   // Give the radio time to leave the bus before looking for it again.
   QThread::msleep(1500);
-  USBDeviceDescriptor port; QString ident;
-  if (! OpenRTXXModemInterface::waitForRadio(port, ident, 45000, cancelled)) {
-    errMsg(err) << "The radio did not come back after its restart.";
+  _dev = OpenRTXXModemInterface::connectRadio(45000, cancelled, err);
+  if (nullptr == _dev) {
+    errMsg(err) << "No connection to the radio after its restart.";
     return false;
   }
-  _dev = new OpenRTXXModemInterface(port, err);
-  _dev->setParent(nullptr);
   _dev->setReadCancelled(cancelled);
-  if (! _dev->isOpen())
-    return false;
-  return _dev->verifyRadio(err);
+  return true;
 }
 
 
@@ -594,23 +593,23 @@ OpenRTXUV390::verifyUpload(const QList<OpenRTXXModemInterface::Segment> &segment
   // Give the radio time to leave the bus before looking for it again.
   emit transferStatus(tr("The radio restarts. Waiting for it to come back..."));
   QThread::msleep(1500);
-  USBDeviceDescriptor port; QString ident;
-  if (! OpenRTXXModemInterface::waitForRadio(port, ident)) {
-    errMsg(_errorStack) << "The codeplug was sent, but the radio did not come back to check it. "
+  std::unique_ptr<OpenRTXXModemInterface> dev(
+        OpenRTXXModemInterface::connectRadio(45000, nullptr, _errorStack));
+  if (! dev) {
+    errMsg(_errorStack) << "The codeplug was sent, but qRTX could not connect to the radio again "
+                           "to check it. "
                            "Read the codeplug from the radio to see what it holds.";
     return false;
   }
   emit transferStatus(tr("Reading the codeplug back to check it..."));
-  OpenRTXXModemInterface dev(port, _errorStack);
   QByteArray image;
-  if ((! dev.isOpen())
-      || (! dev.readFlash(image, end, [this](int p) { emit uploadProgress(60 + p*40/100); },
-                          30000, _errorStack))) {
+  if (! dev->readFlash(image, end, [this](int p) { emit uploadProgress(60 + p*40/100); },
+                       30000, _errorStack)) {
     errMsg(_errorStack) << "The codeplug was sent, but could not be read back to check it. "
                            "Read the codeplug from the radio to see what it holds.";
     return false;
   }
-  dev.close();
+  dev->close();
 
   for (const OpenRTXXModemInterface::Segment &seg: low) {
     if (image.mid(seg.first, seg.second.size()) != seg.second) {

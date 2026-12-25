@@ -40,12 +40,18 @@ public:
   typedef std::function<void(int)> Progress;
 
 public:
-  /** Opens the serial port of the given device. */
+  /** Time in ms to wait for a port that another program uses at the moment. */
+  static constexpr int BusyTimeout = 3000;
+
+  /** Opens the serial port of the given device. If another program uses the port (e.g. a second
+   * qRTX asking the radio who it is), tries again for up to @c busyTimeout ms. */
   OpenRTXXModemInterface(const USBDeviceDescriptor &descriptor,
-                         const ErrorStack &err=ErrorStack(), QObject *parent=nullptr);
+                         const ErrorStack &err=ErrorStack(), QObject *parent=nullptr,
+                         int busyTimeout=BusyTimeout);
   /** Opens the serial port with the given name (e.g., "/dev/ttyACM0"). */
   OpenRTXXModemInterface(const QString &portName,
-                         const ErrorStack &err=ErrorStack(), QObject *parent=nullptr);
+                         const ErrorStack &err=ErrorStack(), QObject *parent=nullptr,
+                         int busyTimeout=BusyTimeout);
 
   /** Returns the USB device info of the radio. */
   static USBDeviceInfo interfaceInfo();
@@ -55,8 +61,10 @@ public:
   static QList<USBDeviceDescriptor> detect(bool saveOnly=true);
   /** Asks every port found by detect() who it is and returns the first one that answers as
    * OpenRTX in @c port and @c ident. Returns false if no port answers; then @c port is the
-   * first port found (if any) and @c ident is empty. Blocks up to @c timeout ms per port. */
-  static bool findRadio(USBDeviceDescriptor &port, QString &ident, int timeout=500);
+   * first port found (if any) and @c ident is empty. Blocks up to @c timeout ms per port, plus
+   * @c busyTimeout ms if another program uses it. */
+  static bool findRadio(USBDeviceDescriptor &port, QString &ident, int timeout=500,
+                        int busyTimeout=BusyTimeout);
 
   /** Longest reply line kept by readLine(); longer lines are cut. The "ORTX-STAT" line has about
    * 250 characters and grows with new keys. */
@@ -189,12 +197,22 @@ public:
    * call it from a worker thread. */
   static bool waitForRadio(USBDeviceDescriptor &port, QString &ident, int timeout=45000,
                            const std::function<bool()> &cancelled=nullptr);
+  /** Like @c waitForRadio(), but returns the open and verified connection, or @c nullptr. Use this
+   * to go on with a radio that restarted: closing the port and opening it again would leave a gap
+   * in which another program can take it. The caller owns the result, it lives in the calling
+   * thread. On failure @c err holds the reason if the port could not be opened. @c port, if given,
+   * receives the port of the radio. */
+  static OpenRTXXModemInterface *connectRadio(int timeout=45000,
+                                              const std::function<bool()> &cancelled=nullptr,
+                                              const ErrorStack &err=ErrorStack(),
+                                              USBDeviceDescriptor *port=nullptr);
   /** True if @c len bytes at @c address lie completely inside the flash areas qRTX may write
    * (TyT/OpenRTX codeplug areas, the former DMR database area and the device memory, never
    * settings or calibration). Mirrors the whitelist of the firmware. */
   static bool isWritableArea(uint32_t address, uint32_t len);
-  /** True while any connection to a radio is open or was closed within the last @c ms
-   * milliseconds (a job may be about to reopen it). Used to keep status polls off the port. */
+  /** True while a @c Transfer runs, any connection to a radio is open or was closed within the last
+   * @c ms milliseconds (a job may be about to reopen it). Used to keep status polls off the
+   * port. */
   static bool recentlyBusy(int ms=10000);
 
   /** Held by a worker thread that polls the radio while the user may start something else.
@@ -212,6 +230,17 @@ public:
     bool giveWay(int own) const;
   };
 
+  /** Held during a read or write of the codeplug, which restarts the radio several times. Status
+   * and message polls of this program stay off the port, also while the radio is away. */
+  class Transfer
+  {
+  public:
+    Transfer();
+    ~Transfer();
+    Transfer(const Transfer &) = delete;
+    Transfer &operator=(const Transfer &) = delete;
+  };
+
   /** Closes the port. */
   void close() override;
   ~OpenRTXXModemInterface();
@@ -220,8 +249,11 @@ public:
   static uint16_t crc16(const char *data, qint64 len);
 
 protected:
-  /** Opens the given port. */
-  bool openPort(const QString &portName, const ErrorStack &err);
+  /** Opens the given port, waits up to @c busyTimeout ms while another program uses it. */
+  bool openPort(const QString &portName, const ErrorStack &err, int busyTimeout);
+  /** True if the last attempt to open the port failed because another program uses it, not
+   * because the user has no access to it. */
+  bool portInUse() const;
   /** Reads exactly @c len bytes, waiting at most @c timeout ms for each chunk. */
   bool readExact(char *data, qint64 len, int timeout, const ErrorStack &err);
   /** Reads a single byte, returns -1 on timeout. */

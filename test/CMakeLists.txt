@@ -66,6 +66,11 @@ target_link_libraries(uv390_test PRIVATE Qt6::Core Qt6::Network Qt6::Positioning
 qt_add_executable(openrtx_uv390_test openrtx_uv390_test.cc openrtx_uv390_test.hh ${TESTDATA})
 target_link_libraries(openrtx_uv390_test PRIVATE Qt6::Core Qt6::Network Qt6::Positioning Qt6::SerialPort Qt6::Test ${YAMLCPP_LIBRARIES} libdmrconf libdmrconfigtest ${ADDITIONAL_LIBS})
 
+if (UNIX)
+  qt_add_executable(openrtx_port_test openrtx_port_test.cc openrtx_port_test.hh)
+  target_link_libraries(openrtx_port_test PRIVATE Qt6::Core Qt6::SerialPort Qt6::Test libdmrconf ${ADDITIONAL_LIBS})
+endif (UNIX)
+
 qt_add_executable(tyt_firmware_test tyt_firmware_test.cc tyt_firmware_test.hh)
 target_link_libraries(tyt_firmware_test PRIVATE Qt6::Core Qt6::SerialPort Qt6::Test libdmrconf ${ADDITIONAL_LIBS})
 
@@ -128,6 +133,9 @@ add_test(NAME OpenUV380 COMMAND openuv380_test)
 add_test(NAME MD390     COMMAND md390_test)
 add_test(NAME UV390     COMMAND uv390_test)
 add_test(NAME OpenRTXUV390 COMMAND openrtx_uv390_test)
+if (UNIX)
+  add_test(NAME OpenRTXPort COMMAND openrtx_port_test)
+endif (UNIX)
 add_test(NAME TyTFirmware COMMAND tyt_firmware_test)
 add_test(NAME MD2017    COMMAND md2017_test)
 

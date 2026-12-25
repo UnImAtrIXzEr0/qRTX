@@ -12,6 +12,10 @@
 #include <QHash>
 #include <QSet>
 #include <QMutex>
+#include <QFileInfo>
+#include <QLockFile>
+#include <QCoreApplication>
+#include <memory>
 
 #define USB_VID 0x0483
 #define USB_PID 0x5740
@@ -35,7 +39,8 @@
 
 
 OpenRTXXModemInterface::OpenRTXXModemInterface(const USBDeviceDescriptor &descriptor,
-                                               const ErrorStack &err, QObject *parent)
+                                               const ErrorStack &err, QObject *parent,
+                                               int busyTimeout)
   : QSerialPort(parent)
 {
   if (USBDeviceInfo::Class::Serial != descriptor.interfaceClass()) {
@@ -43,18 +48,20 @@ OpenRTXXModemInterface::OpenRTXXModemInterface(const USBDeviceDescriptor &descri
                 << descriptor.description();
     return;
   }
-  openPort(descriptor.device().toString(), err);
+  openPort(descriptor.device().toString(), err, busyTimeout);
 }
 
 OpenRTXXModemInterface::OpenRTXXModemInterface(const QString &portName, const ErrorStack &err,
-                                               QObject *parent)
+                                               QObject *parent, int busyTimeout)
   : QSerialPort(parent)
 {
-  openPort(portName, err);
+  openPort(portName, err, busyTimeout);
 }
 
 static std::atomic<int> openConnections(0);
 static std::atomic<qint64> lastClose(0);
+/** Running codeplug transfers, see OpenRTXXModemInterface::Transfer. */
+static std::atomic<int> transfers(0);
 
 /** Longest time a connection waits for a background poll: one command of it, with retries. */
 #define BACKGROUND_TIMEOUT 8000
@@ -77,7 +84,15 @@ OpenRTXXModemInterface::BackgroundAccess::~BackgroundAccess() {
 
 bool
 OpenRTXXModemInterface::BackgroundAccess::giveWay(int own) const {
-  return (backgroundWaiting > 0) || (openConnections > own);
+  return (backgroundWaiting > 0) || (transfers > 0) || (openConnections > own);
+}
+
+OpenRTXXModemInterface::Transfer::Transfer() {
+  transfers++;
+}
+
+OpenRTXXModemInterface::Transfer::~Transfer() {
+  transfers--;
 }
 
 OpenRTXXModemInterface::~OpenRTXXModemInterface() {
@@ -98,7 +113,8 @@ OpenRTXXModemInterface::close() {
 
 bool
 OpenRTXXModemInterface::recentlyBusy(int ms) {
-  return (openConnections > 0) || ((QDateTime::currentMSecsSinceEpoch() - lastClose) < ms);
+  return (transfers > 0) || (openConnections > 0)
+      || ((QDateTime::currentMSecsSinceEpoch() - lastClose) < ms);
 }
 
 bool
@@ -427,25 +443,39 @@ OpenRTXXModemInterface::requestBootloader(const std::function<bool()> &cancelled
 bool
 OpenRTXXModemInterface::waitForRadio(USBDeviceDescriptor &port, QString &ident, int timeout,
                                      const std::function<bool()> &cancelled) {
+  std::unique_ptr<OpenRTXXModemInterface> dev(
+        connectRadio(timeout, cancelled, ErrorStack(), &port));
+  if (! dev)
+    return false;
+  ident = dev->ident();
+  return true;
+}
+
+OpenRTXXModemInterface *
+OpenRTXXModemInterface::connectRadio(int timeout, const std::function<bool()> &cancelled,
+                                     const ErrorStack &err, USBDeviceDescriptor *port) {
   QElapsedTimer timer; timer.start();
+  // Why the port could not be opened the last time, for the error message.
+  ErrorStack openErr;
   while (timer.elapsed() < timeout) {
     if (cancelled && cancelled())
-      return false;
+      return nullptr;
     foreach (const USBDeviceDescriptor &candidate, detect()) {
-      OpenRTXXModemInterface dev(candidate);
-      if (! dev.isOpen())
-        continue;
-      QString id = dev.identify();
-      dev.close();
-      if (Compatibility::Supported == compatibility(id)) {
-        port = candidate;
-        ident = id;
-        return true;
+      ErrorStack portErr;
+      std::unique_ptr<OpenRTXXModemInterface> dev(
+            new OpenRTXXModemInterface(candidate, portErr, nullptr, 0));
+      openErr = portErr;
+      if (dev->isOpen() && dev->verifyRadio()) {
+        if (port)
+          *port = candidate;
+        return dev.release();
       }
     }
     QThread::msleep(500);
   }
-  return false;
+  if (! openErr.isEmpty())
+    errMsg(err) << openErr.format(" ");
+  return nullptr;
 }
 
 bool
@@ -512,12 +542,13 @@ OpenRTXXModemInterface::detect(bool saveOnly) {
 }
 
 bool
-OpenRTXXModemInterface::findRadio(USBDeviceDescriptor &port, QString &ident, int timeout) {
+OpenRTXXModemInterface::findRadio(USBDeviceDescriptor &port, QString &ident, int timeout,
+                                  int busyTimeout) {
   ident.clear();
   QList<USBDeviceDescriptor> ports = detect();
   port = ports.isEmpty() ? USBDeviceDescriptor() : ports.first();
   foreach (const USBDeviceDescriptor &candidate, ports) {
-    OpenRTXXModemInterface dev(candidate);
+    OpenRTXXModemInterface dev(candidate, ErrorStack(), nullptr, busyTimeout);
     if (! dev.isOpen())
       continue;
     QString id = dev.identify(timeout);
@@ -533,8 +564,38 @@ OpenRTXXModemInterface::findRadio(USBDeviceDescriptor &port, QString &ident, int
   return false;
 }
 
+/** Names the program that holds the lock file of a serial port (Linux), empty if unknown. */
+static QString
+portUser(const QString &portName) {
+#ifdef Q_OS_LINUX
+  // Qt programs, qRTX too, lock a serial port with a file like /var/lock/LCK..ttyACM0.
+  foreach (const QString &dir, QStringList({"/var/lock", "/run/lock"})) {
+    qint64 pid = 0; QString host, app;
+    QLockFile lock(QString("%1/LCK..%2").arg(dir, QString(portName).replace('/', '_')));
+    if (lock.getLockInfo(&pid, &host, &app) && (pid > 0) && (pid != QCoreApplication::applicationPid()))
+      return QString("%1, process %2").arg(app.isEmpty() ? QString("unknown program") : app).arg(pid);
+  }
+#else
+  Q_UNUSED(portName);
+#endif
+  return QString();
+}
+
 bool
-OpenRTXXModemInterface::openPort(const QString &portName, const ErrorStack &err) {
+OpenRTXXModemInterface::portInUse() const {
+  // The same error code stands for a port in use and for missing access rights.
+  if (QSerialPort::PermissionError != error())
+    return false;
+#ifdef Q_OS_UNIX
+  QFileInfo file(portName().startsWith('/') ? portName() : ("/dev/" + portName()));
+  return file.isReadable() && file.isWritable();
+#else
+  return true;
+#endif
+}
+
+bool
+OpenRTXXModemInterface::openPort(const QString &portName, const ErrorStack &err, int busyTimeout) {
   if (! inBackground) {
     backgroundWaiting++;
     if (backgroundLock.tryLock(BACKGROUND_TIMEOUT))
@@ -548,13 +609,32 @@ OpenRTXXModemInterface::openPort(const QString &portName, const ErrorStack &err)
   else
     setPort(info);
 
-  if (! open(QIODevice::ReadWrite)) {
+  // Another program may use the port for a moment, e.g. a second qRTX that asks the radio who it
+  // is. That is over soon. Polls do not wait, they come again anyway.
+  if (inBackground)
+    busyTimeout = 0;
+  QElapsedTimer timer; timer.start();
+  bool opened = open(QIODevice::ReadWrite);
+  while ((! opened) && portInUse() && (timer.elapsed() < busyTimeout)) {
+    QThread::msleep(100);
+    opened = open(QIODevice::ReadWrite);
+  }
+
+  if (! opened) {
+    const bool inUse = portInUse();
     errMsg(err) << "Cannot open serial port " << portName << ": " << errorString() << ".";
+    if (inUse) {
+      QString user = portUser(this->portName());
+      errMsg(err) << "Another program is using the radio"
+                  << (user.isEmpty() ? QString() : QString(" (%1)").arg(user))
+                  << ". Close it, e.g. a second qRTX window, and try again.";
+      return false;
+    }
 #ifdef Q_OS_LINUX
     if (QSerialPort::PermissionError == error())
       errMsg(err) << "No access to the radio: install the udev rules with the menu Radio > Set Up "
                      "USB Access, then unplug the radio and plug it in again.";
-    if (QSerialPort::DeviceNotFoundError != error())
+    else if (QSerialPort::DeviceNotFoundError != error())
       errMsg(err) << "If the port is busy, ModemManager may be probing it. The udev rules of "
                      "qRTX (menu Radio > Set Up USB Access) keep it away.";
 #endif
