@@ -22,6 +22,7 @@
 #include <QFile>
 #include <QDateTime>
 #include "settingsprofile.hh"
+#include "frequencytrimdialog.hh"
 #include <QRegularExpressionValidator>
 #include <QShortcut>
 
@@ -172,6 +173,8 @@ DeviceSettingsView::DeviceSettingsView(QWidget *parent)
   gps->form()->addRow(tr("GPS Enabled"), _gps);
   gps->form()->addRow(tr("GPS Set Time"), hint(_gpsTime, tr("Set the clock of the radio from GPS.")));
 
+  _gpsCard = gps;
+
   // Time & Date
   auto time = new Card(tr("Time & Date"));
   _timeZoneBox = new QComboBox();
@@ -277,26 +280,14 @@ DeviceSettingsView::DeviceSettingsView(QWidget *parent)
   _radioForm->setRowVisible(m17Dc, false);
   _audio["m17_dc"] = m17Dc;
   _audioForm["m17_dc"] = _radioForm;
-  // Reference oscillator correction (USB only): moves the 26 MHz reference on top of the factory
-  // calibration, for RX and TX in all modes. One step is about 0.0966 ppm (measured on an RT3S).
-  auto refTrim = new QSpinBox();
-  refTrim->setRange(-383, 383);
-  auto refTrimSuffix = [refTrim](int v) {
-    refTrim->setSuffix(QString::fromUtf8(" (\u2248 %1%2 Hz @ 435 MHz, %1%3 Hz @ 145 MHz)")
-                       .arg((v > 0) ? "+" : "").arg(qRound(v * 42.0)).arg(qRound(v * 14.06)));
-  };
-  refTrimSuffix(0);
-  connect(refTrim, QOverload<int>::of(&QSpinBox::valueChanged), refTrim, refTrimSuffix);
-  _radioForm->addRow(tr("Frequency Trim"), hint(refTrim,
-                     tr("Corrects the reference oscillator of the radio, for receiving and "
-                        "transmitting in all modes, on top of the factory calibration. One step "
-                        "is about 0.1 ppm (42 Hz at 435 MHz). Use it only when the measured "
-                        "frequency is off, e.g. after a hardware modification; 0 is no "
-                        "correction. Receiving takes the new value after the next transmission "
-                        "or channel change.")));
-  _radioForm->setRowVisible(refTrim, false);
-  _audio["ref_trim"] = refTrim;
-  _audioForm["ref_trim"] = _radioForm;
+  // Reference oscillator correction: belongs to one radio, so it has its own dialog and is
+  // neither a value of this page nor of the profiles.
+  auto refTrim = new QPushButton(tr("Correct..."));
+  _radioForm->addRow(tr("Frequency"), hint(refTrim,
+                     tr("Service: corrects the frequency of the connected radio for receiving and "
+                        "transmitting, on top of the factory calibration. Needs a measuring "
+                        "device.")));
+  connect(refTrim, &QPushButton::clicked, this, &DeviceSettingsView::correctFrequency);
   // CTCSS hold time and receive correction per band (USB only, MD-UV3x0).
   auto addSpin = [&](const QString &key, const QString &label, int from, int to, int step,
                      const QString &suffix, const QString &tip) {
@@ -355,7 +346,7 @@ DeviceSettingsView::DeviceSettingsView(QWidget *parent)
   // Defaults of the firmware, then the last values.
   QMap<QString, QString> values = {
     {"callsign", ""}, {"locator", ""}, {"brightness", "100"}, {"standby", "0"}, {"timer", "6"},
-    {"battery_icon", "0"}, {"timezone", "0"}, {"gps", "0"}, {"gps_time", "0"}, {"voice", "0"},
+    {"battery_icon", "0"}, {"timezone", "0"}, {"voice", "0"},
     {"phonetic", "0"}, {"macro_latch", "1"}, {"auto_shift", "0"}, {"step", "0"},
     {"tx_timeout", "0"}, {"m17_can_rx", "0"}, {"m17_mic_gain", "0"}, {"m17_mic_filter", "0"},
     {"m17_send_loc", "0"}, {"meta_text", ""} };
@@ -408,8 +399,10 @@ DeviceSettingsView::values() const {
   v["voice"] = comboValue(_voice);
   v["phonetic"] = _phonetic->isChecked() ? "1" : "0";
   v["macro_latch"] = _macroLatch->isChecked() ? "1" : "0";
-  v["gps"] = _gps->isChecked() ? "1" : "0";
-  v["gps_time"] = _gpsTime->isChecked() ? "1" : "0";
+  if (_hasGps) {
+    v["gps"] = _gps->isChecked() ? "1" : "0";
+    v["gps_time"] = _gpsTime->isChecked() ? "1" : "0";
+  }
   if (_hasStandbyLed)
     v["standby_led"] = _standbyLed->isChecked() ? "1" : "0";
   foreach (QString key, _audioPresent) {
@@ -452,6 +445,9 @@ DeviceSettingsView::setValues(const QMap<QString, QString> &values) {
   _macroLatch->setChecked("1" == values.value("macro_latch", "1"));
   _gps->setChecked("1" == values.value("gps"));
   _gpsTime->setChecked("1" == values.value("gps_time"));
+  // Not reported by a radio without a GPS receiver (e.g. the DM-1701): hide the card.
+  _hasGps = values.contains("gps");
+  _gpsCard->setVisible(_hasGps);
   // Newer firmware only; read from a radio without it, the setting disappears again.
   _hasStandbyLed = values.contains("standby_led");
   _standbyLed->setChecked("0" != values.value("standby_led", "1"));
@@ -498,6 +494,10 @@ DeviceSettingsView::store() const {
     settings.setValue(it.key(), it.value());
   if (! _hasStandbyLed)
     settings.remove("standby_led");
+  if (! _hasGps) {
+    settings.remove("gps");
+    settings.remove("gps_time");
+  }
   foreach (QString key, audioKeys())
     if (! _audioPresent.contains(key))
       settings.remove(key);
@@ -505,7 +505,7 @@ DeviceSettingsView::store() const {
 }
 
 bool
-DeviceSettingsView::findRadio(USBDeviceDescriptor &port) {
+DeviceSettingsView::findRadio(USBDeviceDescriptor &port, QString *platform) {
   if (OpenRTXXModemInterface::detect().isEmpty()) {
     QMessageBox::information(this, tr("No Radio Found"),
                              tr("No radio running OpenRTX was found. Switch the radio on normally "
@@ -532,7 +532,19 @@ DeviceSettingsView::findRadio(USBDeviceDescriptor &port) {
                          .arg(ident.isEmpty() ? tr("no answer") : ident));
     return false;
   }
+  if (platform)
+    *platform = OpenRTXXModemInterface::platformOf(ident);
   return true;
+}
+
+void
+DeviceSettingsView::correctFrequency() {
+  USBDeviceDescriptor port; QString platform;
+  if (! findRadio(port, &platform))
+    return;
+  QString done = FrequencyTrimDialog::run(port, platform, this);
+  if (! done.isEmpty())
+    emit message(done);
 }
 
 void
@@ -738,7 +750,7 @@ DeviceSettingsView::shownKeys() {
     "voice", "phonetic", "macro_latch", "gps", "gps_time", "meta_text", "standby_led",
     "fm_mic_att_nfm", "fm_mic_att_fm", "m17_mic_db", "m17_tx_bass", "m17_tx_treble", "fm_preemph",
     "fm_compressor", "fm_comp_point", "fm_mic_agc", "fm_agc_level", "m17_rx_level", "m17_rx_bass",
-    "m17_rx_treble", "fm_deemph", "ctcss_tail", "m17_dc", "ref_trim", "ctcss_hold",
+    "m17_rx_treble", "fm_deemph", "ctcss_tail", "m17_dc", "ctcss_hold",
     "rx_trim_vhf", "rx_trim_uhf", "m17_chip", "m17_tx_eq" };
   return shown;
 }
@@ -748,7 +760,7 @@ DeviceSettingsView::audioKeys() {
   static const QStringList keys = {
     "fm_mic_att_nfm", "fm_mic_att_fm", "m17_mic_db", "m17_tx_bass", "m17_tx_treble", "fm_preemph",
     "fm_compressor", "fm_comp_point", "fm_mic_agc", "fm_agc_level", "m17_rx_level", "m17_rx_bass",
-    "m17_rx_treble", "fm_deemph", "ctcss_tail", "m17_dc", "ref_trim", "ctcss_hold",
+    "m17_rx_treble", "fm_deemph", "ctcss_tail", "m17_dc", "ctcss_hold",
     "rx_trim_vhf", "rx_trim_uhf", "m17_chip", "m17_tx_eq" };
   return keys;
 }

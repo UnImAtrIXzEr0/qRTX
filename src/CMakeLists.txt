@@ -84,10 +84,10 @@ qt6_add_executable(qdmr WIN32
   usbaccess.cc usbaccess.hh
   shortcuts.cc shortcuts.hh
   logwindow.cc logwindow.hh
-  selfupdate.cc selfupdate.hh
+  selfupdate.cc selfupdate.hh updatenotice.cc updatenotice.hh
   legacycleanupdialog.cc legacycleanupdialog.hh
   batterygate.cc batterygate.hh confirmdialog.cc confirmdialog.hh
-  qrtxui.cc qrtxui.hh devicesettingsview.cc devicesettingsview.hh messagetemplatesview.cc messagetemplatesview.hh
+  qrtxui.cc qrtxui.hh devicesettingsview.cc devicesettingsview.hh frequencytrimdialog.cc frequencytrimdialog.hh messagetemplatesview.cc messagetemplatesview.hh
   testreportdialog.cc testreportdialog.hh livevaluesdialog.cc livevaluesdialog.hh
   lastheardview.cc lastheardview.hh m17chatview.cc m17chatview.hh
   radiotransferdialog.cc radiotransferdialog.hh
@@ -166,12 +166,10 @@ qt6_add_executable(qdmr WIN32
 #
 # Translations
 #
+# Only complete translations are built in, see i18n/README.md. The other files in i18n/ come from
+# qdmr and do not cover the texts of qRTX. qtbase_de.ts holds the texts of Qt itself.
 qt6_add_translations(qdmr TS_FILES
-  ${PROJECT_SOURCE_DIR}/i18n/de.ts ${PROJECT_SOURCE_DIR}/i18n/en_US.ts
-  ${PROJECT_SOURCE_DIR}/i18n/sv.ts ${PROJECT_SOURCE_DIR}/i18n/it.ts
-  ${PROJECT_SOURCE_DIR}/i18n/nl.ts ${PROJECT_SOURCE_DIR}/i18n/pl.ts
-  ${PROJECT_SOURCE_DIR}/i18n/fr.ts ${PROJECT_SOURCE_DIR}/i18n/pt_BR.ts
-  ${PROJECT_SOURCE_DIR}/i18n/ru.ts ${PROJECT_SOURCE_DIR}/i18n/zh_Hans.ts)
+  ${PROJECT_SOURCE_DIR}/i18n/de.ts ${PROJECT_SOURCE_DIR}/i18n/qtbase_de.ts)
 
 #
 # Icon generation

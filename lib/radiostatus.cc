@@ -1,7 +1,12 @@
 #include "radiostatus.hh"
 #include <QCoreApplication>
 
+/** Set while a text is made in English, whatever the language of the program is. */
+static thread_local bool useEnglish = false;
+
 static QString tr(const char *text) {
+  if (useEnglish)
+    return QString::fromUtf8(text);
   return QCoreApplication::translate("RadioStatus", text);
 }
 
@@ -131,6 +136,22 @@ RadioStatus::format(const QString &key, const QString &value) {
     return QString("%1 s").arg(double(ms)/1000.0, 0, 'f', 1);
   }
   return value;
+}
+
+QString
+RadioStatus::englishLabel(const QString &key) {
+  useEnglish = true;
+  QString text = label(key);
+  useEnglish = false;
+  return text;
+}
+
+QString
+RadioStatus::englishFormat(const QString &key, const QString &value) {
+  useEnglish = true;
+  QString text = format(key, value);
+  useEnglish = false;
+  return text;
 }
 
 QStringList

@@ -192,7 +192,7 @@ LastHeardDialog::clearOnRadio() {
     // The radio restarts after the transfer: read the area back to check it.
     QString ident;
     if (! OpenRTXXModemInterface::waitForRadio(port, ident)) {
-      errMsg(err) << "The radio did not come back after clearing the list.";
+      errMsg(err) << tr("The radio did not come back after clearing the list.");
       return false;
     }
     OpenRTXXModemInterface dev(port, err);

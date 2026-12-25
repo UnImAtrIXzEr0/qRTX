@@ -37,6 +37,7 @@
 #include "shortcuts.hh"
 #include "logwindow.hh"
 #include "selfupdate.hh"
+#include "updatenotice.hh"
 #include "config.hh"
 #include "contact.hh"
 #include "userdatabase.hh"
@@ -376,7 +377,14 @@ MainWindow::MainWindow(Config *config, QWidget *parent)
   hl->setContentsMargins(0, 0, 0, 0);
   hl->setSpacing(0);
   hl->addWidget(navPanel);
-  hl->addWidget(ui->tabs, 1);
+  _updateNotice = new UpdateNotice();
+  connect(_updateNotice, &UpdateNotice::installQrtx, this, [this]() { SelfUpdate::checkForUpdates(this); });
+  connect(_updateNotice, &UpdateNotice::showFirmware, ui->actionFirmwareLibrary, &QAction::trigger);
+  auto content = new QVBoxLayout();
+  content->setSpacing(0);
+  content->addWidget(_updateNotice);
+  content->addWidget(ui->tabs, 1);
+  hl->addLayout(content, 1);
   QWidget *old = takeCentralWidget();
   setCentralWidget(central);
   old->deleteLater();
@@ -403,6 +411,7 @@ void
 MainWindow::updateFeatureVisibility() {
   bool dmr = Settings().showDMRFeatures();
   _channelList->updateFeatureVisibility();
+  _updateNotice->settingsChanged();
   _contactList->updateFeatureVisibility();
   foreach (QTreeWidgetItem *item, _dmrNavItems)
     item->setHidden(! dmr);
@@ -451,11 +460,17 @@ MainWindow::updateUnread() {
 }
 
 void
+MainWindow::checkForUpdates() {
+  _updateNotice->start();
+}
+
+void
 MainWindow::updateRadioStatus() {
   QList<USBDeviceDescriptor> ports = OpenRTXXModemInterface::detect();
   if (ports.isEmpty()) {
     _probed = false; _probedPort.clear(); _probedIdent.clear();
     _chat->setRadio(QString(), QString());
+    _updateNotice->setRadio(QString());
     ui->actionDownload->setEnabled(true);
     ui->actionUpload->setEnabled(true);
     _radioStatus->setText(tr("<span style='color:#6b7783'>&#9679;</span>&nbsp; Not connected"));
@@ -501,6 +516,8 @@ MainWindow::updateRadioStatus() {
     _chat->setRadio(_radioPort, _probedIdent);
   else
     _chat->setRadio(QString(), QString());
+  _updateNotice->setRadio(OpenRTXXModemInterface::Compatibility::Supported == compat
+                          ? _probedIdent : QString());
   ui->actionDownload->setEnabled(ok);
   ui->actionUpload->setEnabled(ok);
   _radioStatus->setToolTip(OpenRTXXModemInterface::compatibilityText(compat, _probedIdent));

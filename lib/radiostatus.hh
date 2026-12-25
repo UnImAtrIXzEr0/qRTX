@@ -29,6 +29,9 @@ public:
   static QString label(const QString &key);
   /** A value with its unit for the user, e.g. "-87 dBm", "435.194947 MHz", "1.2 %". */
   static QString format(const QString &key, const QString &value);
+  /** label() and format() in English in every language of the program, for reports. */
+  static QString englishLabel(const QString &key);
+  static QString englishFormat(const QString &key, const QString &value);
 
   /** Fixed column order of the CSV log: a timestamp column and these keys. Keys the radio sends
    * that are not listed are not logged. */

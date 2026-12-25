@@ -1,5 +1,6 @@
 #include "selfupdate.hh"
 #include "shortcuts.hh"
+#include "updatenotice.hh"
 #include "settings.hh"
 #include "logger.hh"
 #include "build_info.h"
@@ -25,7 +26,6 @@
 #include <QProcess>
 #include <QProgressDialog>
 #include <QPushButton>
-#include <QRegularExpression>
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QUrl>
@@ -37,20 +37,12 @@ static const char *SkippedKey = "install/skippedTime";
 #if defined(Q_OS_WIN)
 /** Suffix of files replaced on Windows while in use, deleted at the next start. */
 static const char *OldSuffix = ".qrtx-old";
-static const char *ReleaseAsset = "qRTX-windows-x64.zip";
-#else
-static const char *ReleaseAsset = "qRTX-x86_64.AppImage";
 #endif
-
-static QString
-tr(const char *text) {
-  return QCoreApplication::translate("SelfUpdate", text);
-}
 
 static QString
 buildText(const QString &build, qint64 time) {
   if (build.isEmpty() && (0 == time))
-    return tr("unknown version");
+    return SelfUpdate::tr("unknown version");
   QString date = time ? QLocale().toString(QDateTime::fromSecsSinceEpoch(time).toLocalTime(),
                                            QLocale::ShortFormat)
                       : QString();
@@ -80,13 +72,13 @@ replaceFile(const QString &source, const QString &target, QString &error) {
     QString old = target + OldSuffix;
     QFile::remove(old);
     if (! QFile::rename(target, old)) {
-      error = tr("Cannot replace '%1'. Is another qRTX still running?")
+      error = SelfUpdate::tr("Cannot replace '%1'. Is another qRTX still running?")
           .arg(QDir::toNativeSeparators(target));
       return false;
     }
   }
   if (! QFile::copy(source, target)) {
-    error = tr("Cannot write '%1'.").arg(QDir::toNativeSeparators(target));
+    error = SelfUpdate::tr("Cannot write '%1'.").arg(QDir::toNativeSeparators(target));
     return false;
   }
   return true;
@@ -255,7 +247,7 @@ fetch(QNetworkAccessManager &network, const QUrl &url, QByteArray &data, QString
   QObject::connect(reply, &QNetworkReply::finished, &loop, &QEventLoop::quit);
   QProgressDialog *progress = nullptr;
   if (progressParent) {
-    progress = new QProgressDialog(tr("Downloading %1...").arg(url.fileName()), tr("Cancel"),
+    progress = new QProgressDialog(SelfUpdate::tr("Downloading %1...").arg(url.fileName()), SelfUpdate::tr("Cancel"),
                                    0, 100, progressParent);
     progress->setWindowModality(Qt::WindowModal);
     progress->setMinimumDuration(0);
@@ -280,7 +272,7 @@ fetch(QNetworkAccessManager &network, const QUrl &url, QByteArray &data, QString
   bool ok = (QNetworkReply::NoError == reply->error());
   if (! ok) {
     if (403 == status && api)
-      error = tr("GitHub refused the request (rate limit?). Please try again later.");
+      error = SelfUpdate::tr("GitHub refused the request (rate limit?). Please try again later.");
     else
       error = reply->errorString();
     // Cancelled by the user: no error to report.
@@ -313,27 +305,17 @@ SelfUpdate::checkForUpdates(QWidget *parent) {
     return;
   }
 
-  // Newest qRTX release with a package for this system. Test builds ("qrtx-test-...") are made
-  // automatically; versions ("v1.0.0-beta.1", shared with the firmware) are tested releases that
-  // hold the firmware and qRTX. A versioned qRTX (beta or stable) is only offered versions, so
-  // beta users never get an untested test build. A test build is offered both; that includes
-  // builds after a version tag ("1.0.0-beta.1+3"), which are test builds too.
+  // Newest qRTX release with a package for this system. Versions ("v1.0.0-beta.1", shared with
+  // the firmware) are tested releases. Test builds ("qrtx-test-...") are made automatically and
+  // only offered if the user asked for them in the preferences.
+  const QList<UpdateCheck::Release> releases = UpdateCheck::parse(data);
+  const UpdateCheck::Release found
+      = UpdateCheck::newestQrtx(releases, Settings().offerTestBuilds());
+  QJsonObject newest;
+  foreach (const QJsonValue &v, QJsonDocument::fromJson(data).array())
+    if (found.isValid() && (found.tag == v.toObject().value("tag_name").toString()))
+      newest = v.toObject();
   const bool versioned = (! QString(QRTX_VERSION).isEmpty()) && (! QString(QRTX_VERSION).contains('+'));
-  QJsonObject newest; QDateTime newestDate;
-  foreach (const QJsonValue &v, QJsonDocument::fromJson(data).array()) {
-    QJsonObject rel = v.toObject();
-    QString relTag = rel.value("tag_name").toString();
-    bool isVersion = QRegularExpression("^v[1-9][0-9]*\\.").match(relTag).hasMatch();
-    if (rel.value("draft").toBool() || ! (isVersion || ((! versioned) && relTag.startsWith("qrtx-"))))
-      continue;
-    if (assetUrl(rel, ReleaseAsset).isEmpty() || assetUrl(rel, "SHA256SUMS").isEmpty())
-      continue;
-    QDateTime date = QDateTime::fromString(rel.value("published_at").toString(), Qt::ISODate);
-    if (newest.isEmpty() || (date > newestDate)) {
-      newest = rel;
-      newestDate = date;
-    }
-  }
   QString current = buildText(QRTX_BUILD_STRING, QRTX_BUILD_TIME);
   if (versioned)
     current = QString("%1 (%2)").arg(QRTX_VERSION, current);
@@ -342,15 +324,9 @@ SelfUpdate::checkForUpdates(QWidget *parent) {
                              tr("No qRTX release for this system found in %1.").arg(repository()));
     return;
   }
-  QString tag = newest.value("tag_name").toString();
-  QString commit = QString(QRTX_BUILD_COMMIT);
-  QString tagSha = tag.section('-', -1);
-  bool same = (! commit.isEmpty()) && (tagSha.size() >= 7) && commit.startsWith(tagSha);
-  // A version release holds the files of the tested build, published later than its commit:
-  // compare the version, not the date.
-  if (tag.startsWith("v") && (! QString(QRTX_VERSION).isEmpty()))
-    same = same || (tag.mid(1) == QString(QRTX_VERSION));
-  if (same || (newestDate.toSecsSinceEpoch() <= qint64(QRTX_BUILD_TIME))) {
+  const QString tag = found.tag;
+  const QDateTime newestDate = found.date;
+  if (! UpdateCheck::isNewerQrtx(found, QRTX_VERSION, QRTX_BUILD_COMMIT, QRTX_BUILD_TIME)) {
     QMessageBox::information(parent, tr("Check for Updates"),
                              tr("qRTX is up to date (%1).\n\nNewest release: %2").arg(current, tag));
     return;
@@ -369,7 +345,8 @@ SelfUpdate::checkForUpdates(QWidget *parent) {
   box.setDefaultButton(install);
   if (newest.value("prerelease").toBool())
     box.setInformativeText(tag.startsWith("v") ? tr("This is a beta version.")
-                                               : tr("This is a test build, made automatically."));
+                                               : tr("Warning: this is an automatic test build, not "
+                                                    "tested on a radio."));
   box.exec();
   if (box.clickedButton() == show) {
     QDesktopServices::openUrl(QUrl(page));
@@ -390,7 +367,7 @@ SelfUpdate::checkForUpdates(QWidget *parent) {
 #endif
 
   QByteArray package, sums;
-  if (! fetch(network, assetUrl(newest, ReleaseAsset), package, error, false, parent)) {
+  if (! fetch(network, assetUrl(newest, UpdateCheck::qrtxAsset()), package, error, false, parent)) {
     // Empty: cancelled by the user.
     if (! error.isEmpty())
       QMessageBox::critical(parent, tr("Download Failed"), error);
@@ -403,14 +380,14 @@ SelfUpdate::checkForUpdates(QWidget *parent) {
   QString expected;
   foreach (const QString &line, QString::fromUtf8(sums).split('\n', Qt::SkipEmptyParts)) {
     QStringList parts = line.simplified().split(' ');
-    if ((2 == parts.size()) && (QString(ReleaseAsset) == parts.at(1).mid(parts.at(1).startsWith('*') ? 1 : 0)))
+    if ((2 == parts.size()) && (UpdateCheck::qrtxAsset() == parts.at(1).mid(parts.at(1).startsWith('*') ? 1 : 0)))
       expected = parts.at(0).toLower();
   }
   QString actual = QCryptographicHash::hash(package, QCryptographicHash::Sha256).toHex();
   if (expected.isEmpty() || (expected != actual)) {
     QMessageBox::critical(parent, tr("Download Failed"),
                           tr("The checksum of %1 does not match SHA256SUMS of release %2. Nothing "
-                             "was installed.").arg(ReleaseAsset, tag));
+                             "was installed.").arg(UpdateCheck::qrtxAsset(), tag));
     return;
   }
 
@@ -419,7 +396,7 @@ SelfUpdate::checkForUpdates(QWidget *parent) {
     QMessageBox::critical(parent, tr("Update Failed"), tr("Cannot create a temporary folder."));
     return;
   }
-  QFile file(tmp.filePath(ReleaseAsset));
+  QFile file(tmp.filePath(UpdateCheck::qrtxAsset()));
   if ((! file.open(QIODevice::WriteOnly)) || (package.size() != file.write(package))) {
     QMessageBox::critical(parent, tr("Update Failed"), tr("Cannot write the download."));
     return;
@@ -435,7 +412,7 @@ SelfUpdate::checkForUpdates(QWidget *parent) {
   if (tar.isEmpty() || (! unzip.waitForFinished(120000)) || (0 != unzip.exitCode())) {
     QMessageBox::critical(parent, tr("Update Failed"),
                           tr("Cannot unpack %1 (tar of Windows not found or failed).")
-                          .arg(ReleaseAsset));
+                          .arg(UpdateCheck::qrtxAsset()));
     return;
   }
   source = tmp.filePath("qRTX/qrtx.exe");

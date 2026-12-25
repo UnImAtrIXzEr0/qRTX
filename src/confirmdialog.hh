@@ -11,4 +11,7 @@
 bool confirmAction(QWidget *parent, const QString &title, const QString &text,
                    const QString &actionText, QMessageBox::Icon icon=QMessageBox::Question);
 
+/** Warns before test builds are offered. Returns @c true if the user wants them. */
+bool confirmTestBuilds(QWidget *parent);
+
 #endif // CONFIRMDIALOG_HH

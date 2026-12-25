@@ -3,6 +3,7 @@
 #include "logger.hh"
 #include "config.h"
 #include "utils.hh"
+#include <QLocale>
 #include <QStandardPaths>
 #include <QDir>
 #include <QFormLayout>
@@ -10,6 +11,9 @@
 #include <QTabBar>
 #include "reflectordirectory.hh"
 #include "openrtx_uv390.hh"
+#include "confirmdialog.hh"
+#include <QCheckBox>
+#include <QVBoxLayout>
 #include <QFileDialog>
 #include <QDesktopServices>
 #include <QHBoxLayout>
@@ -312,6 +316,44 @@ Settings::setHideZoneNote(bool hide) {
   setValue("hideZoneNote", hide);
 }
 
+QString
+Settings::language() const {
+  QString lang = value("language", "en").toString();
+  return QStringList({"en", "de", "system"}).contains(lang) ? lang : QString("en");
+}
+
+void
+Settings::setLanguage(const QString &language) {
+  setValue("language", language);
+}
+
+QString
+Settings::uiLanguage() const {
+  QString lang = language();
+  if ("system" != lang)
+    return lang;
+  // The first language of the system decides, it is not searched for a later German one.
+  return QLocale::system().uiLanguages().value(0).startsWith("de") ? "de" : "en";
+}
+
+bool
+Settings::checkUpdates() const {
+  return value("updates/check", true).toBool();
+}
+void
+Settings::setCheckUpdates(bool enable) {
+  setValue("updates/check", enable);
+}
+
+bool
+Settings::offerTestBuilds() const {
+  return value("updates/testBuilds", false).toBool();
+}
+void
+Settings::setOfferTestBuilds(bool enable) {
+  setValue("updates/testBuilds", enable);
+}
+
 bool
 Settings::showDisclaimer() const {
   return value("showDisclaimer", true).toBool();
@@ -457,6 +499,42 @@ SettingsDialog::SettingsDialog(QWidget *parent)
   radioInterfaceBox->setTitle(tr("Connection"));
   label_14->setText(tr("Disable auto-detect"));
 
+  // Language of the user interface. The names stay untranslated, so everybody finds the own one.
+  auto languageBox = new QGroupBox(tr("Language"));
+  auto languageForm = new QFormLayout(languageBox);
+  _language = new QComboBox();
+  _language->setObjectName("language");
+  _language->addItem(tr("System"), "system");
+  _language->addItem("English", "en");
+  _language->addItem("Deutsch", "de");
+  _language->setCurrentIndex(_language->findData(settings.language()));
+  _language->setToolTip(tr("Language of qRTX. The names of the menu entries of the radio stay "
+                           "English, as on its display."));
+  languageForm->addRow(tr("User interface"), _language);
+  verticalLayout_2->insertWidget(0, languageBox);
+
+  // Updates of qRTX and the firmware.
+  auto updatesBox = new QGroupBox(tr("Updates"));
+  auto updatesLayout = new QVBoxLayout(updatesBox);
+  _checkUpdates = new QCheckBox(tr("Look for a newer qRTX and firmware at the start"));
+  _checkUpdates->setObjectName("checkUpdates");
+  _checkUpdates->setChecked(settings.checkUpdates());
+  _checkUpdates->setToolTip(tr("Loads the public release list from GitHub, at most once a day. "
+                               "GitHub sees the IP address and the qRTX version, nothing else is "
+                               "sent."));
+  _testBuilds = new QCheckBox(tr("Offer test builds, too (not recommended)"));
+  _testBuilds->setObjectName("testBuilds");
+  _testBuilds->setChecked(settings.offerTestBuilds());
+  _testBuilds->setToolTip(tr("Off: only betas and stable releases are offered."));
+  // clicked(): only the user gets asked
+  connect(_testBuilds, &QCheckBox::clicked, this, [this](bool checked) {
+    if (checked && (! confirmTestBuilds(this)))
+      _testBuilds->setChecked(false);
+  });
+  updatesLayout->addWidget(_checkUpdates);
+  updatesLayout->addWidget(_testBuilds);
+  verticalLayout_2->insertWidget(1, updatesBox);
+
   // Sources of the M17 reflector list (used by the reflector directory).
   _reflectorBox = new QGroupBox(tr("M17 Reflector List"));
   auto reflectorForm = new QFormLayout(_reflectorBox);
@@ -532,7 +610,7 @@ SettingsDialog::SettingsDialog(QWidget *parent)
   verticalLayout_2->insertWidget(verticalLayout_2->indexOf(_reflectorBox)+1, _backupBox);
 
   // Keep the boxes compact, the free space goes below them.
-  for (auto box: QList<QGroupBox *>{radioInterfaceBox, radioProgrammingBox, callSignDBBox,
+  for (auto box: QList<QGroupBox *>{languageBox, updatesBox, radioInterfaceBox, radioProgrammingBox, callSignDBBox,
                                     _reflectorBox, _backupBox})
     box->setSizePolicy(QSizePolicy::MinimumExpanding, QSizePolicy::Maximum);
   verticalLayout_2->addStretch(1);
@@ -614,6 +692,9 @@ SettingsDialog::accept() {
   else
     settings.setValue(OpenRTXUV390::backupDirectoryKey(), backup);
 
+  settings.setLanguage(_language->currentData().toString());
+  settings.setCheckUpdates(_checkUpdates->isChecked());
+  settings.setOfferTestBuilds(_testBuilds->isChecked());
   settings.setQueryPosition(queryLocation->isChecked());
   settings.setLocator(locatorEntry->text().simplified());
   settings.setRepeaterSearchRadius(Ui::SettingsDialog::searchRadius->value());

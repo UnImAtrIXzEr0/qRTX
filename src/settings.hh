@@ -3,6 +3,7 @@
 
 #include <QDir>
 #include <QSettings>
+#include <QComboBox>
 #include <QDateTime>
 #include <QGeoPositionInfoSource>
 #include <QGeoCoordinate>
@@ -98,6 +99,20 @@ public:
   bool hideZoneNote() const;
   void setHideZoneNote(bool hide);
 
+  /** Language of the user interface as chosen in the preferences: "en" (default), "de" or
+   * "system" (German on a German system, English on any other). */
+  QString language() const;
+  void setLanguage(const QString &language);
+  /** The language to show: "en" or "de". */
+  QString uiLanguage() const;
+
+  /** Look for a newer qRTX and firmware at the start (default on). */
+  bool checkUpdates() const;
+  void setCheckUpdates(bool enable);
+  /** Offer automatic test builds, too (default off: only betas and stable releases). */
+  bool offerTestBuilds() const;
+  void setOfferTestBuilds(bool enable);
+
   bool showDisclaimer() const;
   void setShowDisclaimer(bool show);
 
@@ -142,6 +157,9 @@ protected slots:
 
 protected:
   QGeoPositionInfoSource *_source;
+  QComboBox *_language;
+  QCheckBox *_checkUpdates;
+  QCheckBox *_testBuilds;
   QGroupBox *_reflectorBox;
   QLineEdit *_dvrefUrl;
   QLineEdit *_hostFileUrl;

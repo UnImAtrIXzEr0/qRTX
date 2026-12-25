@@ -149,13 +149,15 @@ qt_add_executable(dialog_test dialog_test.cc dialog_test.hh
   ${APP_DIR}/confirmdialog.cc ${APP_DIR}/batterygate.cc ${APP_DIR}/jobrunner.cc
   ${APP_DIR}/radiotransferdialog.cc ${APP_DIR}/radiotransferdialog.hh
   ${APP_DIR}/firmwaredownload.cc ${APP_DIR}/firmwaredownload.hh
+  ${APP_DIR}/frequencytrimdialog.cc ${APP_DIR}/frequencytrimdialog.hh
   ${APP_DIR}/flageditdialog.cc ${APP_DIR}/flageditdialog.hh ${APP_DIR}/flageditdialog.ui
   ${APP_DIR}/settings.cc ${APP_DIR}/settings.hh ${APP_DIR}/settingsdialog.ui
   ${APP_DIR}/reflectordirectory.cc ${APP_DIR}/reflectordirectory.hh
   ${APP_DIR}/repeaterbooksource.cc ${APP_DIR}/repeaterbooksource.hh
   ${APP_DIR}/repeaterdatabase.cc ${APP_DIR}/repeaterdatabase.hh
+  ${APP_DIR}/updatenotice.cc ${APP_DIR}/updatenotice.hh
   ${APP_DIR}/qrtxui.cc ${APP_DIR}/qrtxui.hh)
-target_include_directories(dialog_test PRIVATE ${APP_DIR})
+target_include_directories(dialog_test PRIVATE ${APP_DIR} ${PROJECT_BINARY_DIR}/src)
 target_link_libraries(dialog_test PRIVATE Qt6::Core Qt6::Widgets Qt6::Network Qt6::Positioning Qt6::SerialPort Qt6::Concurrent Qt6::Test libdmrconf ${ADDITIONAL_LIBS})
 if (UNIX AND NOT APPLE)
   target_link_libraries(dialog_test PRIVATE util)
@@ -181,3 +183,10 @@ add_test(NAME OpenRTXSms COMMAND openrtx_sms_test)
 qt_add_executable(openrtx_chat_test openrtx_chat_test.cc openrtx_chat_test.hh)
 target_link_libraries(openrtx_chat_test PRIVATE Qt6::Core Qt6::SerialPort Qt6::Test libdmrconf ${ADDITIONAL_LIBS})
 add_test(NAME OpenRTXChat COMMAND openrtx_chat_test)
+
+# Every text of the program must have a German translation (i18n/README.md)
+find_package(Python3 COMPONENTS Interpreter)
+if (Python3_FOUND AND TARGET Qt6::lupdate)
+  add_test(NAME GermanTranslation
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/i18n/translations.py check --lupdate $<TARGET_FILE:Qt6::lupdate>)
+endif()

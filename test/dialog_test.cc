@@ -1,25 +1,39 @@
 #include "dialog_test.hh"
 #include "confirmdialog.hh"
+#include "settings.hh"
 #include "batterygate.hh"
 #include "jobrunner.hh"
 #include "firmwaredownload.hh"
 #include "flageditdialog.hh"
+#include "frequencytrimdialog.hh"
 #include "radiotransferdialog.hh"
 #include "openrtx_uv390.hh"
+#include "updatenotice.hh"
+#include "build_info.h"
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QTcpSocket>
+#include "usbserial.hh"
 #include <QTest>
 #include <QApplication>
 #include <QAbstractButton>
 #include <QCheckBox>
 #include <QDialogButtonBox>
 #include <QDir>
+#include <QDoubleSpinBox>
 #include <QElapsedTimer>
+#include <QLabel>
+#include <QLayout>
 #include <QListWidget>
+#include <QLocale>
 #include <QMetaEnum>
 #include <QPointer>
 #include <QProgressDialog>
 #include <QPushButton>
 #include <QSettings>
 #include <QSignalSpy>
+#include <QSpinBox>
 #include <QTcpServer>
 #include <QTemporaryDir>
 #include <QThread>
@@ -76,6 +90,22 @@ DialogTest::initTestCase() {
   // The settings go to the temporary XDG_CONFIG_HOME set in main().
   QApplication::setOrganizationName("qrtx-test");
   QApplication::setApplicationName("dialog-test");
+}
+
+void
+DialogTest::testLanguage() {
+  Settings settings;
+  settings.remove("language");
+  QCOMPARE(settings.language(), QString("en"));
+  QCOMPARE(settings.uiLanguage(), QString("en"));
+  settings.setLanguage("de");
+  QCOMPARE(settings.uiLanguage(), QString("de"));
+  settings.setLanguage("system");
+  bool german = QLocale::system().uiLanguages().value(0).startsWith("de");
+  QCOMPARE(settings.uiLanguage(), QString(german ? "de" : "en"));
+  settings.setValue("language", "xx");
+  QCOMPARE(settings.uiLanguage(), QString("en"));
+  settings.remove("language");
 }
 
 void
@@ -189,6 +219,224 @@ DialogTest::testDownloadCancel() {
 }
 
 void
+DialogTest::testVersionOrder_data() {
+  QTest::addColumn<QString>("a");
+  QTest::addColumn<QString>("b");
+  QTest::addColumn<int>("order");
+  QTest::newRow("same") << "1.0.0-beta.2" << "1.0.0-beta.2" << 0;
+  QTest::newRow("commits after the tag") << "1.0.0-beta.2" << "1.0.0-beta.2+57.4d10f25" << 0;
+  QTest::newRow("next beta") << "1.0.0-beta.3" << "1.0.0-beta.2" << 1;
+  QTest::newRow("ten after nine") << "1.0.0-beta.10" << "1.0.0-beta.9" << 1;
+  QTest::newRow("stable after beta") << "1.0.0" << "1.0.0-beta.9" << 1;
+  QTest::newRow("beta of the next version") << "1.1.0-beta.1" << "1.0.0" << 1;
+  QTest::newRow("rc after beta") << "1.0.0-rc.1" << "1.0.0-beta.4" << 1;
+}
+
+void
+DialogTest::testVersionOrder() {
+  QFETCH(QString, a);
+  QFETCH(QString, b);
+  QFETCH(int, order);
+  bool ok = false;
+  int ab = UpdateCheck::compareVersions(a, b, &ok), ba = UpdateCheck::compareVersions(b, a);
+  QVERIFY(ok);
+  QCOMPARE((ab > 0) - (ab < 0), order);
+  QCOMPARE((ba > 0) - (ba < 0), -order);
+  UpdateCheck::compareVersions(a, "4d10f25", &ok);
+  QVERIFY(! ok);
+}
+
+static QJsonObject
+release(const QString &tag, const QString &date, const QStringList &assets) {
+  QJsonArray list;
+  foreach (const QString &name, assets + QStringList("SHA256SUMS"))
+    list.append(QJsonObject{{"name", name}, {"browser_download_url", "https://example.org"}});
+  return QJsonObject{{"tag_name", tag}, {"published_at", date}, {"draft", false},
+                     {"prerelease", true}, {"assets", list}};
+}
+
+static QByteArray
+releaseList(const QString &version) {
+  const QString fw = "openrtx_mduv3x0.bin", app = UpdateCheck::qrtxAsset();
+  QJsonObject draft = release("v9.0.0", "2099-01-09T00:00:00Z", {fw, app});
+  draft["draft"] = true;
+  return QJsonDocument(QJsonArray{
+    draft,
+    release("test-20990103-0000-bbbbbbbb", "2099-01-03T00:00:00Z", {fw}),
+    release("qrtx-test-20990103-0000-cccccccc", "2099-01-03T00:00:00Z", {app}),
+    release(version, "2099-01-02T00:00:00Z", {fw, app}),
+    release("test-20990101-0000-aaaaaaaa", "2099-01-01T00:00:00Z", {fw}),
+    release("v1.0.0-beta.2", "2026-12-23T05:24:26Z", {fw, app})}).toJson();
+}
+
+void
+DialogTest::testUpdateChoice() {
+  const QByteArray json = releaseList("v1.0.0-beta.3");
+  const auto list = UpdateCheck::parse(json);
+  QCOMPARE(list.size(), 5);
+  QCOMPARE(UpdateCheck::parse(UpdateCheck::compact(json)).size(), 5);
+  QVERIFY(UpdateCheck::parse("{\"message\": \"rate limit\"}").isEmpty());
+
+  // Test builds only on request
+  const auto beta = UpdateCheck::newestQrtx(list, false), test = UpdateCheck::newestQrtx(list, true);
+  QCOMPARE(beta.tag, QString("v1.0.0-beta.3"));
+  QCOMPARE(test.tag, QString("qrtx-test-20990103-0000-cccccccc"));
+  QVERIFY(UpdateCheck::isNewerQrtx(beta, "1.0.0-beta.2", "ddddddddd", 0));
+  QVERIFY(UpdateCheck::isNewerQrtx(beta, "1.0.0-beta.2+5", "ddddddddd", 0));
+  QVERIFY(! UpdateCheck::isNewerQrtx(beta, "1.0.0-beta.3", "ddddddddd", 0));
+  QVERIFY(! UpdateCheck::isNewerQrtx(beta, "1.0.0", "ddddddddd", 0));
+  QVERIFY(! UpdateCheck::isNewerQrtx(test, "1.0.0-beta.3+1", "ccccccccccc", 0));
+  QVERIFY(UpdateCheck::isNewerQrtx(test, "1.0.0-beta.3+1", "ddddddddd", 0));
+
+  const auto fw = UpdateCheck::newestFirmware(list, "openrtx_mduv3x0.bin", false);
+  const auto fwTest = UpdateCheck::newestFirmware(list, "openrtx_mduv3x0.bin", true);
+  QCOMPARE(fw.tag, QString("v1.0.0-beta.3"));
+  QCOMPARE(fwTest.tag, QString("test-20990103-0000-bbbbbbbb"));
+  QVERIFY(! UpdateCheck::newestFirmware(list, "openrtx_dm1701.bin", true).isValid());
+  QVERIFY(UpdateCheck::isNewerFirmware(fw, "1.0.0-beta.2+6c24638", list));
+  QVERIFY(UpdateCheck::isNewerFirmware(fw, "1.0.0-beta.2+57.4d10f25", list));
+  QVERIFY(! UpdateCheck::isNewerFirmware(fw, "1.0.0-beta.3+6c24638", list));
+  QVERIFY(! UpdateCheck::isNewerFirmware(fw, "1.0.0-beta.3+4.6c24638", list));
+  // Only a commit: known or somebody's own build
+  QVERIFY(UpdateCheck::isNewerFirmware(fw, "aaaaaaa", list));
+  QVERIFY(! UpdateCheck::isNewerFirmware(fw, "1234567", list));
+  QVERIFY(! UpdateCheck::isNewerFirmware(fw, "", list));
+  // Test builds
+  QVERIFY(UpdateCheck::isNewerFirmware(fwTest, "1.0.0-beta.3+6c24638", list));
+  QVERIFY(UpdateCheck::isNewerFirmware(fwTest, "1.0.0-beta.2+9.aaaaaaa", list));
+  QVERIFY(! UpdateCheck::isNewerFirmware(fwTest, "1.0.0-beta.3+9.bbbbbbb", list));
+  QVERIFY(! UpdateCheck::isNewerFirmware(fwTest, "1.0.0-beta.3+9.1234567-dirty", list));
+}
+
+/* Stands in for the GitHub API. */
+class ReleaseServer: public QTcpServer
+{
+public:
+  explicit ReleaseServer(const QByteArray &answer) {
+    connect(this, &QTcpServer::newConnection, this, [this, answer]() {
+      QTcpSocket *socket = nextPendingConnection();
+      connect(socket, &QTcpSocket::readyRead, socket, [this, socket, answer]() {
+        requests.append(socket->readAll());
+        socket->write(answer);
+        socket->disconnectFromHost();
+      });
+    });
+    listen(QHostAddress::LocalHost);
+    qputenv("QRTX_RELEASES_API", QString("http://127.0.0.1:%1").arg(serverPort()).toUtf8());
+    qputenv("no_proxy", "127.0.0.1");
+  }
+  QList<QByteArray> requests;
+};
+
+void
+DialogTest::testUpdateNotice() {
+  Settings settings;
+  settings.remove("updates");
+  const QByteArray json = releaseList("v99.0.0");
+  const QString radio = "OpenRTX MD-UV3x0 1.0.0-beta.2+6c24638 ORTXSEG1 WL";
+  auto shown = [](UpdateNotice &notice, const char *name) {
+    return ! notice.findChild<QFrame *>(name)->isHidden();
+  };
+
+  // An error stays silent and is tried again
+  {
+    ReleaseServer server("HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\n\r\n");
+    UpdateNotice notice;
+    notice.start();
+    QTRY_COMPARE(server.requests.size(), 1);
+    QTest::qWait(200);
+    QVERIFY(notice.isHidden());
+    QVERIFY(! settings.contains("updates/checked"));
+  }
+
+  ReleaseServer server("HTTP/1.1 200 OK\r\nContent-Length: " + QByteArray::number(json.size())
+                       + "\r\n\r\n" + json);
+  // Switched off: no request
+  settings.setCheckUpdates(false);
+  {
+    UpdateNotice notice;
+    notice.setRadio(radio);
+    notice.start();
+    QTest::qWait(200);
+    QCOMPARE(server.requests.size(), 0);
+    QVERIFY(notice.isHidden());
+  }
+  settings.setCheckUpdates(true);
+
+  {
+    UpdateNotice notice;
+    notice.start();
+    QTRY_VERIFY(shown(notice, "qrtxUpdate"));
+    QVERIFY(! server.requests.at(0).contains("Cookie"));
+    // The firmware only with a radio
+    QVERIFY(! shown(notice, "firmwareUpdate"));
+    notice.setRadio(radio);
+    QVERIFY(shown(notice, "firmwareUpdate"));
+    foreach (QLabel *label, notice.findChildren<QLabel *>())
+      QVERIFY(label->text().contains("v99.0.0") && (! label->text().contains("Warning")));
+    notice.setRadio(QString());
+    QVERIFY(! shown(notice, "firmwareUpdate"));
+    notice.findChild<QPushButton *>("qrtxUpdateLater")->click();
+    QVERIFY(notice.isHidden());
+  }
+  {
+    // Next start on the same day: no new request, "Later" is over
+    UpdateNotice notice;
+    notice.setRadio(radio);
+    notice.start();
+    QVERIFY(shown(notice, "qrtxUpdate"));
+    notice.findChild<QPushButton *>("firmwareUpdateSkip")->click();
+    QVERIFY(! shown(notice, "firmwareUpdate"));
+    QVERIFY(shown(notice, "qrtxUpdate"));
+    notice.findChild<QPushButton *>("qrtxUpdateSkip")->click();
+    QTest::qWait(200);
+    QCOMPARE(server.requests.size(), 1);
+  }
+  {
+    // Skipped for good, but test builds are other releases and come with a warning
+    UpdateNotice notice;
+    notice.setRadio(radio);
+    notice.start();
+    QVERIFY(notice.isHidden());
+    settings.setOfferTestBuilds(true);
+    notice.settingsChanged();
+    QVERIFY(shown(notice, "qrtxUpdate"));
+    foreach (QLabel *label, notice.findChildren<QLabel *>())
+      QVERIFY(label->text().contains("test-2099") && label->text().contains("Warning"));
+  }
+  // A day later
+  settings.setValue("updates/checked", QDateTime::currentDateTimeUtc().addSecs(-25*3600));
+  UpdateNotice notice;
+  notice.start();
+  QTRY_COMPARE(server.requests.size(), 2);
+  settings.remove("updates");
+}
+
+void
+DialogTest::testTestBuildsWarning_data() {
+  rejectRows();
+  QTest::newRow("Offer Test Builds") << How::Accept;
+}
+
+void
+DialogTest::testTestBuildsWarning() {
+  QFETCH(How, how);
+  Settings settings;
+  settings.remove("updates");
+  SettingsDialog dialog;
+  auto box = dialog.findChild<QCheckBox *>("testBuilds");
+  QVERIFY(dialog.findChild<QCheckBox *>("checkUpdates")->isChecked());
+  QVERIFY(! box->isChecked());
+  dialog.show();
+  leaveModal(how);
+  box->click();
+  QCOMPARE(box->isChecked(), How::Accept == how);
+  dialog.accept();
+  QCOMPARE(settings.offerTestBuilds(), How::Accept == how);
+  settings.remove("updates");
+}
+
+void
 DialogTest::testFlagDialog_data() {
   rejectRows();
   QTest::newRow("OK") << How::Accept;
@@ -233,6 +481,10 @@ public:
   QString port;
   std::atomic<bool> stop{false}, cancelled{false};
   std::atomic<int> blocks{0};
+  /** Answer to ORTX-GET, set before start(). */
+  QByteArray settings;
+  /** Arguments of ORTX-SET, read after stopping the radio. */
+  QList<QByteArray> written;
 
 protected:
   int get(int timeout=100) {
@@ -257,6 +509,12 @@ protected:
         line = line.trimmed();
         if ("ORTX?" == line)
           put("OpenRTX MD-UV3x0 test ORTXSEG1 WL RTXC FULL\r\n");
+        else if ("ORTX-GET" == line)
+          put(settings + "END\r\n");
+        else if (line.startsWith("ORTX-SET ")) {
+          written.append(line.mid(9));
+          put("OK\r\n");
+        }
         else if (line.startsWith("ORTX-READ")) {
           put("OK READ\r\n");
           send();
@@ -343,6 +601,125 @@ DialogTest::testWriteNotCancellable() {
   QVERIFY(! radio.downloadCancelled());
   dialog.finish();
   QVERIFY(! dialog.isVisible());
+}
+
+void
+DialogTest::testFrequencyTrim() {
+  const double step = FrequencyTrimDialog::ppbPerStep("MD-UV3x0");
+  QCOMPARE(FrequencyTrimDialog::ppbPerStep("MD-3x0"), 0.0);
+  // 890 Hz too low at 435 MHz: 21 steps up, and on top of a stored value
+  QCOMPARE(FrequencyTrimDialog::newTrim(0, 435e6, 434999110, step), 21);
+  QCOMPARE(FrequencyTrimDialog::newTrim(5, 435e6, 434999110, step), 26);
+  QCOMPARE(FrequencyTrimDialog::newTrim(0, 435e6, 435000890, step), -21);
+  // The same error in Hz is three times as many ppm on 2 m
+  QCOMPARE(FrequencyTrimDialog::newTrim(0, 145e6, 144999860, step), 10);
+  QCOMPARE(FrequencyTrimDialog::newTrim(7, 435e6, 435e6, step), 7);
+  // Never beyond the range of the firmware
+  QCOMPARE(FrequencyTrimDialog::newTrim(0, 435e6, 434e6, step), 383);
+  QCOMPARE(FrequencyTrimDialog::newTrim(0, 435e6, 436e6, step), -383);
+}
+
+void
+DialogTest::testFrequencyTrimDialog_data() {
+  rejectRows();
+}
+
+void
+DialogTest::testFrequencyTrimDialog() {
+  QFETCH(How, how);
+  FrequencyTrimDialog dialog("Radio", 5, 96.6);
+  dialog.show();
+  QPushButton *write = nullptr;
+  foreach (QPushButton *b, dialog.findChildren<QPushButton *>())
+    if ("Write to Radio" == b->text().remove('&'))
+      write = b;
+  QVERIFY(write);
+  auto nominal = dialog.findChild<QDoubleSpinBox *>("nominal");
+  auto measured = dialog.findChild<QDoubleSpinBox *>("measured");
+  auto reset = dialog.findChild<QPushButton *>("reset");
+
+  // Everything fits, also with the note about RX trims
+  dialog.setRxTrim(0, 250);
+  QVERIFY(dialog.height() >= dialog.layout()->totalHeightForWidth(dialog.width()));
+
+  // Starts with the stored value: nothing to write
+  QCOMPARE(dialog.trim(), 5);
+  QVERIFY(! write->isEnabled());
+  measured->setValue(434.999110);
+  QCOMPARE(dialog.trim(), 26);
+  QVERIFY(write->isEnabled());
+  // Enter ends the input, but does not write
+  QSignalSpy accepted(&dialog, &QDialog::accepted);
+  QTest::keyClick(measured, Qt::Key_Return);
+  QCOMPARE(accepted.count(), 0);
+  QVERIFY(dialog.isVisible());
+  // Decimal point and comma, whatever the locale is
+  foreach (const QString &text, QStringList({"434.999110", "434,999110"})) {
+    measured->selectAll();
+    QTest::keyClicks(measured, text);
+    QCOMPARE(measured->value(), 434.999110);
+    QCOMPARE(dialog.trim(), 26);
+  }
+  // Another frequency drops the old measurement
+  nominal->setValue(145);
+  QCOMPARE(dialog.trim(), 5);
+  QVERIFY(! write->isEnabled());
+  reset->click();
+  QCOMPARE(dialog.trim(), 0);
+  QVERIFY(write->isEnabled());
+
+  leave(&dialog, how);
+  QCOMPARE(accepted.count(), 0);
+  dialog.show();
+  write->click();
+  QCOMPARE(accepted.count(), 1);
+}
+
+void
+DialogTest::testFrequencyTrimRadio() {
+#if defined(Q_OS_LINUX)
+  FakeRadio fake;
+  QVERIFY(! fake.port.isEmpty());
+  fake.settings = "brightness=80\r\nref_trim=-3\r\nrx_trim_vhf=0\r\nrx_trim_uhf=250\r\n";
+  fake.start();
+  USBSerial::Descriptor port(0x0483, 0x5740, fake.port);
+
+  // Polls for the dialog, which opens after the settings were read
+  auto operate = [](std::function<void(FrequencyTrimDialog *)> action) {
+    auto timer = new QTimer(qApp);
+    QObject::connect(timer, &QTimer::timeout, [timer, action]() {
+      auto dialog = qobject_cast<FrequencyTrimDialog *>(QApplication::activeModalWidget());
+      if (! dialog)
+        return;
+      timer->stop(); timer->deleteLater();
+      action(dialog);
+    });
+    timer->start(50);
+  };
+
+  int shown = 0;
+  operate([&shown](FrequencyTrimDialog *dialog) {
+    shown = dialog->trim();
+    QVERIFY(dialog->findChild<QLabel *>("rxTrim")->isVisible());
+    dialog->findChild<QDoubleSpinBox *>("measured")->setValue(434.999110);
+    leave(dialog, How::Cancel);
+  });
+  QVERIFY(FrequencyTrimDialog::run(port, "MD-UV3x0", nullptr).isEmpty());
+  QCOMPARE(shown, -3);
+
+  operate([](FrequencyTrimDialog *dialog) {
+    dialog->findChild<QDoubleSpinBox *>("measured")->setValue(434.999110);
+    foreach (QPushButton *b, dialog->findChildren<QPushButton *>())
+      if ("Write to Radio" == b->text().remove('&'))
+        b->click();
+  });
+  QVERIFY(! FrequencyTrimDialog::run(port, "MD-UV3x0", nullptr).isEmpty());
+  fake.stop = true;
+  QVERIFY(fake.wait(2000));
+  QCOMPARE(fake.written, QList<QByteArray>({"ref_trim=18"}));
+#else
+  QSKIP("Needs a pseudo terminal.");
+#endif
 }
 
 int

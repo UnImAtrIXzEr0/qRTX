@@ -10,6 +10,8 @@ class DialogTest: public QObject
 
 private slots:
   void initTestCase();
+  /** Language of the user interface: English unless German is chosen. */
+  void testLanguage();
   /** confirmAction(), the question before the full device backup. */
   void testConfirm_data();
   void testConfirm();
@@ -24,6 +26,16 @@ private slots:
   /** Closing the firmware download while a request runs. */
   void testDownloadCancel_data();
   void testDownloadCancel();
+  /** Order of versions, semver.org with betas. */
+  void testVersionOrder_data();
+  void testVersionOrder();
+  /** Which qRTX and firmware release is offered to whom. */
+  void testUpdateChoice();
+  /** The notice in the main window: shown, skipped, put off, switched off, silent on errors. */
+  void testUpdateNotice();
+  /** Test builds are only offered after a warning. */
+  void testTestBuildsWarning_data();
+  void testTestBuildsWarning();
   /** Flags edited in a list: only OK writes them. */
   void testFlagDialog_data();
   void testFlagDialog();
@@ -32,6 +44,14 @@ private slots:
   void testBackupCancel();
   /** The window of a write has no Cancel button and ignores Esc and close. */
   void testWriteNotCancellable();
+  /** Frequency correction worked out from a measured carrier. */
+  void testFrequencyTrim();
+  /** Frequency correction dialog: only its Write button accepts. */
+  void testFrequencyTrimDialog_data();
+  void testFrequencyTrimDialog();
+  /** Frequency correction against a simulated radio: what is written, and that nothing is
+   * written on Cancel. */
+  void testFrequencyTrimRadio();
 };
 
 #endif // DIALOG_TEST_HH

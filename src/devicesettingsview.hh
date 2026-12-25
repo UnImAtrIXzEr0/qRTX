@@ -51,6 +51,9 @@ public slots:
   /** Loads a profile file into the page. Nothing is written to the radio: the user checks the
    * page and writes it with "Write to Radio" (which shows every change first). */
   void importProfile();
+  /** Service: corrects the reference oscillator of the connected radio, see
+   * @c FrequencyTrimDialog. */
+  void correctFrequency();
 
 signals:
   /** A status message for the status bar. */
@@ -60,8 +63,9 @@ protected:
   void store() const;
   /** Shows or hides the rows of @c hiddenKeys, kept between sessions. */
   void toggleHiddenRows();
-  /** Finds the radio, checks for the SET capability. Returns false with a message box if not. */
-  bool findRadio(class USBDeviceDescriptor &port);
+  /** Finds the radio, checks for the SET capability. Returns false with a message box if not.
+   * @c platform receives the platform name of the firmware. */
+  bool findRadio(class USBDeviceDescriptor &port, QString *platform=nullptr);
 
 protected:
   QLineEdit *_callsign, *_locator, *_metaText;
@@ -73,13 +77,15 @@ protected:
   QCheckBox *_standbyLed;
   QFormLayout *_displayForm;
   bool _hasStandbyLed = false;
+  /** The radio reported the GPS settings: firmware without a GPS receiver leaves them out. */
+  bool _hasGps = false;
   /** Settings > Audio of newer firmware (Microphone, Speaker). Each row is shown only once the
    * radio reported its key, keyed as the firmware names them. */
   QMap<QString, QWidget *> _audio;
   QMap<QString, QFormLayout *> _audioForm;
   /** Keys of _audio the radio (or the last session) reported. */
   QStringList _audioPresent;
-  class Card *_micCard, *_spkCard;
+  class Card *_micCard, *_spkCard, *_gpsCard;
   QFormLayout *_m17Form, *_radioForm;
   /** Filter M17 in the Microphone card; mirrors _micFilter, which newer firmware moved there. */
   QCheckBox *_micFilterAudio;

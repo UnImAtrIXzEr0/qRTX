@@ -26,6 +26,28 @@
 #include <QFile>
 #include <QStandardPaths>
 
+/* Texts of the choices. The report is posted publicly on the release page and is always written in
+ * English, the window shows them translated. */
+static const char *GpsChoices[] = {
+  QT_TRANSLATE_NOOP("TestReportDialog", "Unknown"),
+  QT_TRANSLATE_NOOP("TestReportDialog", "With GPS"),
+  QT_TRANSLATE_NOOP("TestReportDialog", "Without GPS") };
+static const char *ResultChoices[] = {
+  QT_TRANSLATE_NOOP("TestReportDialog", "Not tested"),
+  QT_TRANSLATE_NOOP("TestReportDialog", "Works"),
+  QT_TRANSLATE_NOOP("TestReportDialog", "Problem (see notes)") };
+static const char *CheckItems[] = {
+  QT_TRANSLATE_NOOP("TestReportDialog", "Boots, display and backlight"),
+  QT_TRANSLATE_NOOP("TestReportDialog", "Keys, volume and channel knob"),
+  QT_TRANSLATE_NOOP("TestReportDialog", "FM receive (incl. squelch, CTCSS)"),
+  QT_TRANSLATE_NOOP("TestReportDialog", "FM transmit (incl. CTCSS, repeater shift)"),
+  QT_TRANSLATE_NOOP("TestReportDialog", "M17 receive"),
+  QT_TRANSLATE_NOOP("TestReportDialog", "M17 transmit (audio quality)"),
+  QT_TRANSLATE_NOOP("TestReportDialog", "GPS position"),
+  QT_TRANSLATE_NOOP("TestReportDialog", "Battery indicator and charging"),
+  QT_TRANSLATE_NOOP("TestReportDialog", "Read and write the codeplug with qRTX"),
+  QT_TRANSLATE_NOOP("TestReportDialog", "Device settings with qRTX") };
+
 TestReportDialog::TestReportDialog(QWidget *parent)
   : QDialog(parent)
 {
@@ -74,7 +96,8 @@ TestReportDialog::TestReportDialog(QWidget *parent)
   _model->setEditable(true);
   _model->addItems({tr("Please select"), "TYT MD-UV380", "TYT MD-UV390", "Retevis RT3S"});
   _gps = new QComboBox();
-  _gps->addItems({tr("Unknown"), tr("With GPS"), tr("Without GPS")});
+  for (const char *choice: GpsChoices)
+    _gps->addItem(tr(choice));
   _band = new QLineEdit();
   _band->setPlaceholderText(tr("e.g. bought 2023 in Germany, label on the back says ..."));
   radioCard->form()->addRow(tr("Model (label)"), _model);
@@ -84,16 +107,11 @@ TestReportDialog::TestReportDialog(QWidget *parent)
 
   // Checklist
   auto checkCard = new Card(tr("What did you try?"), tr("Leave untested items as they are."));
-  QStringList items = {
-    tr("Boots, display and backlight"), tr("Keys, volume and channel knob"),
-    tr("FM receive (incl. squelch, CTCSS)"), tr("FM transmit (incl. CTCSS, repeater shift)"),
-    tr("M17 receive"), tr("M17 transmit (audio quality)"), tr("GPS position"),
-    tr("Battery indicator and charging"), tr("Read and write the codeplug with qRTX"),
-    tr("Device settings with qRTX") };
-  for (const QString &item: items) {
+  for (const char *item: CheckItems) {
     auto result = new QComboBox();
-    result->addItems({tr("Not tested"), tr("Works"), tr("Problem (see notes)")});
-    checkCard->form()->addRow(item, result);
+    for (const char *choice: ResultChoices)
+      result->addItem(tr(choice));
+    checkCard->form()->addRow(tr(item), result);
     _checks.append({item, result});
   }
   cl->addWidget(checkCard);
@@ -201,7 +219,7 @@ TestReportDialog::report() const {
   QString r;
   r += "## Device report\n\n";
   r += QString("- **Radio (label):** %1\n").arg(0 == _model->currentIndex() ? "?" : _model->currentText());
-  r += QString("- **GPS:** %1\n").arg(_gps->currentText());
+  r += QString("- **GPS:** %1\n").arg(GpsChoices[qMax(0, _gps->currentIndex())]);
   if (! _band->text().trimmed().isEmpty())
     r += QString("- **Details:** %1\n").arg(_band->text().trimmed());
   r += QString("- **Firmware:** `%1`\n").arg(_ident.isEmpty() ? QString("not read") : _ident);
@@ -213,7 +231,7 @@ TestReportDialog::report() const {
 
   r += "| Function | Result |\n|---|---|\n";
   for (const Check &c: _checks) {
-    QString res = c.result->currentText();
+    QString res = ResultChoices[qMax(0, c.result->currentIndex())];
     if (1 == c.result->currentIndex()) res = "✅ " + res;
     else if (2 == c.result->currentIndex()) res = "❌ " + res;
     r += QString("| %1 | %2 |\n").arg(c.title, res);
@@ -221,8 +239,8 @@ TestReportDialog::report() const {
   if (! _status.isEmpty()) {
     r += "\n### Live values\n\n| Value | Reading |\n|---|---|\n";
     for (const auto &kv: _status)
-      r += QString("| %1 | %2 |\n").arg(RadioStatus::label(kv.first),
-                                         RadioStatus::format(kv.first, kv.second));
+      r += QString("| %1 | %2 |\n").arg(RadioStatus::englishLabel(kv.first),
+                                         RadioStatus::englishFormat(kv.first, kv.second));
   }
   if (! _settings.isEmpty()) {
     bool personal = _includePersonal->isChecked();

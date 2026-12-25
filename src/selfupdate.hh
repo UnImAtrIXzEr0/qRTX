@@ -1,6 +1,7 @@
 #ifndef SELFUPDATE_HH
 #define SELFUPDATE_HH
 
+#include <QCoreApplication>
 #include <QString>
 
 class QWidget;
@@ -17,6 +18,8 @@ class QWidget;
  * to *.qrtx-old first, which Windows allows; they are deleted at the next start. */
 class SelfUpdate
 {
+  Q_DECLARE_TR_FUNCTIONS(SelfUpdate)
+
 public:
   /** Releases repository ("owner/name"), the same as for the firmware. */
   static QString repository();
