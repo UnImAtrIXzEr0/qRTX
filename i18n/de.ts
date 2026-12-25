@@ -2240,14 +2240,6 @@ Von Gerät zu Gerät hört nur diese Station den Ruf. Über einen Hotspot erreic
         <translation>Verschiebt den M17-Träger gegen den FM-Träger in Schritten von 10 Hz (Zweipunktmodulation). Nur nach einer Messung der M17-Mittenfrequenz einstellen, z. B. mit einem SDR; 0 ist keine Korrektur.</translation>
     </message>
     <message>
-        <source>Frequency Trim</source>
-        <translation>Frequency Trim</translation>
-    </message>
-    <message>
-        <source>Corrects the reference oscillator of the radio, for receiving and transmitting in all modes, on top of the factory calibration. One step is about 0.1 ppm (42 Hz at 435 MHz). Use it only when the measured frequency is off, e.g. after a hardware modification; 0 is no correction. Receiving takes the new value after the next transmission or channel change.</source>
-        <translation>Korrigiert den Referenzoszillator des Funkgeräts beim Empfangen und Senden in allen Betriebsarten, zusätzlich zur Werkskalibrierung. Ein Schritt entspricht etwa 0,1 ppm (42 Hz bei 435 MHz). Nur verwenden, wenn die gemessene Frequenz abweicht, z. B. nach einem Hardware-Umbau; 0 ist keine Korrektur. Der Empfang übernimmt den neuen Wert nach der nächsten Aussendung oder dem nächsten Kanalwechsel.</translation>
-    </message>
-    <message>
         <source>CTCSS Hold</source>
         <translation>CTCSS Hold</translation>
     </message>
@@ -2483,6 +2475,18 @@ Alle anderen Einstellungen des Funkgeräts bleiben, wie sie sind.</translation>
     <message>
         <source>Settings Profile Loaded</source>
         <translation>Einstellungsprofil geladen</translation>
+    </message>
+    <message>
+        <source>Correct...</source>
+        <translation>Korrigieren...</translation>
+    </message>
+    <message>
+        <source>Frequency</source>
+        <translation>Frequency</translation>
+    </message>
+    <message>
+        <source>Service: corrects the frequency of the connected radio for receiving and transmitting, on top of the factory calibration. Needs a measuring device.</source>
+        <translation>Service: korrigiert die Frequenz des angeschlossenen Funkgeräts beim Empfangen und Senden, zusätzlich zur Werkskalibrierung. Dafür ist ein Messgerät nötig.</translation>
     </message>
 </context>
 <context>
@@ -3648,6 +3652,105 @@ In der Bibliothek ist bereits eine Firmware, die nicht OpenRTX ist.</translation
     <message>
         <source>Select Flags</source>
         <translation>Optionen</translation>
+    </message>
+</context>
+<context>
+    <name>FrequencyTrimDialog</name>
+    <message>
+        <source>Frequency Correction</source>
+        <translation>Frequenzkorrektur</translation>
+    </message>
+    <message>
+        <source>&lt;b&gt;Only with a measurement.&lt;/b&gt; Without a frequency counter, a calibrated SDR or a similar reference you will most likely make the radio worse. The factory calibration is not changed, 0 always brings it back.</source>
+        <translation>&lt;b&gt;Nur mit einer Messung.&lt;/b&gt; Ohne Frequenzzähler, kalibrierten SDR oder eine ähnliche Referenz wird die Frequenz höchstwahrscheinlich schlechter. Die Werkskalibrierung bleibt unverändert, 0 stellt sie jederzeit wieder her.</translation>
+    </message>
+    <message>
+        <source>Let the radio warm up. Transmit an FM carrier into a dummy load or attenuator: on the radio select Info &gt; Test Page &gt; Test Signal &gt; FM Carrier, go back to the main screen and press PTT. Read the frequency once it has settled, after about two seconds. Do not use M17 for this, its carrier has an offset of its own.</source>
+        <translation>Das Funkgerät warm werden lassen. Einen FM-Träger in eine Dummyload oder ein Dämpfungsglied senden: am Funkgerät Info &gt; Test Page &gt; Test Signal &gt; FM Carrier wählen, zurück zur Hauptanzeige gehen und PTT drücken. Die Frequenz ablesen, wenn sie sich nach etwa zwei Sekunden eingeschwungen hat. Dafür nicht M17 verwenden, dessen Träger hat eine eigene Ablage.</translation>
+    </message>
+    <message>
+        <source> MHz</source>
+        <translation> MHz</translation>
+    </message>
+    <message>
+        <source> steps</source>
+        <translation> Schritte</translation>
+    </message>
+    <message>
+        <source>Reset to 0</source>
+        <translation>Auf 0 zurücksetzen</translation>
+    </message>
+    <message>
+        <source>Radio</source>
+        <translation>Funkgerät</translation>
+    </message>
+    <message>
+        <source>Stored in the Radio</source>
+        <translation>Im Funkgerät gespeichert</translation>
+    </message>
+    <message>
+        <source>Set Frequency</source>
+        <translation>Eingestellte Frequenz</translation>
+    </message>
+    <message>
+        <source>Measured Frequency</source>
+        <translation>Gemessene Frequenz</translation>
+    </message>
+    <message>
+        <source>Error</source>
+        <translation>Abweichung</translation>
+    </message>
+    <message>
+        <source>New Correction</source>
+        <translation>Neue Korrektur</translation>
+    </message>
+    <message>
+        <source>Write to Radio</source>
+        <translation>Ins Funkgerät schreiben</translation>
+    </message>
+    <message>
+        <source>This radio also has a separate receive correction (RX Trim: %1 Hz on 2 m, %2 Hz on 70 cm). It adds to this one: if it was set for the same error, set it back to 0 (Ctrl+Shift+M shows it in Device Settings).</source>
+        <translation>Dieses Funkgerät hat zusätzlich eine eigene Empfangskorrektur (RX Trim: %1 Hz auf 2 m, %2 Hz auf 70 cm). Sie kommt zu dieser hinzu: Wurde sie wegen derselben Abweichung eingestellt, bitte auf 0 zurücksetzen (Strg+Umschalt+M zeigt sie in den Geräteeinstellungen).</translation>
+    </message>
+    <message>
+        <source>0 (factory calibration)</source>
+        <translation>0 (Werkskalibrierung)</translation>
+    </message>
+    <message>
+        <source>%1 steps, about %2 ppm, %3 Hz at %4 MHz</source>
+        <translation>%1 Schritte, etwa %2 ppm, %3 Hz bei %4 MHz</translation>
+    </message>
+    <message>
+        <source>%1%2 Hz</source>
+        <translation>%1%2 Hz</translation>
+    </message>
+    <message>
+        <source>&lt;b&gt;More than %1 ppm is unusual.&lt;/b&gt; Check both frequencies for typing errors.</source>
+        <translation>&lt;b&gt;Mehr als %1 ppm sind ungewöhnlich.&lt;/b&gt; Bitte beide Frequenzen auf Tippfehler prüfen.</translation>
+    </message>
+    <message>
+        <source>Reading the radio settings...</source>
+        <translation>Geräteeinstellungen werden gelesen...</translation>
+    </message>
+    <message>
+        <source>Cannot Read Settings</source>
+        <translation>Einstellungen können nicht gelesen werden</translation>
+    </message>
+    <message>
+        <source>The firmware on this radio has no frequency correction, or its step size is not known to qRTX. Update the firmware and qRTX.</source>
+        <translation>Die Firmware dieses Funkgeräts hat keine Frequenzkorrektur, oder qRTX kennt deren Schrittweite nicht. Bitte Firmware und qRTX aktualisieren.</translation>
+    </message>
+    <message>
+        <source>Writing the radio settings...</source>
+        <translation>Geräteeinstellungen werden geschrieben...</translation>
+    </message>
+    <message>
+        <source>Cannot Write Settings</source>
+        <translation>Einstellungen können nicht geschrieben werden</translation>
+    </message>
+    <message>
+        <source>Frequency correction changed from %1 to %2 steps. Transmitting uses it from the next transmission, receiving after that or after a channel change.</source>
+        <translation>Frequenzkorrektur von %1 auf %2 Schritte geändert. Sie gilt beim Senden ab der nächsten Aussendung, beim Empfangen danach oder nach einem Kanalwechsel.</translation>
     </message>
 </context>
 <context>
