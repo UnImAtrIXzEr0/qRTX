@@ -9,6 +9,10 @@
 #include <QtUiTools>
 #include <QDesktopServices>
 #include <QTranslator>
+#include <QProcess>
+#include <QPushButton>
+#include <QLocale>
+#include <QFileInfo>
 #include <QStandardPaths>
 #include <QStyleFactory>
 #include <QTextBrowser>
@@ -57,14 +61,6 @@
 #include "verifydialog.hh"
 #include "batterygate.hh"
 #include "confirmdialog.hh"
-
-inline QStringList getLanguages() {
-  QStringList languages = {QLocale::system().name()};
-  if (languages.last().contains("_")) {
-    languages.append(languages.last().split("_").first());
-  }
-  return languages;
-}
 
 /* Settings and data of an earlier install (as "qdmr") are taken over once, so that the radio
  * settings and the OpenRTX flash backups are not lost by the rename. */
@@ -181,6 +177,26 @@ Application::integrateAppImage() {
 }
 
 void
+Application::setupLanguage() {
+  // The program texts are English, English needs no translation. German: the texts of qRTX and
+  // those of Qt (standard buttons, file dialogs), both compiled in from i18n/.
+  QString lang = Settings().uiLanguage();
+  if ("en" == lang)
+    return;
+  foreach (QString file, QStringList({"qtbase_" + lang, lang})) {
+    auto translator = new QTranslator(this);
+    if (translator->load(":/i18n/" + file + ".qm"))
+      installTranslator(translator);
+    else
+      logWarn() << "Cannot load translation '" << file << "'.";
+  }
+  // Names of days and months in the same language, also on a system in another language.
+  QLocale locale(lang);
+  if (QLocale::system().language() != locale.language())
+    QLocale::setDefault(locale);
+}
+
+void
 Application::setupLook() {
   // Application icon from the embedded resources, so it is the same on Linux (AppImage) and
   // Windows, independent of installed icon themes.
@@ -226,7 +242,7 @@ Application::setupLook() {
 
 
 Application::Application(int &argc, char *argv[])
-  : QApplication(argc, argv), _config(nullptr), _mainWindow(nullptr), _translator(nullptr),
+  : QApplication(argc, argv), _config(nullptr), _mainWindow(nullptr), 
     _users(nullptr), _talkgroups(nullptr), _repeater(nullptr), _satellites(nullptr), _lastDevice()
 {
   // qRTX: fork of qdmr for radios running OpenRTX. Own name, so it can be installed next to qdmr.
@@ -239,6 +255,7 @@ Application::Application(int &argc, char *argv[])
   setApplicationVersion(QRTX_VERSION_TEXT);
   setDesktopFileName("qrtx");
   migrateFromQdmr();
+  setupLanguage();
   setupLook();
   integrateAppImage();
   // Start menu entry and desktop icon follow the program if it was moved (Linux and Windows).
@@ -258,21 +275,6 @@ Application::Application(int &argc, char *argv[])
   iconPaths.prepend(":/icons");
   QIcon::setThemeSearchPaths(iconPaths);
   onPaletteChanged(palette());
-
-  // handle translations
-  // qRTX is English only: the qdmr translations do not cover the qRTX texts and would give a
-  // mixed-language UI. Set QRTX_TRANSLATE=1 to load them anyway.
-  _translator = new QTranslator(this);
-  if (qEnvironmentVariableIntValue("QRTX_TRANSLATE")) {
-    foreach (QString language, getLanguages()) {
-      logDebug() << "Search for translation in ':/i18n/" << language << ".qm'.";
-      if (_translator->load(language, ":/i18n/", "", ".qm")) {
-        this->installTranslator(_translator);
-        logDebug() << "Installed translator for locale '" << QLocale::system().name() << "'.";
-        break;
-      }
-    }
-  }
 
   // load settings
   Settings settings;
@@ -1116,10 +1118,34 @@ Application::onCodeplugUploaded(Radio *radio) {
 
 
 void
+Application::offerLanguageRestart() {
+  QMessageBox box(QMessageBox::Information, tr("Language Changed"),
+                  tr("qRTX uses the new language after a restart."), QMessageBox::NoButton,
+                  _mainWindow);
+  // With unsaved changes the user saves first and restarts by hand.
+  QPushButton *restart = nullptr;
+  if (! isModified())
+    restart = box.addButton(tr("Restart Now"), QMessageBox::AcceptRole);
+  box.addButton(restart ? tr("Later") : tr("OK"), QMessageBox::RejectRole);
+  box.exec();
+  if ((nullptr == restart) || (box.clickedButton() != restart))
+    return;
+  QString program = Shortcuts::runningProgram();
+  if (QProcess::startDetached(program, {}, QFileInfo(program).absolutePath()))
+    quit();
+  else
+    logError() << "Cannot start '" << program << "'.";
+}
+
+
+void
 Application::showSettings() {
+  QString language = Settings().uiLanguage();
   SettingsDialog dialog;
   if (QDialog::Accepted != dialog.exec())
     return;
+  if (language != Settings().uiLanguage())
+    offerLanguageRestart();
 
   if (_mainWindow)
     _mainWindow->updateFeatureVisibility();

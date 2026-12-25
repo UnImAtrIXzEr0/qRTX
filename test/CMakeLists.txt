@@ -182,3 +182,10 @@ add_test(NAME OpenRTXSms COMMAND openrtx_sms_test)
 qt_add_executable(openrtx_chat_test openrtx_chat_test.cc openrtx_chat_test.hh)
 target_link_libraries(openrtx_chat_test PRIVATE Qt6::Core Qt6::SerialPort Qt6::Test libdmrconf ${ADDITIONAL_LIBS})
 add_test(NAME OpenRTXChat COMMAND openrtx_chat_test)
+
+# Every text of the program must have a German translation (i18n/README.md)
+find_package(Python3 COMPONENTS Interpreter)
+if (Python3_FOUND AND TARGET Qt6::lupdate)
+  add_test(NAME GermanTranslation
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/i18n/translations.py check --lupdate $<TARGET_FILE:Qt6::lupdate>)
+endif()

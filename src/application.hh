@@ -9,7 +9,6 @@
 #include <QPointer>
 
 class MainWindow;
-class QTranslator;
 class RepeaterDatabase;
 class UserDatabase;
 class TalkGroupDatabase;
@@ -89,6 +88,10 @@ private:
   /** Copies the files below @c from that are missing below @c to. Returns the number copied. */
   int copyMissingFiles(const QString &from, const QString &to);
   /** Sets application icon, widget style, accent colour and style sheet of qRTX. */
+  /** Installs the translations of the chosen language (Settings::uiLanguage()). */
+  void setupLanguage();
+  /** The language was changed in the preferences: says so and offers a restart. */
+  void offerLanguageRestart();
   void setupLook();
   void integrateAppImage();
   /** Sets the document part of the main window title (file name, radio or "Untitled codeplug"). */
@@ -120,7 +123,6 @@ protected:
   /** @c reading: the transfer only reads from the radio, the user may cancel it. */
   void showTransferDialog(const QString &title, Radio *radio, bool reading);
   void closeTransferDialog();
-  QTranslator *_translator;
 
   RepeaterDatabase *_repeater;
   mutable UserDatabase *_users;

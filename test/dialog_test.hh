@@ -10,6 +10,8 @@ class DialogTest: public QObject
 
 private slots:
   void initTestCase();
+  /** Language of the user interface: English unless German is chosen. */
+  void testLanguage();
   /** confirmAction(), the question before the full device backup. */
   void testConfirm_data();
   void testConfirm();
