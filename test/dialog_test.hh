@@ -26,6 +26,16 @@ private slots:
   /** Closing the firmware download while a request runs. */
   void testDownloadCancel_data();
   void testDownloadCancel();
+  /** Order of versions, semver.org with betas. */
+  void testVersionOrder_data();
+  void testVersionOrder();
+  /** Which qRTX and firmware release is offered to whom. */
+  void testUpdateChoice();
+  /** The notice in the main window: shown, skipped, put off, switched off, silent on errors. */
+  void testUpdateNotice();
+  /** Test builds are only offered after a warning. */
+  void testTestBuildsWarning_data();
+  void testTestBuildsWarning();
   /** Flags edited in a list: only OK writes them. */
   void testFlagDialog_data();
   void testFlagDialog();

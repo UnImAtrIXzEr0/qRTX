@@ -7,6 +7,13 @@
 #include "flageditdialog.hh"
 #include "radiotransferdialog.hh"
 #include "openrtx_uv390.hh"
+#include "updatenotice.hh"
+#include "build_info.h"
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QLabel>
+#include <QTcpSocket>
 #include <QTest>
 #include <QApplication>
 #include <QAbstractButton>
@@ -204,6 +211,224 @@ DialogTest::testDownloadCancel() {
   QVERIFY(requested);
   QVERIFY(dialog.firmware().isEmpty());
   QVERIFY(timer.elapsed() < 5000);
+}
+
+void
+DialogTest::testVersionOrder_data() {
+  QTest::addColumn<QString>("a");
+  QTest::addColumn<QString>("b");
+  QTest::addColumn<int>("order");
+  QTest::newRow("same") << "1.0.0-beta.2" << "1.0.0-beta.2" << 0;
+  QTest::newRow("commits after the tag") << "1.0.0-beta.2" << "1.0.0-beta.2+57.4d10f25" << 0;
+  QTest::newRow("next beta") << "1.0.0-beta.3" << "1.0.0-beta.2" << 1;
+  QTest::newRow("ten after nine") << "1.0.0-beta.10" << "1.0.0-beta.9" << 1;
+  QTest::newRow("stable after beta") << "1.0.0" << "1.0.0-beta.9" << 1;
+  QTest::newRow("beta of the next version") << "1.1.0-beta.1" << "1.0.0" << 1;
+  QTest::newRow("rc after beta") << "1.0.0-rc.1" << "1.0.0-beta.4" << 1;
+}
+
+void
+DialogTest::testVersionOrder() {
+  QFETCH(QString, a);
+  QFETCH(QString, b);
+  QFETCH(int, order);
+  bool ok = false;
+  int ab = UpdateCheck::compareVersions(a, b, &ok), ba = UpdateCheck::compareVersions(b, a);
+  QVERIFY(ok);
+  QCOMPARE((ab > 0) - (ab < 0), order);
+  QCOMPARE((ba > 0) - (ba < 0), -order);
+  UpdateCheck::compareVersions(a, "4d10f25", &ok);
+  QVERIFY(! ok);
+}
+
+static QJsonObject
+release(const QString &tag, const QString &date, const QStringList &assets) {
+  QJsonArray list;
+  foreach (const QString &name, assets + QStringList("SHA256SUMS"))
+    list.append(QJsonObject{{"name", name}, {"browser_download_url", "https://example.org"}});
+  return QJsonObject{{"tag_name", tag}, {"published_at", date}, {"draft", false},
+                     {"prerelease", true}, {"assets", list}};
+}
+
+static QByteArray
+releaseList(const QString &version) {
+  const QString fw = "openrtx_mduv3x0.bin", app = UpdateCheck::qrtxAsset();
+  QJsonObject draft = release("v9.0.0", "2099-01-09T00:00:00Z", {fw, app});
+  draft["draft"] = true;
+  return QJsonDocument(QJsonArray{
+    draft,
+    release("test-20990103-0000-bbbbbbbb", "2099-01-03T00:00:00Z", {fw}),
+    release("qrtx-test-20990103-0000-cccccccc", "2099-01-03T00:00:00Z", {app}),
+    release(version, "2099-01-02T00:00:00Z", {fw, app}),
+    release("test-20990101-0000-aaaaaaaa", "2099-01-01T00:00:00Z", {fw}),
+    release("v1.0.0-beta.2", "2026-12-23T05:24:26Z", {fw, app})}).toJson();
+}
+
+void
+DialogTest::testUpdateChoice() {
+  const QByteArray json = releaseList("v1.0.0-beta.3");
+  const auto list = UpdateCheck::parse(json);
+  QCOMPARE(list.size(), 5);
+  QCOMPARE(UpdateCheck::parse(UpdateCheck::compact(json)).size(), 5);
+  QVERIFY(UpdateCheck::parse("{\"message\": \"rate limit\"}").isEmpty());
+
+  // Test builds only on request
+  const auto beta = UpdateCheck::newestQrtx(list, false), test = UpdateCheck::newestQrtx(list, true);
+  QCOMPARE(beta.tag, QString("v1.0.0-beta.3"));
+  QCOMPARE(test.tag, QString("qrtx-test-20990103-0000-cccccccc"));
+  QVERIFY(UpdateCheck::isNewerQrtx(beta, "1.0.0-beta.2", "ddddddddd", 0));
+  QVERIFY(UpdateCheck::isNewerQrtx(beta, "1.0.0-beta.2+5", "ddddddddd", 0));
+  QVERIFY(! UpdateCheck::isNewerQrtx(beta, "1.0.0-beta.3", "ddddddddd", 0));
+  QVERIFY(! UpdateCheck::isNewerQrtx(beta, "1.0.0", "ddddddddd", 0));
+  QVERIFY(! UpdateCheck::isNewerQrtx(test, "1.0.0-beta.3+1", "ccccccccccc", 0));
+  QVERIFY(UpdateCheck::isNewerQrtx(test, "1.0.0-beta.3+1", "ddddddddd", 0));
+
+  const auto fw = UpdateCheck::newestFirmware(list, "openrtx_mduv3x0.bin", false);
+  const auto fwTest = UpdateCheck::newestFirmware(list, "openrtx_mduv3x0.bin", true);
+  QCOMPARE(fw.tag, QString("v1.0.0-beta.3"));
+  QCOMPARE(fwTest.tag, QString("test-20990103-0000-bbbbbbbb"));
+  QVERIFY(! UpdateCheck::newestFirmware(list, "openrtx_dm1701.bin", true).isValid());
+  QVERIFY(UpdateCheck::isNewerFirmware(fw, "1.0.0-beta.2+6c24638", list));
+  QVERIFY(UpdateCheck::isNewerFirmware(fw, "1.0.0-beta.2+57.4d10f25", list));
+  QVERIFY(! UpdateCheck::isNewerFirmware(fw, "1.0.0-beta.3+6c24638", list));
+  QVERIFY(! UpdateCheck::isNewerFirmware(fw, "1.0.0-beta.3+4.6c24638", list));
+  // Only a commit: known or somebody's own build
+  QVERIFY(UpdateCheck::isNewerFirmware(fw, "aaaaaaa", list));
+  QVERIFY(! UpdateCheck::isNewerFirmware(fw, "1234567", list));
+  QVERIFY(! UpdateCheck::isNewerFirmware(fw, "", list));
+  // Test builds
+  QVERIFY(UpdateCheck::isNewerFirmware(fwTest, "1.0.0-beta.3+6c24638", list));
+  QVERIFY(UpdateCheck::isNewerFirmware(fwTest, "1.0.0-beta.2+9.aaaaaaa", list));
+  QVERIFY(! UpdateCheck::isNewerFirmware(fwTest, "1.0.0-beta.3+9.bbbbbbb", list));
+  QVERIFY(! UpdateCheck::isNewerFirmware(fwTest, "1.0.0-beta.3+9.1234567-dirty", list));
+}
+
+/* Stands in for the GitHub API. */
+class ReleaseServer: public QTcpServer
+{
+public:
+  explicit ReleaseServer(const QByteArray &answer) {
+    connect(this, &QTcpServer::newConnection, this, [this, answer]() {
+      QTcpSocket *socket = nextPendingConnection();
+      connect(socket, &QTcpSocket::readyRead, socket, [this, socket, answer]() {
+        requests.append(socket->readAll());
+        socket->write(answer);
+        socket->disconnectFromHost();
+      });
+    });
+    listen(QHostAddress::LocalHost);
+    qputenv("QRTX_RELEASES_API", QString("http://127.0.0.1:%1").arg(serverPort()).toUtf8());
+    qputenv("no_proxy", "127.0.0.1");
+  }
+  QList<QByteArray> requests;
+};
+
+void
+DialogTest::testUpdateNotice() {
+  Settings settings;
+  settings.remove("updates");
+  const QByteArray json = releaseList("v99.0.0");
+  const QString radio = "OpenRTX MD-UV3x0 1.0.0-beta.2+6c24638 ORTXSEG1 WL";
+  auto shown = [](UpdateNotice &notice, const char *name) {
+    return ! notice.findChild<QFrame *>(name)->isHidden();
+  };
+
+  // An error stays silent and is tried again
+  {
+    ReleaseServer server("HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\n\r\n");
+    UpdateNotice notice;
+    notice.start();
+    QTRY_COMPARE(server.requests.size(), 1);
+    QTest::qWait(200);
+    QVERIFY(notice.isHidden());
+    QVERIFY(! settings.contains("updates/checked"));
+  }
+
+  ReleaseServer server("HTTP/1.1 200 OK\r\nContent-Length: " + QByteArray::number(json.size())
+                       + "\r\n\r\n" + json);
+  // Switched off: no request
+  settings.setCheckUpdates(false);
+  {
+    UpdateNotice notice;
+    notice.setRadio(radio);
+    notice.start();
+    QTest::qWait(200);
+    QCOMPARE(server.requests.size(), 0);
+    QVERIFY(notice.isHidden());
+  }
+  settings.setCheckUpdates(true);
+
+  {
+    UpdateNotice notice;
+    notice.start();
+    QTRY_VERIFY(shown(notice, "qrtxUpdate"));
+    QVERIFY(! server.requests.at(0).contains("Cookie"));
+    // The firmware only with a radio
+    QVERIFY(! shown(notice, "firmwareUpdate"));
+    notice.setRadio(radio);
+    QVERIFY(shown(notice, "firmwareUpdate"));
+    foreach (QLabel *label, notice.findChildren<QLabel *>())
+      QVERIFY(label->text().contains("v99.0.0") && (! label->text().contains("Warning")));
+    notice.setRadio(QString());
+    QVERIFY(! shown(notice, "firmwareUpdate"));
+    notice.findChild<QPushButton *>("qrtxUpdateLater")->click();
+    QVERIFY(notice.isHidden());
+  }
+  {
+    // Next start on the same day: no new request, "Later" is over
+    UpdateNotice notice;
+    notice.setRadio(radio);
+    notice.start();
+    QVERIFY(shown(notice, "qrtxUpdate"));
+    notice.findChild<QPushButton *>("firmwareUpdateSkip")->click();
+    QVERIFY(! shown(notice, "firmwareUpdate"));
+    QVERIFY(shown(notice, "qrtxUpdate"));
+    notice.findChild<QPushButton *>("qrtxUpdateSkip")->click();
+    QTest::qWait(200);
+    QCOMPARE(server.requests.size(), 1);
+  }
+  {
+    // Skipped for good, but test builds are other releases and come with a warning
+    UpdateNotice notice;
+    notice.setRadio(radio);
+    notice.start();
+    QVERIFY(notice.isHidden());
+    settings.setOfferTestBuilds(true);
+    notice.settingsChanged();
+    QVERIFY(shown(notice, "qrtxUpdate"));
+    foreach (QLabel *label, notice.findChildren<QLabel *>())
+      QVERIFY(label->text().contains("test-2099") && label->text().contains("Warning"));
+  }
+  // A day later
+  settings.setValue("updates/checked", QDateTime::currentDateTimeUtc().addSecs(-25*3600));
+  UpdateNotice notice;
+  notice.start();
+  QTRY_COMPARE(server.requests.size(), 2);
+  settings.remove("updates");
+}
+
+void
+DialogTest::testTestBuildsWarning_data() {
+  rejectRows();
+  QTest::newRow("Offer Test Builds") << How::Accept;
+}
+
+void
+DialogTest::testTestBuildsWarning() {
+  QFETCH(How, how);
+  Settings settings;
+  settings.remove("updates");
+  SettingsDialog dialog;
+  auto box = dialog.findChild<QCheckBox *>("testBuilds");
+  QVERIFY(dialog.findChild<QCheckBox *>("checkUpdates")->isChecked());
+  QVERIFY(! box->isChecked());
+  dialog.show();
+  leaveModal(how);
+  box->click();
+  QCOMPARE(box->isChecked(), How::Accept == how);
+  dialog.accept();
+  QCOMPARE(settings.offerTestBuilds(), How::Accept == how);
+  settings.remove("updates");
 }
 
 void

@@ -83,6 +83,7 @@ int main(int argc, char *argv[])
     Shortcuts::askAtStart(mainWindow);
     SelfUpdate::offerReplaceInstalled(mainWindow);
     UsbAccess::checkAtStart(mainWindow);
+    mainWindow->checkForUpdates();
   });
 
   app.exec();

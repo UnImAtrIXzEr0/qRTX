@@ -154,8 +154,9 @@ qt_add_executable(dialog_test dialog_test.cc dialog_test.hh
   ${APP_DIR}/reflectordirectory.cc ${APP_DIR}/reflectordirectory.hh
   ${APP_DIR}/repeaterbooksource.cc ${APP_DIR}/repeaterbooksource.hh
   ${APP_DIR}/repeaterdatabase.cc ${APP_DIR}/repeaterdatabase.hh
+  ${APP_DIR}/updatenotice.cc ${APP_DIR}/updatenotice.hh
   ${APP_DIR}/qrtxui.cc ${APP_DIR}/qrtxui.hh)
-target_include_directories(dialog_test PRIVATE ${APP_DIR})
+target_include_directories(dialog_test PRIVATE ${APP_DIR} ${PROJECT_BINARY_DIR}/src)
 target_link_libraries(dialog_test PRIVATE Qt6::Core Qt6::Widgets Qt6::Network Qt6::Positioning Qt6::SerialPort Qt6::Concurrent Qt6::Test libdmrconf ${ADDITIONAL_LIBS})
 if (UNIX AND NOT APPLE)
   target_link_libraries(dialog_test PRIVATE util)

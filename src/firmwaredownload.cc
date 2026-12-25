@@ -1,4 +1,6 @@
 #include "firmwaredownload.hh"
+#include "confirmdialog.hh"
+#include "settings.hh"
 #include <QVBoxLayout>
 #include <QHBoxLayout>
 #include <QFormLayout>
@@ -23,7 +25,6 @@
 const QString FirmwareDownloadDialog::DefaultRepository = "UnImAtrIXzEr0/openrtx-releases";
 static const char *RepositoryKey = "firmware/releasesRepository";
 static const char *RadioKey = "firmware/downloadPlatform";
-static const char *ShowTestKey = "firmware/showTestBuilds";
 static const int TimeoutMs = 30000;
 
 QString
@@ -60,7 +61,7 @@ FirmwareDownloadDialog::FirmwareDownloadDialog(const QString &platform, QWidget 
   form->addRow(tr("Repository:"), repoRow);
 
   _showTest = new QCheckBox(tr("Show test builds"));
-  _showTest->setChecked(settings.value(ShowTestKey, true).toBool());
+  _showTest->setChecked(Settings().offerTestBuilds());
   _showTest->setToolTip(tr("Test builds are made automatically from the integration branch. "
                            "They are not tested on a radio."));
   form->addRow(QString(), _showTest);
@@ -94,7 +95,14 @@ FirmwareDownloadDialog::FirmwareDownloadDialog(const QString &platform, QWidget 
   connect(_downloadButton, &QPushButton::clicked, this, &FirmwareDownloadDialog::download);
   connect(_refreshButton, &QPushButton::clicked, this, &FirmwareDownloadDialog::refresh);
   connect(_repository, &QLineEdit::returnPressed, this, &FirmwareDownloadDialog::refresh);
-  connect(_showTest, &QCheckBox::toggled, this, &FirmwareDownloadDialog::refresh);
+  // Only for this window, the preferences say what it starts with.
+  connect(_showTest, &QCheckBox::clicked, this, [this](bool checked) {
+    if (checked && (! confirmTestBuilds(this))) {
+      _showTest->setChecked(false);
+      return;
+    }
+    refresh();
+  });
   connect(_radio, &QComboBox::currentIndexChanged, this, &FirmwareDownloadDialog::refresh);
   connect(_release, &QComboBox::currentIndexChanged, this, &FirmwareDownloadDialog::onReleaseChanged);
 
@@ -182,7 +190,6 @@ FirmwareDownloadDialog::refresh() {
   }
   QSettings settings;
   settings.setValue(RepositoryKey, repo);
-  settings.setValue(ShowTestKey, _showTest->isChecked());
   settings.setValue(RadioKey, _radio->currentData().toString());
   const QString asset = selectedAsset();
 

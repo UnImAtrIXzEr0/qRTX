@@ -84,7 +84,7 @@ qt6_add_executable(qdmr WIN32
   usbaccess.cc usbaccess.hh
   shortcuts.cc shortcuts.hh
   logwindow.cc logwindow.hh
-  selfupdate.cc selfupdate.hh
+  selfupdate.cc selfupdate.hh updatenotice.cc updatenotice.hh
   legacycleanupdialog.cc legacycleanupdialog.hh
   batterygate.cc batterygate.hh confirmdialog.cc confirmdialog.hh
   qrtxui.cc qrtxui.hh devicesettingsview.cc devicesettingsview.hh messagetemplatesview.cc messagetemplatesview.hh

@@ -1312,6 +1312,25 @@ Weitere Informationen unter https://github.com/hmatuschek/qdmr/releases.</transl
     </message>
 </context>
 <context>
+    <name>ConfirmDialog</name>
+    <message>
+        <source>Test Builds</source>
+        <translation>Test-Builds</translation>
+    </message>
+    <message>
+        <source>Test builds are made automatically from unfinished work and are not tested on a radio. They may fail, lose settings or make the radio unusable until another firmware is written.
+
+For normal use, take the betas and stable releases. Make a full device backup before you install a test build.</source>
+        <translation>Test-Builds entstehen automatisch aus unfertigen Zwischenständen und sind nicht an einem Funkgerät getestet. Sie können fehlerhaft sein, Einstellungen verlieren oder das Gerät unbenutzbar machen, bis eine andere Firmware geschrieben wird.
+
+Für den normalen Betrieb sind die Betas und die fertigen Versionen gedacht. Machen Sie vor der Installation eines Test-Builds eine Vollsicherung.</translation>
+    </message>
+    <message>
+        <source>Offer Test Builds</source>
+        <translation>Test-Builds anbieten</translation>
+    </message>
+</context>
+<context>
     <name>ContactListView</name>
     <message>
         <source>Cannot delete contact</source>
@@ -7156,10 +7175,6 @@ Herunterladen und installieren? Codeplugs, Einstellungen und die Firmware-Biblio
         <translation>Das ist eine Betaversion.</translation>
     </message>
     <message>
-        <source>This is a test build, made automatically.</source>
-        <translation>Das ist eine automatisch erstellte Testversion.</translation>
-    </message>
-    <message>
         <source>This qRTX is not an AppImage and cannot replace itself. Please download the new version from the release page.</source>
         <translation>Dieses qRTX ist kein AppImage und kann sich nicht selbst ersetzen. Bitte laden Sie die neue Version von der Downloadseite herunter.</translation>
     </message>
@@ -7194,6 +7209,10 @@ Herunterladen und installieren? Codeplugs, Einstellungen und die Firmware-Biblio
         <translation>qRTX wurde nicht aktualisiert.
 
 %1</translation>
+    </message>
+    <message>
+        <source>Warning: this is an automatic test build, not tested on a radio.</source>
+        <translation>Warnung: Das ist ein automatischer Test-Build, nicht an einem Funkgerät getestet.</translation>
     </message>
 </context>
 <context>
@@ -7427,6 +7446,26 @@ Herunterladen und installieren? Codeplugs, Einstellungen und die Firmware-Biblio
     <message>
         <source>The folder %1 cannot be created. Choose another one.</source>
         <translation>Der Ordner %1 kann nicht angelegt werden. Wählen Sie einen anderen.</translation>
+    </message>
+    <message>
+        <source>Updates</source>
+        <translation>Updates</translation>
+    </message>
+    <message>
+        <source>Look for a newer qRTX and firmware at the start</source>
+        <translation>Beim Start nach neuerem qRTX und neuerer Firmware suchen</translation>
+    </message>
+    <message>
+        <source>Loads the public release list from GitHub, at most once a day. GitHub sees the IP address and the qRTX version, nothing else is sent.</source>
+        <translation>Lädt höchstens einmal am Tag die öffentliche Versionsliste von GitHub. GitHub sieht dabei die IP-Adresse und die qRTX-Version, sonst wird nichts gesendet.</translation>
+    </message>
+    <message>
+        <source>Offer test builds, too (not recommended)</source>
+        <translation>Auch Test-Builds anbieten (nicht empfohlen)</translation>
+    </message>
+    <message>
+        <source>Off: only betas and stable releases are offered.</source>
+        <translation>Aus: Nur Betas und fertige Versionen werden angeboten.</translation>
     </message>
 </context>
 <context>
@@ -7771,6 +7810,45 @@ Herunterladen und installieren? Codeplugs, Einstellungen und die Firmware-Biblio
     <message>
         <source>Writing</source>
         <translation>Wird geschrieben</translation>
+    </message>
+</context>
+<context>
+    <name>UpdateNotice</name>
+    <message>
+        <source>Install...</source>
+        <translation>Installieren...</translation>
+    </message>
+    <message>
+        <source>Firmware Library...</source>
+        <translation>Firmware-Bibliothek...</translation>
+    </message>
+    <message>
+        <source>Skip This Version</source>
+        <translation>Diese Version überspringen</translation>
+    </message>
+    <message>
+        <source>Do not show this version again. The next one is shown.</source>
+        <translation>Diese Version nicht mehr anzeigen. Die nächste wird wieder gemeldet.</translation>
+    </message>
+    <message>
+        <source>Later</source>
+        <translation>Später</translation>
+    </message>
+    <message>
+        <source>Show this again at the next start of qRTX.</source>
+        <translation>Beim nächsten Start von qRTX wieder anzeigen.</translation>
+    </message>
+    <message>
+        <source>Warning: this is an automatic test build, not tested on a radio.</source>
+        <translation>Warnung: Das ist ein automatischer Test-Build, nicht an einem Funkgerät getestet.</translation>
+    </message>
+    <message>
+        <source>A newer qRTX is available: %1.</source>
+        <translation>Ein neueres qRTX ist verfügbar: %1.</translation>
+    </message>
+    <message>
+        <source>A newer firmware for the connected radio is available: %1. The radio runs %2.</source>
+        <translation>Für das angeschlossene Funkgerät ist eine neuere Firmware verfügbar: %1. Auf dem Gerät läuft %2.</translation>
     </message>
 </context>
 <context>
