@@ -20,8 +20,11 @@ class MainWindow: public QMainWindow
 public:
   explicit MainWindow(Config *config, QWidget *parent=nullptr);
 
+  /** Looks for a newer qRTX and firmware in the background. */
+  void checkForUpdates();
+
 public slots:
-  /** Shows or hides the DMR tabs according to the settings. */
+  /** Applies the preferences: DMR tabs, update notice. */
   void updateFeatureVisibility();
 
 protected slots:
@@ -54,6 +57,7 @@ private:
   class M17ChatView *_chat;
   class QTreeWidgetItem *_chatItem;
   class QLabel *_radioStatus;
+  class UpdateNotice *_updateNotice;
   class QAction *_testReportAction = nullptr;
   class QAction *_liveValuesAction = nullptr;
   class QAction *_lastHeardAction = nullptr;
