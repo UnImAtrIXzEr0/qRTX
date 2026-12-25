@@ -3,6 +3,7 @@
 #include "contact.hh"
 #include "channel.hh"
 #include "openrtx_uv390_codeplug.hh"
+#include "md390_codeplug.hh"
 #include "errorstack.hh"
 #include "openrtx_rtxc.hh"
 #include "openrtx_devmem.hh"
@@ -247,6 +248,74 @@ OpenRTXUV390Test::testRTXCRoundTrip() {
 }
 
 void
+OpenRTXUV390Test::testMD3x0Codeplug() {
+  ErrorStack err;
+  Config original;
+  QVERIFY(original.readYAML(":/data/openrtx_uv390_m17.yaml", err));
+
+  // Firmware without RTXC: the TyT layout of the MD-UV390 must never get onto an MD-380.
+  OpenRTXUV390Codeplug codeplug;
+  codeplug.setMD3x0(true);
+  codeplug.setRTXC(false);
+  ErrorStack refused;
+  QVERIFY(! codeplug.encode(&original, Codeplug::Flags(), refused));
+  QVERIFY(! refused.isEmpty());
+
+  // The channels set with the TyT software are read in the layout of the MD-380/390.
+  Config tytConfig;
+  auto channel = new FMChannel();
+  channel->setName("MD380 FM");
+  channel->setRXFrequency(Frequency::fromMHz(438.45));
+  channel->setTXFrequency(Frequency::fromMHz(430.85));
+  tytConfig.channelList()->add(channel);
+  auto id = new DMRRadioID("DB2OE", 2621234);
+  tytConfig.radioIDs()->add(id);
+  tytConfig.settings()->setDefaultId(id);
+  MD390Codeplug tyt;
+  tyt.clear();
+  QVERIFY2(tyt.encode(&tytConfig, Codeplug::Flags(), err), err.format().toLocal8Bit().constData());
+  for (int i=0; i<codeplug.image(0).numElements(); i++)
+    codeplug.image(0).element(i).data().fill(char(0xff));
+  const DFUFile::Element &area = tyt.image(0).element(0);
+  memcpy(codeplug.data(area.address()), area.data().constData(), area.data().size());
+  Config decoded;
+  QVERIFY2(codeplug.decode(&decoded, err), err.format().toLocal8Bit().constData());
+  QCOMPARE(decoded.channelList()->count(), 1);
+  QCOMPARE(decoded.channelList()->channel(0)->name(), QString("MD380 FM"));
+  QCOMPARE(decoded.channelList()->channel(0)->rxFrequency(), Frequency::fromMHz(438.45));
+
+  // Firmware with RTXC: the native codeplug leaves the TyT area alone and is read back.
+  codeplug.setRTXC(true);
+  QByteArray before = codeplug.image(0).element(0).data();
+  Config *intermediate = codeplug.preprocess(&original, err);
+  QVERIFY(nullptr != intermediate);
+  QVERIFY2(codeplug.encode(intermediate, Codeplug::Flags(), err),
+           err.format().toLocal8Bit().constData());
+  delete intermediate;
+  QVERIFY(codeplug.hasRTXC());
+  QVERIFY(before == codeplug.image(0).element(0).data());
+  Config native;
+  QVERIFY2(codeplug.decode(&native, err), err.format().toLocal8Bit().constData());
+  QCOMPARE(native.channelList()->count(), 3);
+
+  // Clean-up: removes the TyT codeplug of the MD-380 completely, the native one stays.
+  QByteArray flash(0x1000000, char(0xff));
+  for (int i=0; i<codeplug.image(0).numElements(); i++) {
+    const DFUFile::Element &e = codeplug.image(0).element(i);
+    memcpy(flash.data()+e.address(), e.data().constData(), e.data().size());
+  }
+  flash[0xffb000] = 0x66;
+  OpenRTXCleanup cleanup;
+  QVERIFY2(cleanup.plan(flash, err), err.format().toLocal8Bit().constData());
+  QByteArray cleaned = flash;
+  cleanup.apply(cleaned);
+  QCOMPARE(cleaned.mid(0x2000, 0x3e000), QByteArray(0x3e000, char(0xff)));
+  const uint32_t tail = cleanup.codeplugEnd();
+  QCOMPARE(cleaned.mid(0x110000, tail-0x110000), flash.mid(0x110000, tail-0x110000));
+  QCOMPARE(uint8_t(cleaned.at(0xffb000)), uint8_t(0x66));
+}
+
+void
 OpenRTXUV390Test::testRTXCInvalidFallsBackToTyT() {
   ErrorStack err;
   Config original;
@@ -297,6 +366,9 @@ OpenRTXUV390Test::testLegacyCleanupPlan() {
   flash[0x0100] = 0x55;
   flash[0xffb000] = 0x66;
   flash[0xfa0000] = 0x77; flash[0xfaffff] = 0x78;   // device memory
+
+  // A flash of 8 MB shows its content twice: no plan.
+  QVERIFY(! OpenRTXCleanup().plan(flash.left(0x800000) + flash.left(0x800000)));
 
   QVERIFY(cleanup.plan(flash, err));
   QCOMPARE(cleanup.ranges().size(), 4);
@@ -391,12 +463,18 @@ OpenRTXUV390Test::testRadioCompatibility() {
   // DM-1701: same flash map, supported (untested on hardware)
   QCOMPARE(OpenRTXXModemInterface::compatibility("OpenRTX DM-1701 abc ORTXSEG1 FULL WL"), C::Supported);
   QCOMPARE(OpenRTXXModemInterface::compatibility("OpenRTX DM-1701 abc ORTXSEG1 SET RANGE"), C::FirmwareTooOld);
-  QCOMPARE(OpenRTXXModemInterface::compatibility("OpenRTX MD-3x0 abc ORTXSEG1 FULL WL"), C::OtherDevice);
+  QCOMPARE(OpenRTXXModemInterface::compatibility("OpenRTX MD-3x0 abc ORTXSEG1 FULL WL"), C::Supported);
+  QCOMPARE(OpenRTXXModemInterface::compatibility("OpenRTX MD-9600 abc ORTXSEG1 FULL WL"), C::OtherDevice);
+  QVERIFY(! OpenRTXXModemInterface::isUntestedPlatform("MD-UV3x0"));
+  QVERIFY(OpenRTXXModemInterface::isUntestedPlatform("MD-3x0"));
+  QVERIFY(OpenRTXXModemInterface::isUntestedPlatform("DM-1701"));
   QCOMPARE(OpenRTXXModemInterface::compatibility("MMDVM 20240101"), C::OtherDevice);
 
   QVERIFY(TyTFirmwareFlasher::isSupportedModel("MD-UV380"));
   QVERIFY(TyTFirmwareFlasher::isSupportedModel("MD-UV390"));
   QVERIFY(TyTFirmwareFlasher::isSupportedModel("DM-1701"));
+  QVERIFY(TyTFirmwareFlasher::isSupportedModel("DR780"));   // MD-380, RT3
+  QVERIFY(TyTFirmwareFlasher::isSupportedModel("MD390"));
   QVERIFY(! TyTFirmwareFlasher::isSupportedModel("MD9600"));
   QVERIFY(! TyTFirmwareFlasher::isSupportedModel(""));
 }

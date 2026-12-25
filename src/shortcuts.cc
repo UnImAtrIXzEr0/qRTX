@@ -350,7 +350,7 @@ Shortcuts::writeShortcut(const QString &path, bool desktop, QString &error) {
         "Icon=%3\n"
         "Terminal=false\n"
         "Categories=HamRadio;Utility;\n"
-        "Keywords=OpenRTX;M17;codeplug;CPS;firmware;MD-UV380;MD-UV390;RT3S;ham radio;\n"
+        "Keywords=OpenRTX;M17;codeplug;CPS;firmware;MD-UV380;MD-UV390;RT3S;MD-380;DM-1701;ham radio;\n"
         "StartupWMClass=qrtx\n"
         "%4\n").arg(execQuoted(prog), prog, icon, Marker).toUtf8();
   if (! writeIfChanged(path, entry, error))

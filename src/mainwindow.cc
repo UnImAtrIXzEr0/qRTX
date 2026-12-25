@@ -496,7 +496,8 @@ MainWindow::updateRadioStatus() {
   if (((! _probed) || retry || (port != _probedPort))
       && (! OpenRTXXModemInterface::recentlyBusy(8000))) {
     USBDeviceDescriptor found;
-    OpenRTXXModemInterface::findRadio(found, _probedIdent);
+    // Runs in the user interface: do not wait for a port that another program uses.
+    OpenRTXXModemInterface::findRadio(found, _probedIdent, 500, 0);
     _radioPort = found.device().toString();
     _probedPort = port;
     _probedAt = QDateTime::currentMSecsSinceEpoch();

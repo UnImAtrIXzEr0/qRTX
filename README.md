@@ -22,12 +22,15 @@ with qRTX [here](https://github.com/UnImAtrIXzEr0/qRTX/issues), not to the qdmr 
 | Radio | Firmware | Status |
 | --- | --- | --- |
 | TYT MD-UV380 / MD-UV390, Retevis RT3S (MD-UV3x0) | OpenRTX, DB2OE edition | supported, tested on hardware |
+| TYT MD-380 / MD-390, Retevis RT3 (MD-3x0) | OpenRTX, DB2OE edition | **experimental**: qRTX has no recorded test with these radios. Writing a codeplug needs a firmware newer than v1.0.0-beta.3 |
 | Baofeng DM-1701 / Retevis RT84 | OpenRTX, DB2OE edition | **experimental**: qRTX has no recorded test with this radio; the firmware had a first test by one tester |
 
 qRTX and the firmware changes are developed mainly on the MD-UV3x0. The firmware is also built for
 other radios, see the
 [firmware test status](https://github.com/UnImAtrIXzEr0/openrtx-releases#supported-radios);
 qRTX does not support those.
+
+On the experimental radios qRTX saves the memory and the calibration before every codeplug write.
 
 qRTX checks the radio before every transfer. Other radios, the vendor firmware and other OpenRTX
 builds are detected and **never written**. The DMR radios of qdmr are not offered in qRTX; use

@@ -12,6 +12,7 @@
 #include <QStandardPaths>
 #include <QSettings>
 #include <QThread>
+#include <memory>
 
 RadioLimits *OpenRTXUV390::_limits = nullptr;
 
@@ -40,8 +41,12 @@ OpenRTXUV390::name() const {
 
 void
 OpenRTXUV390::setPlatform(const QString &platform) {
+  _platform = platform;
+  _codeplug.setMD3x0("MD-3x0" == platform);
   if ("DM-1701" == platform)
     _name = "DM-1701 (OpenRTX, untested)";
+  else if ("MD-3x0" == platform)
+    _name = "MD-380/390, RT3 (OpenRTX, untested)";
   else
     _name = "MD-UV3x0 / RT3S (OpenRTX)";
 }
@@ -75,6 +80,10 @@ OpenRTXUV390::defaultRadioInfo() {
                     {OpenRTXXModemInterface::interfaceInfo()}),
           RadioInfo(RadioInfo::OpenRTXUV390, "RT3S", "OpenRTX",
                     {OpenRTXXModemInterface::interfaceInfo()}),
+          RadioInfo(RadioInfo::OpenRTXUV390, "MD-380", "OpenRTX",
+                    {OpenRTXXModemInterface::interfaceInfo()}),
+          RadioInfo(RadioInfo::OpenRTXUV390, "MD-390", "OpenRTX",
+                    {OpenRTXXModemInterface::interfaceInfo()}),
           RadioInfo(RadioInfo::OpenRTXUV390, "DM-1701", "OpenRTX",
                     {OpenRTXXModemInterface::interfaceInfo()})
         });
@@ -107,9 +116,13 @@ OpenRTXUV390::legacyBackupDirectory() {
 
 /* Working copies (latest read, channels on the radio at the last read) stay in the application
  * data folder: they are compared with on the next write and must not get lost when the user picks
- * another backup folder. */
-static QString workDirectory() {
-  return OpenRTXUV390::legacyBackupDirectory();
+ * another backup folder. Each kind of radio has its own: the channels saved on an MD-380 are not
+ * those of an RT3S. The MD-UV3x0 keeps the place of earlier versions. */
+QString
+OpenRTXUV390::workDirectory() const {
+  if (_platform.isEmpty() || ("MD-UV3x0" == _platform))
+    return legacyBackupDirectory();
+  return QDir(legacyBackupDirectory()).filePath(_platform);
 }
 
 
@@ -224,6 +237,8 @@ OpenRTXUV390::closeDevice() {
 
 void
 OpenRTXUV390::run() {
+  // The radio restarts several times: keep the polls of this program off the port until the end.
+  OpenRTXXModemInterface::Transfer transfer;
   if (StatusDownload == _task) {
     if ((nullptr == _dev) || (! _dev->isOpen())) {
       _task = StatusError;
@@ -259,25 +274,8 @@ OpenRTXUV390::run() {
 
 
 bool
-OpenRTXUV390::download() {
-  emit downloadStarted();
-
-  QByteArray image, secRegs;
-  bool full = _fullBackup;
-  _fullBackup = false;
-  emit transferStatus(full ? tr("Reading the complete flash memory and the calibration...")
-                           : tr("Reading the codeplug from the radio..."));
-  _dev->setReadCancelled([this]() { return downloadCancelled(); });
-  if (! _dev->readFlash(image, full ? FlashSize : ReadSize,
-                        [this](int p) { emit downloadProgress(p); },
-                        120000, _errorStack, &secRegs)) {
-    errMsg(_errorStack) << "Cannot read flash of the radio.";
-    return false;
-  }
-  if (downloadCancelled())
-    return false;
-
-  // Keep a backup of the flash content
+OpenRTXUV390::saveFlashBackup(const QByteArray &image, const QByteArray &secRegs) {
+  bool saved = false;
   QDir dir(backupDirectory());
   if (! dir.mkpath("."))
     logWarn() << "Cannot create the backup folder " << dir.absolutePath() << ".";
@@ -285,9 +283,8 @@ OpenRTXUV390::download() {
     QString filename = dir.filePath(
           QString("flash-%1.bin").arg(QDateTime::currentDateTime().toString("yyyyMMdd-HHmmss")));
     QFile file(filename);
-    // Only the codeplug part, a full device backup is saved separately below.
-    QByteArray part = image.left(ReadSize);
-    if (file.open(QIODevice::WriteOnly) && (part.size() == file.write(part))) {
+    if (file.open(QIODevice::WriteOnly) && (image.size() == file.write(image))) {
+      saved = true;
       logInfo() << "Saved flash backup to " << filename << ".";
       file.close();
       QDir work(workDirectory());
@@ -313,6 +310,30 @@ OpenRTXUV390::download() {
       }
     }
   }
+  return saved;
+}
+
+
+bool
+OpenRTXUV390::download() {
+  emit downloadStarted();
+
+  QByteArray image, secRegs;
+  bool full = _fullBackup;
+  _fullBackup = false;
+  emit transferStatus(full ? tr("Reading the complete flash memory and the calibration...")
+                           : tr("Reading the codeplug from the radio..."));
+  _dev->setReadCancelled([this]() { return downloadCancelled(); });
+  if (! _dev->readFlash(image, full ? FlashSize : ReadSize,
+                        [this](int p) { emit downloadProgress(p); },
+                        120000, _errorStack, &secRegs)) {
+    errMsg(_errorStack) << "Cannot read flash of the radio.";
+    return false;
+  }
+  if (downloadCancelled())
+    return false;
+
+  saveFlashBackup(image.left(ReadSize), secRegs);
 
   if (full) {
     QString name = saveDeviceBackup(secRegs, image);
@@ -400,6 +421,29 @@ OpenRTXUV390::upload() {
     return false;
   bool rtxc = _dev->hasCapability("RTXC");
   _codeplug.setRTXC(rtxc);
+
+  // The TyT codeplug of the MD-380/390 has another layout than the one encoded here.
+  if ((! rtxc) && ("MD-3x0" == _platform)) {
+    errMsg(_errorStack) << "The firmware on this MD-380/390 cannot read a codeplug written by "
+                           "qRTX yet. Update the firmware first (it needs 'RTXC'). Nothing was "
+                           "written.";
+    return false;
+  }
+
+  // A radio qRTX was never tested with: save what is on it now, before every write.
+  if (OpenRTXXModemInterface::isUntestedPlatform(_platform)) {
+    emit transferStatus(tr("Saving the memory of the radio before writing..."));
+    QByteArray image, secRegs;
+    if ((! _dev->readFlash(image, ReadSize, nullptr, 120000, _errorStack, &secRegs))
+        || (! saveFlashBackup(image, secRegs))) {
+      errMsg(_errorStack) << "The memory of the radio could not be saved in " << backupDirectory()
+                          << ". Nothing was written.";
+      return false;
+    }
+    if (! reconnect(tr("The radio restarts. Waiting for it to write the codeplug..."),
+                    _errorStack))
+      return false;
+  }
 
   if (rtxc) {
     // Replacing the TyT codeplug needs a backup of it first (any read creates one).
@@ -497,17 +541,13 @@ OpenRTXUV390::reconnect(const QString &status, const ErrorStack &err) {
   auto cancelled = [this]() { return downloadCancelled(); };
   // Give the radio time to leave the bus before looking for it again.
   QThread::msleep(1500);
-  USBDeviceDescriptor port; QString ident;
-  if (! OpenRTXXModemInterface::waitForRadio(port, ident, 45000, cancelled)) {
-    errMsg(err) << "The radio did not come back after its restart.";
+  _dev = OpenRTXXModemInterface::connectRadio(45000, cancelled, err);
+  if (nullptr == _dev) {
+    errMsg(err) << "No connection to the radio after its restart.";
     return false;
   }
-  _dev = new OpenRTXXModemInterface(port, err);
-  _dev->setParent(nullptr);
   _dev->setReadCancelled(cancelled);
-  if (! _dev->isOpen())
-    return false;
-  return _dev->verifyRadio(err);
+  return true;
 }
 
 
@@ -594,23 +634,23 @@ OpenRTXUV390::verifyUpload(const QList<OpenRTXXModemInterface::Segment> &segment
   // Give the radio time to leave the bus before looking for it again.
   emit transferStatus(tr("The radio restarts. Waiting for it to come back..."));
   QThread::msleep(1500);
-  USBDeviceDescriptor port; QString ident;
-  if (! OpenRTXXModemInterface::waitForRadio(port, ident)) {
-    errMsg(_errorStack) << "The codeplug was sent, but the radio did not come back to check it. "
+  std::unique_ptr<OpenRTXXModemInterface> dev(
+        OpenRTXXModemInterface::connectRadio(45000, nullptr, _errorStack));
+  if (! dev) {
+    errMsg(_errorStack) << "The codeplug was sent, but qRTX could not connect to the radio again "
+                           "to check it. "
                            "Read the codeplug from the radio to see what it holds.";
     return false;
   }
   emit transferStatus(tr("Reading the codeplug back to check it..."));
-  OpenRTXXModemInterface dev(port, _errorStack);
   QByteArray image;
-  if ((! dev.isOpen())
-      || (! dev.readFlash(image, end, [this](int p) { emit uploadProgress(60 + p*40/100); },
-                          30000, _errorStack))) {
+  if (! dev->readFlash(image, end, [this](int p) { emit uploadProgress(60 + p*40/100); },
+                       30000, _errorStack)) {
     errMsg(_errorStack) << "The codeplug was sent, but could not be read back to check it. "
                            "Read the codeplug from the radio to see what it holds.";
     return false;
   }
-  dev.close();
+  dev->close();
 
   for (const OpenRTXXModemInterface::Segment &seg: low) {
     if (image.mid(seg.first, seg.second.size()) != seg.second) {

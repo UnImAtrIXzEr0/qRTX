@@ -154,7 +154,7 @@ LiveValuesDialog::connectRadio(QString &error, bool &tooOld, const QSet<QString>
     foreach (const USBDeviceDescriptor &candidate, OpenRTXXModemInterface::detect()) {
       if (skip.contains(candidate.device().toString()))
         continue;
-      OpenRTXXModemInterface probe(candidate);
+      OpenRTXXModemInterface probe(candidate, ErrorStack(), nullptr, 0);
       if (! probe.isOpen())
         continue;
       QString id = probe.identify(300);

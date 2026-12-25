@@ -310,18 +310,27 @@ DeviceSettingsView::DeviceSettingsView(QWidget *parent)
   addSpin("rx_trim_uhf", tr("RX Trim 70 cm"), -4000, 4000, 50, tr(" Hz"), rxTrimTip);
   // Path of M17 through the radio (USB only, no menu on the radio). Hidden: for testing, a normal
   // user should not have to decide this.
-  auto m17Chip = combo({{tr("Analog"), 0}, {tr("HR_C6000"), 1}});
+  auto m17Chip = combo({{tr("Analog"), 0}, {tr("Baseband chip"), 1}});
   _radioForm->addRow(tr("M17 Modem"), hint(m17Chip,
-                     tr("Analog: M17 goes through the analog audio paths of the radio. HR_C6000: "
-                        "the modem of the radio's baseband chip sends and receives M17. "
-                        "Experimental. Ctrl+Shift+M hides this row.")));
+                     tr("Analog: M17 goes through the analog audio paths of the radio. Baseband "
+                        "chip: the modem of the HR_C6000 sends and receives M17 (MD-380/390: the "
+                        "HR_C5000, only sends). Ctrl+Shift+M hides this row.")));
   _radioForm->setRowVisible(m17Chip, false);
   _audio["m17_chip"] = m17Chip;
   _audioForm["m17_chip"] = _radioForm;
+  auto m17ChipMic = combo({{tr("Analog"), 0}, {tr("Baseband chip"), 1}});
+  _radioForm->addRow(tr("M17 Microphone"), hint(m17ChipMic,
+                     tr("Only with M17 Modem set to the baseband chip. Baseband chip: the microphone "
+                        "goes through the codec of that chip, no hardware modification needed. "
+                        "Analog: through the modified microphone path. Ctrl+Shift+M hides this "
+                        "row.")));
+  _radioForm->setRowVisible(m17ChipMic, false);
+  _audio["m17_chip_mic"] = m17ChipMic;
+  _audioForm["m17_chip_mic"] = _radioForm;
   auto m17TxEq = onOff(new QCheckBox());
   _radioForm->addRow(tr("M17 TX Equalizer"), hint(m17TxEq,
                      tr("Corrects the low frequencies of the analog M17 transmit path. No effect "
-                        "with the HR_C6000 modem. Ctrl+Shift+M hides this row.")));
+                        "with the modem of the baseband chip. Ctrl+Shift+M hides this row.")));
   _radioForm->setRowVisible(m17TxEq, false);
   _audio["m17_tx_eq"] = m17TxEq;
   _audioForm["m17_tx_eq"] = _radioForm;
@@ -548,9 +557,24 @@ DeviceSettingsView::correctFrequency() {
 }
 
 void
+DeviceSettingsView::setPlatform(const QString &platform) {
+  // The MD-380/390 has one pre-emphasis stage: no "double", its firmware refuses that value.
+  auto preemph = qobject_cast<QComboBox *>(_audio.value("fm_preemph"));
+  const bool oneStage = ("MD-3x0" == platform);
+  const int idx = preemph->findData(0);
+  if (oneStage && (idx >= 0)) {
+    if (preemph->currentIndex() == idx)
+      preemph->setCurrentIndex(preemph->findData(1));
+    preemph->removeItem(idx);
+  } else if ((! oneStage) && (idx < 0)) {
+    preemph->insertItem(0, tr("double"), 0);
+  }
+}
+
+void
 DeviceSettingsView::readFromRadio() {
-  USBDeviceDescriptor port;
-  if (! findRadio(port))
+  USBDeviceDescriptor port; QString platform;
+  if (! findRadio(port, &platform))
     return;
   QMap<QString, QString> read; ErrorStack err;
   bool ok = runJob(this, tr("Reading the radio settings..."), [&](const JobProgress &) {
@@ -565,6 +589,7 @@ DeviceSettingsView::readFromRadio() {
     QMessageBox::critical(this, tr("Cannot Read Settings"), err.format());
     return;
   }
+  setPlatform(platform);
   setValues(read);
   store();
   emit message(tr("Settings read from the radio."));
@@ -572,9 +597,11 @@ DeviceSettingsView::readFromRadio() {
 
 void
 DeviceSettingsView::writeToRadio() {
-  USBDeviceDescriptor port;
-  if (! findRadio(port))
+  USBDeviceDescriptor port; QString platform;
+  if (! findRadio(port, &platform))
     return;
+  // The page may come from another radio: leave out what this one does not have.
+  setPlatform(platform);
   store();
 
   // The page may show values that were never read from this radio (defaults, the last session,
@@ -751,7 +778,7 @@ DeviceSettingsView::shownKeys() {
     "fm_mic_att_nfm", "fm_mic_att_fm", "m17_mic_db", "m17_tx_bass", "m17_tx_treble", "fm_preemph",
     "fm_compressor", "fm_comp_point", "fm_mic_agc", "fm_agc_level", "m17_rx_level", "m17_rx_bass",
     "m17_rx_treble", "fm_deemph", "ctcss_tail", "m17_dc", "ctcss_hold",
-    "rx_trim_vhf", "rx_trim_uhf", "m17_chip", "m17_tx_eq" };
+    "rx_trim_vhf", "rx_trim_uhf", "m17_chip", "m17_chip_mic", "m17_tx_eq" };
   return shown;
 }
 
@@ -761,12 +788,12 @@ DeviceSettingsView::audioKeys() {
     "fm_mic_att_nfm", "fm_mic_att_fm", "m17_mic_db", "m17_tx_bass", "m17_tx_treble", "fm_preemph",
     "fm_compressor", "fm_comp_point", "fm_mic_agc", "fm_agc_level", "m17_rx_level", "m17_rx_bass",
     "m17_rx_treble", "fm_deemph", "ctcss_tail", "m17_dc", "ctcss_hold",
-    "rx_trim_vhf", "rx_trim_uhf", "m17_chip", "m17_tx_eq" };
+    "rx_trim_vhf", "rx_trim_uhf", "m17_chip", "m17_chip_mic", "m17_tx_eq" };
   return keys;
 }
 
 const QStringList &
 DeviceSettingsView::hiddenKeys() {
-  static const QStringList keys = { "m17_chip", "m17_tx_eq", "rx_trim_vhf", "rx_trim_uhf" };
+  static const QStringList keys = { "m17_chip", "m17_chip_mic", "m17_tx_eq", "rx_trim_vhf", "rx_trim_uhf" };
   return keys;
 }

@@ -34,7 +34,8 @@ public:
   const Codeplug &codeplug() const override;
   Codeplug &codeplug() override;
 
-  /** Sets the OpenRTX platform the radio reported ("MD-UV3x0", "DM-1701"); changes the name. */
+  /** Sets the OpenRTX platform the radio reported ("MD-UV3x0", "MD-3x0", "DM-1701"); changes
+   * the name and the folder of the working copies. */
   void setPlatform(const QString &platform);
 
   /** Returns the default radio information. */
@@ -78,6 +79,12 @@ protected:
   void closeDevice();
   /** Reads the flash, saves a backup and decodes the codeplug. */
   bool download();
+  /** Saves the codeplug part of the flash and the calibration in the backup folder and as working
+   * copy. Returns @c true if the flash part was saved. */
+  bool saveFlashBackup(const QByteArray &image, const QByteArray &secRegs);
+  /** Folder of the working copies (last read codeplug, last known device memory) of this kind of
+   * radio. */
+  QString workDirectory() const;
   /** Encodes and writes the codeplug. */
   bool upload();
   /** Waits for the radio to restart after a write, reads the written areas back and compares
@@ -102,6 +109,8 @@ protected:
 
 protected:
   QString _name;
+  /** OpenRTX platform of the radio, empty if not set. */
+  QString _platform;
   OpenRTXXModemInterface *_dev;
   OpenRTXUV390Codeplug _codeplug;
   Codeplug::Flags _codeplugFlags;

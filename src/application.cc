@@ -667,7 +667,8 @@ Application::autoDetect(const ErrorStack &err) {
   Radio *radio = nullptr;
   if (! (OpenRTXXModemInterface::interfaceInfo() == _lastDevice)) {
     errMsg(err) << tr("The selected device (%1) is not supported. qRTX only works with an "
-                      "MD-UV380/390 or RT3S running OpenRTX.").arg(_lastDevice.description());
+                      "MD-UV380/390, RT3S, MD-380/390, RT3 or DM-1701 (both untested) running "
+                      "OpenRTX.").arg(_lastDevice.description());
     _lastDevice = USBDeviceDescriptor();
   } else {
     radio = Radio::detect(_lastDevice, radioInfo, err);
@@ -1192,8 +1193,9 @@ Application::showAbout() {
       "<p><b>qRTX</b> &ndash; codeplug programming and backup for radios running OpenRTX<br/>"
       "%1</p>"
       "<p>qRTX programs the TYT MD-UV380/MD-UV390 and the Retevis RT3S (MD-UV3x0 family) "
-      "running the OpenRTX firmware, DB2OE edition. Support for the Baofeng DM-1701 is new and "
-      "not tested on a real radio yet.</p>"
+      "running the OpenRTX firmware, DB2OE edition. Support for the TYT MD-380/MD-390, the "
+      "Retevis RT3 and the Baofeng DM-1701 is new and not tested with qRTX on a real radio "
+      "yet.</p>"
       "<ul>"
       "<li>Read and write the codeplug over USB: FM and M17 channels, memory banks and M17 "
       "reflectors, in the native OpenRTX format (RTXC).</li>"
@@ -1243,13 +1245,14 @@ Application::showAbout() {
              .arg(QRTX_BUILD_COMMIT).arg(QString(QRTX_BUILD_COMMIT).left(8))));
   }
 
-  // qRTX only accesses OpenRTX on the MD-UV3x0 family and the DM-1701 (see OpenRTXXModemInterface::verifyRadio),
+  // qRTX only accesses OpenRTX on the MD-UV3x0 family, the MD-3x0 and the DM-1701 (see OpenRTXXModemInterface::verifyRadio),
   // the other radios of qdmr are not listed: they are never read or written.
   QTreeWidget *radioTab = dialog->findChild<QTreeWidget *>("radioTable");
   radioTab->setColumnCount(1);
   auto ortx = new QTreeWidgetItem(QStringList(tr("Running OpenRTX (DB2OE edition)")));
   for (QString name: {tr("TYT MD-UV380 (with or without GPS)"), tr("TYT MD-UV390 (with or without GPS)"),
-                      tr("Retevis RT3S (with or without GPS)"), tr("Baofeng DM-1701 (untested)")})
+                      tr("Retevis RT3S (with or without GPS)"), tr("TYT MD-380, MD-390, Retevis RT3 (untested)"),
+                      tr("Baofeng DM-1701 (untested)")})
     ortx->addChild(new QTreeWidgetItem(QStringList(name)));
   radioTab->addTopLevelItem(ortx);
   ortx->setExpanded(true);

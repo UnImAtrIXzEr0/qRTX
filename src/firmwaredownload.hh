@@ -16,7 +16,7 @@ class QCheckBox;
 /** Lists the firmware releases of the public releases repository on GitHub and downloads one.
  *
  * Every release there carries openrtx_<radio>.bin (TYT container), SHA256SUMS and
- * build-info.json. The dialog downloads the image for the selected radio (MD-UV3x0 or DM-1701),
+ * build-info.json. The dialog downloads the image for the selected radio (MD-UV3x0, MD-3x0 or DM-1701),
  * checks it against SHA256SUMS and
  * hands it to the caller, which adds it to the firmware library. No GitHub login is needed. */
 class FirmwareDownloadDialog: public QDialog
@@ -26,7 +26,7 @@ class FirmwareDownloadDialog: public QDialog
 public:
   /** Default releases repository ("owner/name"). */
   static const QString DefaultRepository;
-  /** File name of the firmware asset for an OpenRTX platform ("MD-UV3x0", "DM-1701"). */
+  /** File name of the firmware asset for an OpenRTX platform ("MD-UV3x0", "MD-3x0", "DM-1701"). */
   static QString assetName(const QString &platform);
 
   /** @c platform preselects the radio (e.g. the one connected), empty for the last choice. */

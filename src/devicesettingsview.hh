@@ -66,6 +66,8 @@ protected:
   /** Finds the radio, checks for the SET capability. Returns false with a message box if not.
    * @c platform receives the platform name of the firmware. */
   bool findRadio(class USBDeviceDescriptor &port, QString *platform=nullptr);
+  /** Offers only the values the firmware of this kind of radio accepts. */
+  void setPlatform(const QString &platform);
 
 protected:
   QLineEdit *_callsign, *_locator, *_metaText;
