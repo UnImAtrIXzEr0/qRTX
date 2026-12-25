@@ -1,5 +1,6 @@
 #include "dialog_test.hh"
 #include "confirmdialog.hh"
+#include "settings.hh"
 #include "batterygate.hh"
 #include "jobrunner.hh"
 #include "firmwaredownload.hh"
@@ -14,6 +15,7 @@
 #include <QDir>
 #include <QElapsedTimer>
 #include <QListWidget>
+#include <QLocale>
 #include <QMetaEnum>
 #include <QPointer>
 #include <QProgressDialog>
@@ -76,6 +78,22 @@ DialogTest::initTestCase() {
   // The settings go to the temporary XDG_CONFIG_HOME set in main().
   QApplication::setOrganizationName("qrtx-test");
   QApplication::setApplicationName("dialog-test");
+}
+
+void
+DialogTest::testLanguage() {
+  Settings settings;
+  settings.remove("language");
+  QCOMPARE(settings.language(), QString("en"));
+  QCOMPARE(settings.uiLanguage(), QString("en"));
+  settings.setLanguage("de");
+  QCOMPARE(settings.uiLanguage(), QString("de"));
+  settings.setLanguage("system");
+  bool german = QLocale::system().uiLanguages().value(0).startsWith("de");
+  QCOMPARE(settings.uiLanguage(), QString(german ? "de" : "en"));
+  settings.setValue("language", "xx");
+  QCOMPARE(settings.uiLanguage(), QString("en"));
+  settings.remove("language");
 }
 
 void

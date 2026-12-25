@@ -36,11 +36,6 @@ static const char *InstallTimeKey  = "install/time";
 static const char *Marker    = "X-qRTX-Shortcut=true";
 static const char *OldMarker = "X-qRTX-AppImage=true";
 
-static QString
-tr(const char *text) {
-  return QCoreApplication::translate("Shortcuts", text);
-}
-
 
 /* ********************************************************************************************* *
  * Paths
@@ -226,7 +221,7 @@ writeIfChanged(const QString &path, const QByteArray &content, QString &error) {
   f.close();
   QDir().mkpath(QFileInfo(path).absolutePath());
   if (! f.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
-    error = tr("Cannot write '%1': %2").arg(path, f.errorString());
+    error = Shortcuts::tr("Cannot write '%1': %2").arg(path, f.errorString());
     return false;
   }
   f.write(content);
@@ -313,7 +308,7 @@ writeLink(const QString &linkPath, const QString &target, QString &error) {
     }
   }
   if (! ok)
-    error = tr("Cannot create the shortcut '%1' (error 0x%2).")
+    error = Shortcuts::tr("Cannot create the shortcut '%1' (error 0x%2).")
         .arg(QDir::toNativeSeparators(linkPath)).arg(quint32(hr), 8, 16, QChar('0'));
   if (file)
     file->Release();
@@ -445,35 +440,35 @@ Shortcuts::refresh() {
 static bool
 choose(QWidget *parent, bool firstStart, bool &startMenu, bool &desktop) {
   QDialog dlg(parent);
-  dlg.setWindowTitle(tr("Shortcuts"));
+  dlg.setWindowTitle(Shortcuts::tr("Shortcuts"));
   auto layout = new QVBoxLayout(&dlg);
   auto text = new QLabel(firstStart
-                         ? tr("Create shortcuts to start qRTX?")
-                         : tr("Shortcuts to start qRTX:"));
+                         ? Shortcuts::tr("Create shortcuts to start qRTX?")
+                         : Shortcuts::tr("Shortcuts to start qRTX:"));
   text->setWordWrap(true);
   layout->addWidget(text);
 #if defined(Q_OS_WIN)
-  auto menuBox = new QCheckBox(tr("Start menu entry"));
+  auto menuBox = new QCheckBox(Shortcuts::tr("Start menu entry"));
 #else
-  auto menuBox = new QCheckBox(tr("Application menu entry"));
+  auto menuBox = new QCheckBox(Shortcuts::tr("Application menu entry"));
 #endif
   menuBox->setChecked(startMenu);
   QString dir = QDir::toNativeSeparators(Shortcuts::desktopDir());
-  auto deskBox = new QCheckBox(tr("Icon on the desktop (%1)").arg(dir));
+  auto deskBox = new QCheckBox(Shortcuts::tr("Icon on the desktop (%1)").arg(dir));
   deskBox->setChecked(desktop);
   layout->addWidget(menuBox);
   layout->addWidget(deskBox);
   auto hint = new QLabel(firstStart
-                         ? tr("You can change this later in the menu File > Shortcuts. If you "
+                         ? Shortcuts::tr("You can change this later in the menu File > Shortcuts. If you "
                               "move qRTX, the shortcuts follow at the next start.")
-                         : tr("If you move qRTX, the shortcuts follow at the next start."));
+                         : Shortcuts::tr("If you move qRTX, the shortcuts follow at the next start."));
   hint->setWordWrap(true);
   hint->setObjectName("cardHint");
   layout->addWidget(hint);
   auto buttons = new QDialogButtonBox();
-  QPushButton *ok = buttons->addButton(firstStart ? tr("Create") : tr("Apply"),
+  QPushButton *ok = buttons->addButton(firstStart ? Shortcuts::tr("Create") : Shortcuts::tr("Apply"),
                                        QDialogButtonBox::AcceptRole);
-  buttons->addButton(firstStart ? tr("Skip") : tr("Cancel"), QDialogButtonBox::RejectRole);
+  buttons->addButton(firstStart ? Shortcuts::tr("Skip") : Shortcuts::tr("Cancel"), QDialogButtonBox::RejectRole);
   ok->setDefault(true);
   QObject::connect(buttons, &QDialogButtonBox::accepted, &dlg, &QDialog::accept);
   QObject::connect(buttons, &QDialogButtonBox::rejected, &dlg, &QDialog::reject);

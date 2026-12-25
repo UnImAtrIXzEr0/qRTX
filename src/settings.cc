@@ -3,6 +3,7 @@
 #include "logger.hh"
 #include "config.h"
 #include "utils.hh"
+#include <QLocale>
 #include <QStandardPaths>
 #include <QDir>
 #include <QFormLayout>
@@ -312,6 +313,26 @@ Settings::setHideZoneNote(bool hide) {
   setValue("hideZoneNote", hide);
 }
 
+QString
+Settings::language() const {
+  QString lang = value("language", "en").toString();
+  return QStringList({"en", "de", "system"}).contains(lang) ? lang : QString("en");
+}
+
+void
+Settings::setLanguage(const QString &language) {
+  setValue("language", language);
+}
+
+QString
+Settings::uiLanguage() const {
+  QString lang = language();
+  if ("system" != lang)
+    return lang;
+  // The first language of the system decides, it is not searched for a later German one.
+  return QLocale::system().uiLanguages().value(0).startsWith("de") ? "de" : "en";
+}
+
 bool
 Settings::showDisclaimer() const {
   return value("showDisclaimer", true).toBool();
@@ -457,6 +478,20 @@ SettingsDialog::SettingsDialog(QWidget *parent)
   radioInterfaceBox->setTitle(tr("Connection"));
   label_14->setText(tr("Disable auto-detect"));
 
+  // Language of the user interface. The names stay untranslated, so everybody finds the own one.
+  auto languageBox = new QGroupBox(tr("Language"));
+  auto languageForm = new QFormLayout(languageBox);
+  _language = new QComboBox();
+  _language->setObjectName("language");
+  _language->addItem(tr("System"), "system");
+  _language->addItem("English", "en");
+  _language->addItem("Deutsch", "de");
+  _language->setCurrentIndex(_language->findData(settings.language()));
+  _language->setToolTip(tr("Language of qRTX. The names of the menu entries of the radio stay "
+                           "English, as on its display."));
+  languageForm->addRow(tr("User interface"), _language);
+  verticalLayout_2->insertWidget(0, languageBox);
+
   // Sources of the M17 reflector list (used by the reflector directory).
   _reflectorBox = new QGroupBox(tr("M17 Reflector List"));
   auto reflectorForm = new QFormLayout(_reflectorBox);
@@ -532,7 +567,7 @@ SettingsDialog::SettingsDialog(QWidget *parent)
   verticalLayout_2->insertWidget(verticalLayout_2->indexOf(_reflectorBox)+1, _backupBox);
 
   // Keep the boxes compact, the free space goes below them.
-  for (auto box: QList<QGroupBox *>{radioInterfaceBox, radioProgrammingBox, callSignDBBox,
+  for (auto box: QList<QGroupBox *>{languageBox, radioInterfaceBox, radioProgrammingBox, callSignDBBox,
                                     _reflectorBox, _backupBox})
     box->setSizePolicy(QSizePolicy::MinimumExpanding, QSizePolicy::Maximum);
   verticalLayout_2->addStretch(1);
@@ -614,6 +649,7 @@ SettingsDialog::accept() {
   else
     settings.setValue(OpenRTXUV390::backupDirectoryKey(), backup);
 
+  settings.setLanguage(_language->currentData().toString());
   settings.setQueryPosition(queryLocation->isChecked());
   settings.setLocator(locatorEntry->text().simplified());
   settings.setRepeaterSearchRadius(Ui::SettingsDialog::searchRadius->value());

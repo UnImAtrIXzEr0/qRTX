@@ -1,6 +1,7 @@
 #ifndef SHORTCUTS_HH
 #define SHORTCUTS_HH
 
+#include <QCoreApplication>
 #include <QString>
 
 class QWidget;
@@ -19,6 +20,8 @@ class QWidget;
  * Errors are logged only; qRTX starts normally without the shortcuts. */
 class Shortcuts
 {
+  Q_DECLARE_TR_FUNCTIONS(Shortcuts)
+
 public:
   /** @c true if this system and this kind of installation supports the shortcuts. */
   static bool supported();

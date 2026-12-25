@@ -3,6 +3,7 @@
 
 #include <QDir>
 #include <QSettings>
+#include <QComboBox>
 #include <QDateTime>
 #include <QGeoPositionInfoSource>
 #include <QGeoCoordinate>
@@ -98,6 +99,13 @@ public:
   bool hideZoneNote() const;
   void setHideZoneNote(bool hide);
 
+  /** Language of the user interface as chosen in the preferences: "en" (default), "de" or
+   * "system" (German on a German system, English on any other). */
+  QString language() const;
+  void setLanguage(const QString &language);
+  /** The language to show: "en" or "de". */
+  QString uiLanguage() const;
+
   bool showDisclaimer() const;
   void setShowDisclaimer(bool show);
 
@@ -142,6 +150,7 @@ protected slots:
 
 protected:
   QGeoPositionInfoSource *_source;
+  QComboBox *_language;
   QGroupBox *_reflectorBox;
   QLineEdit *_dvrefUrl;
   QLineEdit *_hostFileUrl;
