@@ -279,3 +279,247 @@ from libwdi, LGPL-3.0). The firmware format handling follows radio_tool (GPL-3.0
 
 "OpenRTX", "M17", "TYT", "Retevis" and other names are used only to describe compatibility; this
 project is not affiliated with or endorsed by their owners.
+
+---
+
+<!-- German version of the text above. Change both together. -->
+
+# Deutsch: qRTX
+
+**qRTX** ist ein Programmierwerkzeug für **TYT MD-UV380 / MD-UV390** und **Retevis RT3S**
+(MD-UV3x0-Familie) mit der **OpenRTX-Firmware, DB2OE Edition**: Codeplug, M17-Reflektoren und
+Stationen, Geräteeinstellungen, Sicherungen und Firmware-Updates über USB, unter Linux und Windows.
+
+qRTX ist ein Fork von [**qdmr**](https://github.com/hmatuschek/qdmr), der Codeplug-Software von
+**Hannes Matuschek, DM3MAT**. Fast der gesamte Code ist seine Arbeit und die der Mitwirkenden an
+qdmr, die vollständige Geschichte von qdmr ist in diesem Repository erhalten. qRTX ist keine
+offizielle Version von qdmr oder OpenRTX und wird von deren Autoren nicht unterstützt: Bitte melde
+Probleme mit qRTX [hier](https://github.com/UnImAtrIXzEr0/qRTX/issues), nicht beim qdmr-Projekt.
+
+| | |
+| --- | --- |
+| Firmware für das Funkgerät | [UnImAtrIXzEr0/OpenRTX](https://github.com/UnImAtrIXzEr0/OpenRTX) (Fork von [OpenRTX](https://github.com/OpenRTX/OpenRTX)) |
+| Downloads und Anleitungen | [UnImAtrIXzEr0/openrtx-releases](https://github.com/UnImAtrIXzEr0/openrtx-releases) |
+| Ursprung von qRTX | [hmatuschek/qdmr](https://github.com/hmatuschek/qdmr), [qdmr-Handbuch](https://static.dm3mat.de/qdmr/manual/) |
+| Ursprüngliche README von qdmr | [README.qdmr.md](README.qdmr.md) |
+
+Die Menünamen stehen hier wie in der englischen Oberfläche. In der deutschen Oberfläche heißen zum
+Beispiel *Radio* „Funkgerät“, *Help* „Hilfe“ und *Preferences* „Einstellungen“.
+
+## Unterstützte Funkgeräte
+
+| Funkgerät | Firmware | Stand |
+| --- | --- | --- |
+| TYT MD-UV380 / MD-UV390, Retevis RT3S (MD-UV3x0) | OpenRTX, DB2OE Edition | unterstützt, am Gerät getestet |
+| TYT MD-380 / MD-390, Retevis RT3 (MD-3x0) | OpenRTX, DB2OE Edition | **experimentell**: kein dokumentierter Test von qRTX mit diesen Geräten. Zum Schreiben eines Codeplugs ist eine Firmware neuer als v1.0.0-beta.3 nötig |
+| Baofeng DM-1701 / Retevis RT84 | OpenRTX, DB2OE Edition | **experimentell**: kein dokumentierter Test von qRTX mit diesem Gerät; die Firmware hatte einen ersten Test durch einen Tester |
+
+qRTX und die Änderungen an der Firmware werden hauptsächlich am MD-UV3x0 entwickelt. Die Firmware wird
+auch für andere Funkgeräte gebaut, siehe den
+[Teststand der Firmware](https://github.com/UnImAtrIXzEr0/openrtx-releases#unterstützte-funkgeräte).
+qRTX unterstützt diese Geräte nicht.
+
+Bei den experimentellen Geräten sichert qRTX vor jedem Schreiben eines Codeplugs den Speicher und die
+Kalibrierung.
+
+qRTX prüft das Funkgerät vor jeder Übertragung. Andere Funkgeräte, die Hersteller-Firmware und andere
+OpenRTX-Builds werden erkannt und **nie beschrieben**. Die DMR-Geräte von qdmr bietet qRTX nicht an,
+nimm dafür qdmr.
+
+## Funktionen
+
+Stand 1.0.0-beta.3. Einträge mit 🔧 sind mit einem lokalen Build, automatischen Tests oder einem
+simulierten Funkgerät geprüft, haben aber noch keinen dokumentierten Test mit einem echten Gerät. Die
+übrigen wurden an einem RT3S mit qRTX unter Linux benutzt. Unter Windows sind das Finden des
+Funkgeräts und die Einrichtung des Treibers noch nicht bestätigt.
+
+**Codeplug**
+
+- Codeplug über USB im eigenen OpenRTX-Format (RTXC) lesen und schreiben: FM- und M17-Kanäle,
+  Speicherbänke, Nachrichtenvorlagen. Das Funkgerät startet die Übertragung selbst, ein Menü am Gerät
+  ist nicht nötig.
+- M17-Reflektoren und Stationen als Ziele, mit durchsuchbarem Reflektorverzeichnis.
+- *Device Memory*: die am Funkgerät gespeicherten Kanäle, zum Bearbeiten oder Übernehmen in den
+  Codeplug.
+- Prüft den Codeplug vor dem Schreiben. Sendefrequenzen außerhalb von 136-174 und 400-480 MHz werden
+  abgelehnt. 🔧
+
+**Einstellungen des Funkgeräts**
+
+- Geräteeinstellungen direkt lesen und schreiben: Rufzeichen, Anzeige, Funk, M17, Mikrofon und
+  Lautsprecher.
+- Frequenzabgleich des Referenzoszillators, auf Wunsch aus einer gemessenen Frequenz berechnet. 🔧
+- Einstellungsprofile: in eine Datei speichern und wieder laden. 🔧
+- Selten gebrauchte Einstellungen (M17-Modem, Sende-Equalizer, Empfangsabgleich) bleiben verborgen,
+  bis du auf der Seite *Device Settings* Strg+Umschalt+M drückst. 🔧
+
+**M17-Nachrichten und Aktivität**
+
+- M17-Nachrichten als Chat mit einem Gespräch je Station, mit Senden und einem Verlauf auf dem
+  Computer. 🔧
+- Last-Heard-Liste des Funkgeräts: lesen, als CSV speichern, löschen. 🔧
+- Aktuelle Messwerte des Funkgeräts (Pegel, Batterie, Bitfehler und mehr), auf Wunsch als CSV
+  mitgeschrieben. 🔧
+
+**Firmware und Sicherung**
+
+- Firmware-Update über den TYT-Bootloader, ohne Tastenkombination, wenn diese Firmware schon läuft.
+  Die laufende Firmware wird vorher gesichert.
+- Firmware-Bibliothek mit Download aus dem Release-Repository, geprüft gegen `SHA256SUMS`, ohne
+  GitHub-Anmeldung.
+- Vollsicherung des Geräts (kompletter SPI-Flash mit Kalibrierdaten), Ordner einstellbar.
+- Entfernen von Codeplug-Resten der Hersteller-Firmware.
+- Batterieprüfung vor Flashen, Vollsicherung und Aufräumen. 🔧
+
+**Programm**
+
+- Richtet den USB-Zugriff selbst ein (udev-Regeln unter Linux, WinUSB-Treiber für den Bootloader unter
+  Windows). 🔧
+- Findet das Funkgerät durch Nachfragen, auch wenn andere Geräte dieselbe USB-Kennung haben. 🔧
+- Oberfläche auf Englisch oder Deutsch (*Preferences > Language*). 🔧
+- Meldet beim Start, wenn es ein neueres qRTX oder eine neuere Firmware gibt. 🔧
+- Legt beim ersten Start Verknüpfungen an, aktualisiert sich selbst, zeigt ein mitlaufendes Protokoll
+  und schreibt einen Testbericht für Fehlermeldungen. 🔧
+
+### Behoben in 1.0.0-beta.2
+
+- Wer den Hinweis zur Vollsicherung mit X schloss, startete die Sicherung trotzdem. Jetzt bricht das
+  Schließen eines Fensters ab, und lange Lesevorgänge haben einen Knopf *Cancel*. 🔧
+- Warnungen vor dem Schreiben wurden ab Werk übergangen. Jetzt werden sie immer angezeigt. 🔧
+
+## Bilder
+
+Die Bilder stehen oben unter [Screenshots](#screenshots), eines davon zeigt die deutsche Oberfläche.
+Sie stammen aus dem veröffentlichten AppImage von 1.0.0-beta.3 unter Linux, mit einem Demo-Codeplug und
+ohne angeschlossenes Funkgerät. Rufzeichen außer DB2OE sind erfunden, ausgenommen Relais und das
+öffentliche Reflektorverzeichnis.
+
+## Download und Anleitungen
+
+qRTX und die Firmware sind getrennte Projekte, die zusammengehören. Die fertigen Pakete von beiden
+stehen in einem gemeinsamen Release-Repository,
+[UnImAtrIXzEr0/openrtx-releases](https://github.com/UnImAtrIXzEr0/openrtx-releases/releases): Die
+aktuelle Beta ist
+[1.0.0-beta.3](https://github.com/UnImAtrIXzEr0/openrtx-releases/releases/tag/v1.0.0-beta.3), mit qRTX
+und Firmware in einem Release. Automatische Builds von `main` erscheinen als Vorabversionen mit dem
+Namen `qrtx-test-<Datum>-<Commit>` und sind nicht am Funkgerät getestet.
+
+Wenn du qRTX schon hast, siehe [qRTX aktualisieren](#qrtx-aktualisieren).
+
+Anleitungen zu qRTX (in diesem Repository, auf Englisch):
+
+- [qRTX installieren](doc/guide/install.md): Linux und Windows, USB-Zugriff.
+- [Firmware mit qRTX aktualisieren](doc/guide/firmware-update.md): herunterladen, prüfen und schreiben.
+- [Sichern und Wiederherstellen](doc/guide/backup-and-restore.md): Codeplug, gespeicherte Kanäle,
+  Vollsicherung, Kalibrierung.
+
+Anleitungen zur Firmware (im Release-Repository, auf Englisch):
+
+- [Erstinstallation der Firmware](https://github.com/UnImAtrIXzEr0/openrtx-releases/blob/main/docs/first-installation.md)
+- [Bootloader-Modus](https://github.com/UnImAtrIXzEr0/openrtx-releases/blob/main/docs/bootloader-mode.md)
+- [Fehlersuche](https://github.com/UnImAtrIXzEr0/openrtx-releases/blob/main/docs/troubleshooting.md)
+
+**Mach eine Vollsicherung, bevor du ein Funkgerät zum ersten Mal beschreibst**
+(*Radio > Full Device Backup*). qRTX legt seine Daten unter `~/.local/share/qRTX/qrtx/` (Linux) oder
+`%APPDATA%\qRTX\qrtx\` (Windows) ab.
+
+## qRTX aktualisieren
+
+Codeplugs, Einstellungen, Sicherungen und die Firmware-Bibliothek liegen außerhalb des Programms und
+bleiben beim Update erhalten. Diese Schritte aktualisieren das Programm auf dem Computer, nicht die
+[Firmware auf dem Funkgerät](doc/guide/firmware-update.md).
+
+### Aus qRTX heraus (Windows und Linux)
+
+1. Trenne das Funkgerät oder achte darauf, dass keine Übertragung läuft.
+2. Öffne *Help > Check for Updates...* (deutsch: *Hilfe > Nach Updates suchen...*).
+3. Prüfe die Version im Fenster und klicke auf *Install* (*Installieren*). qRTX lädt das Paket
+   herunter und prüft es gegen `SHA256SUMS`.
+4. Klicke auf *Restart* (*Neu starten*).
+5. *Help > About* (*Hilfe > Über qRTX*) zeigt die neue Version.
+
+Ab 1.0.0-beta.3 sucht qRTX beim Start nach einer neueren Version und zeigt eine Zeile über den Tabs:
+*Install...* bringt dich zu Schritt 3. Angeboten werden Betas und stabile Versionen, automatische,
+ungetestete Test-Builds nur, wenn du in den Einstellungen *Offer test builds, too* (*Auch Test-Builds
+anbieten*) einschaltest.
+
+In 1.0.0-beta.2 und älter bekommt eine Beta nur andere Betas und stabile Versionen angeboten, ein
+Test-Build dagegen das neueste Release jeder Art, oft also einen weiteren Test-Build. Für den Wechsel
+von einem solchen Test-Build zur Beta, oder wenn dein qRTX diesen Menüpunkt nicht hat, nimm die
+folgenden Schritte.
+
+### Windows, von Hand
+
+1. Schließe qRTX.
+2. Lade `qRTX-windows-x64.zip` aus dem
+   [Beta-Release](https://github.com/UnImAtrIXzEr0/openrtx-releases/releases/tag/v1.0.0-beta.3)
+   herunter.
+3. Klicke mit der rechten Maustaste auf die Datei, wähle *Alle extrahieren...* und entpacke sie in
+   einen **neuen** Ordner. Starte qRTX nicht direkt aus der ZIP-Datei.
+4. Öffne darin den Ordner `qRTX` und starte `qrtx.exe`.
+5. Fragt qRTX *Update the Installed qRTX?* (*Installiertes qRTX aktualisieren?*), klicke auf *Replace*
+   (*Ersetzen*) und danach auf *Restart* (*Neu starten*). Deine Verknüpfungen starten jetzt die neue
+   Version, die ZIP-Datei und den neuen Ordner kannst du löschen.
+6. *Help > About* zeigt die neue Version.
+
+### Linux, von Hand
+
+1. Schließe qRTX.
+2. Lade das AppImage herunter, prüfe es und starte es:
+
+   ```sh
+   cd "$(mktemp -d)"
+   URL=https://github.com/UnImAtrIXzEr0/openrtx-releases/releases/download/v1.0.0-beta.3
+   curl -fLO "$URL/qRTX-x86_64.AppImage" && curl -fLO "$URL/SHA256SUMS" &&
+   sha256sum --ignore-missing -c SHA256SUMS &&
+   chmod +x qRTX-x86_64.AppImage && ./qRTX-x86_64.AppImage
+   ```
+
+   Die Prüfung muss `qRTX-x86_64.AppImage: OK` ausgeben. Schlägt sie fehl, startet qRTX nicht.
+3. Fragt qRTX *Update the Installed qRTX?* (*Installiertes qRTX aktualisieren?*), klicke auf *Replace*
+   (*Ersetzen*) und danach auf *Restart* (*Neu starten*). Deine Verknüpfungen starten jetzt die neue
+   Version.
+4. *Help > About* zeigt die neue Version.
+
+### Wenn qRTX nicht fragt
+
+qRTX fragt nur, wenn es die installierte Kopie kennt und diese älter ist. Sonst schließe qRTX und
+ersetze das alte Programm selbst: Kopiere unter Windows den Inhalt des neuen Ordners `qRTX` über den
+alten, unter Linux das neue AppImage über die alte Datei. Behalte den alten Dateinamen, damit die
+Verknüpfungen weiter funktionieren.
+
+## Aus dem Quellcode bauen (Ubuntu 24.04)
+
+Die Befehle stehen oben unter [Building from source](#building-from-source-ubuntu-2404), weitere
+Einzelheiten in [BUILD.md](BUILD.md) (Englisch). Starte das Programm danach mit `qrtx`, nicht mit
+`sudo`. qRTX hat einen eigenen Namen und lässt sich deshalb neben einem qdmr aus der Paketverwaltung
+installieren.
+
+## Danksagung
+
+- **Hannes Matuschek, DM3MAT**, Autor von [qdmr](https://github.com/hmatuschek/qdmr), und alle
+  [Mitwirkenden an qdmr](https://github.com/hmatuschek/qdmr/graphs/contributors): qRTX baut auf ihrer
+  Arbeit auf.
+- **Das OpenRTX-Team** und alle
+  [Mitwirkenden an OpenRTX](https://github.com/OpenRTX/OpenRTX/graphs/contributors) für die Firmware.
+- **Wojciech Kaczmarski, SP5WWP**, und das [M17 Project](https://m17project.org) für das offene
+  M17-Protokoll.
+- **[radio_tool](https://github.com/v0l/radio_tool)** (v0l und Mitwirkende) für das Firmware-Format
+  von TYT und den Ablauf beim Flashen, dem qRTX folgt.
+- **Pete Batard** für [libwdi](https://github.com/pbatard/libwdi), das unter Windows den
+  WinUSB-Treiber installiert.
+- Die DB2OE Edition (OpenRTX-Unterstützung, Änderungen in qRTX) pflegt Dennis, DB2OE.
+
+## Lizenz
+
+qRTX ist freie Software unter der **GNU General Public License, Version 3 oder später**, und kommt
+**ohne jede Gewährleistung**. Copyright (C) 2019-2026 Hannes Matuschek, DM3MAT, und die Mitwirkenden an
+qdmr; OpenRTX-Ergänzungen Copyright (C) 2026 Dennis, DB2OE. Maßgeblich sind der englische Text oben
+unter [License](#license) und die Datei [LICENSE](LICENSE).
+
+Die Pakete enthalten Qt 6 (LGPL-3.0), libusb (LGPL-2.1), yaml-cpp (MIT) und deren Abhängigkeiten unter
+ihren eigenen Lizenzen, das Windows-Paket außerdem `qrtx-usb-driver.exe` (wdi-simple aus libwdi,
+LGPL-3.0). Der Umgang mit dem Firmware-Format folgt radio_tool (GPL-3.0).
+
+„OpenRTX“, „M17“, „TYT“, „Retevis“ und andere Namen dienen nur dazu, die Kompatibilität zu
+beschreiben. Dieses Projekt ist nicht mit den Inhabern verbunden und wird nicht von ihnen unterstützt.
