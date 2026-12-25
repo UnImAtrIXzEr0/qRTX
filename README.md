@@ -1,7 +1,7 @@
 # qRTX
 
-**qRTX** is a programming tool for the **TYT MD-UV380 / MD-UV390** and the **Retevis RT3S**
-(MD-UV3x0 family) running the **OpenRTX firmware, DB2OE edition**: codeplug, M17 reflectors and
+**qRTX** is a programming tool for the **TYT MD-UV380 / MD-UV390** and **Retevis RT3S**
+(MD-UV3x0 family) and the **TYT MD-380 / MD-390** and **Retevis RT3** (MD-3x0 family) running the **OpenRTX firmware, DB2OE edition**: codeplug, M17 reflectors and
 stations, device settings, backups and firmware updates over USB, on Linux and Windows.
 
 qRTX is a fork of [**qdmr**](https://github.com/hmatuschek/qdmr), the codeplug programming
@@ -22,7 +22,7 @@ with qRTX [here](https://github.com/UnImAtrIXzEr0/qRTX/issues), not to the qdmr 
 | Radio | Firmware | Status |
 | --- | --- | --- |
 | TYT MD-UV380 / MD-UV390, Retevis RT3S (MD-UV3x0) | OpenRTX, DB2OE edition | supported, tested on hardware |
-| TYT MD-380 / MD-390, Retevis RT3 (MD-3x0) | OpenRTX, DB2OE edition | **experimental**: qRTX has no recorded test with these radios. Writing a codeplug needs a firmware newer than v1.0.0-beta.3 |
+| TYT MD-380 / MD-390, Retevis RT3 (MD-3x0) | OpenRTX, DB2OE edition | **new in 1.0.0-beta.4**: on one UHF MD-380, with qRTX on Linux, the settings were read and a channel was written. Everything else is untested on these radios. Writing a codeplug needs firmware 1.0.0-beta.4 or newer |
 | Baofeng DM-1701 / Retevis RT84 | OpenRTX, DB2OE edition | **experimental**: qRTX has no recorded test with this radio; the firmware had a first test by one tester |
 
 qRTX and the firmware changes are developed mainly on the MD-UV3x0. The firmware is also built for
@@ -30,7 +30,7 @@ other radios, see the
 [firmware test status](https://github.com/UnImAtrIXzEr0/openrtx-releases#supported-radios);
 qRTX does not support those.
 
-On the experimental radios qRTX saves the memory and the calibration before every codeplug write.
+On the MD-3x0 and the DM-1701 qRTX saves the memory and the calibration before every codeplug write.
 
 qRTX checks the radio before every transfer. Other radios, the vendor firmware and other OpenRTX
 builds are detected and **never written**. The DMR radios of qdmr are not offered in qRTX; use
@@ -38,7 +38,7 @@ qdmr for them.
 
 ## Features
 
-As of 1.0.0-beta.3. Entries marked 🔧 are checked with a local build, automatic tests or a
+As of 1.0.0-beta.4. Entries marked 🔧 are checked with a local build, automatic tests or a
 simulated radio, but have no recorded test with a real radio yet. The others were used on one RT3S
 with qRTX on Linux. On Windows, finding the radio and setting up the driver are not confirmed yet.
 
@@ -73,8 +73,11 @@ with qRTX on Linux. On Windows, finding the radio and setting up the driver are 
   this firmware. The running firmware is saved first.
 - Firmware library with download from the releases repository, checked against `SHA256SUMS`, no
   GitHub login.
-- Full device backup (complete SPI flash with calibration data), with a configurable folder.
-- Clean-up of codeplug leftovers of the vendor firmware.
+- Full device backup (complete SPI flash with calibration data), with a configurable folder. Writing
+  it back is not possible with qRTX yet.
+- Clean-up of codeplug leftovers of the vendor firmware, since 1.0.0-beta.4 also on the MD-3x0 and
+  the DM-1701 (not tested there 🔧). It needs a valid OpenRTX codeplug on the radio and saves a full
+  backup first. It erases the DMR user list, too.
 - Battery check before flashing, full backup and clean-up. 🔧
 
 **Program**
@@ -85,6 +88,12 @@ with qRTX on Linux. On Windows, finding the radio and setting up the driver are 
 - Tells you at the start when a newer qRTX or firmware is available. 🔧
 - Creates shortcuts at the first start, updates itself, shows a live log and writes a test report
   for bug reports. 🔧
+
+### Fixed in 1.0.0-beta.4
+
+- After a transfer another program, for example a second qRTX window, could take the port, and the
+  check failed with "Permission error while locking the device". qRTX now stays on its connection
+  and waits up to 3 s for a busy port. 🔧
 
 ### Fixed in 1.0.0-beta.2
 
@@ -133,7 +142,7 @@ qRTX and the firmware are separate projects that belong together. Their ready-to
 published in one shared releases repository,
 [UnImAtrIXzEr0/openrtx-releases](https://github.com/UnImAtrIXzEr0/openrtx-releases/releases):
 the current beta is
-[1.0.0-beta.3](https://github.com/UnImAtrIXzEr0/openrtx-releases/releases/tag/v1.0.0-beta.3), with
+[1.0.0-beta.4](https://github.com/UnImAtrIXzEr0/openrtx-releases/releases/tag/v1.0.0-beta.4), with
 qRTX and the firmware in one release. Automatic builds of `main` are published as pre-releases
 named `qrtx-test-<date>-<commit>` and are not tested on a radio.
 
@@ -182,7 +191,7 @@ test build to the beta, or if your qRTX does not have this menu entry, use the s
 
 1. Close qRTX.
 2. Download `qRTX-windows-x64.zip` from the
-   [beta release](https://github.com/UnImAtrIXzEr0/openrtx-releases/releases/tag/v1.0.0-beta.3).
+   [beta release](https://github.com/UnImAtrIXzEr0/openrtx-releases/releases/tag/v1.0.0-beta.4).
 3. Right-click the file, choose *Extract All...* and extract it into a **new** folder. Do not start
    qRTX from inside the zip file.
 4. Open the `qRTX` folder in it and start `qrtx.exe`.
@@ -197,7 +206,7 @@ test build to the beta, or if your qRTX does not have this menu entry, use the s
 
    ```sh
    cd "$(mktemp -d)"
-   URL=https://github.com/UnImAtrIXzEr0/openrtx-releases/releases/download/v1.0.0-beta.3
+   URL=https://github.com/UnImAtrIXzEr0/openrtx-releases/releases/download/v1.0.0-beta.4
    curl -fLO "$URL/qRTX-x86_64.AppImage" && curl -fLO "$URL/SHA256SUMS" &&
    sha256sum --ignore-missing -c SHA256SUMS &&
    chmod +x qRTX-x86_64.AppImage && ./qRTX-x86_64.AppImage
@@ -287,7 +296,7 @@ project is not affiliated with or endorsed by their owners.
 # Deutsch: qRTX
 
 **qRTX** ist ein Programmierwerkzeug für **TYT MD-UV380 / MD-UV390** und **Retevis RT3S**
-(MD-UV3x0-Familie) mit der **OpenRTX-Firmware, DB2OE Edition**: Codeplug, M17-Reflektoren und
+(MD-UV3x0-Familie) sowie **TYT MD-380 / MD-390** und **Retevis RT3** (MD-3x0-Familie) mit der **OpenRTX-Firmware, DB2OE Edition**: Codeplug, M17-Reflektoren und
 Stationen, Geräteeinstellungen, Sicherungen und Firmware-Updates über USB, unter Linux und Windows.
 
 qRTX ist ein Fork von [**qdmr**](https://github.com/hmatuschek/qdmr), der Codeplug-Software von
@@ -311,7 +320,7 @@ Beispiel *Radio* „Funkgerät“, *Help* „Hilfe“ und *Preferences* „Einst
 | Funkgerät | Firmware | Stand |
 | --- | --- | --- |
 | TYT MD-UV380 / MD-UV390, Retevis RT3S (MD-UV3x0) | OpenRTX, DB2OE Edition | unterstützt, am Gerät getestet |
-| TYT MD-380 / MD-390, Retevis RT3 (MD-3x0) | OpenRTX, DB2OE Edition | **experimentell**: kein dokumentierter Test von qRTX mit diesen Geräten. Zum Schreiben eines Codeplugs ist eine Firmware neuer als v1.0.0-beta.3 nötig |
+| TYT MD-380 / MD-390, Retevis RT3 (MD-3x0) | OpenRTX, DB2OE Edition | **neu in 1.0.0-beta.4**: An einem UHF-MD-380 wurden mit qRTX unter Linux die Einstellungen gelesen und ein Kanal geschrieben. Alles andere ist auf diesen Geräten ungetestet. Zum Schreiben eines Codeplugs ist die Firmware 1.0.0-beta.4 oder neuer nötig |
 | Baofeng DM-1701 / Retevis RT84 | OpenRTX, DB2OE Edition | **experimentell**: kein dokumentierter Test von qRTX mit diesem Gerät; die Firmware hatte einen ersten Test durch einen Tester |
 
 qRTX und die Änderungen an der Firmware werden hauptsächlich am MD-UV3x0 entwickelt. Die Firmware wird
@@ -319,7 +328,7 @@ auch für andere Funkgeräte gebaut, siehe den
 [Teststand der Firmware](https://github.com/UnImAtrIXzEr0/openrtx-releases#unterstützte-funkgeräte).
 qRTX unterstützt diese Geräte nicht.
 
-Bei den experimentellen Geräten sichert qRTX vor jedem Schreiben eines Codeplugs den Speicher und die
+Bei MD-3x0 und DM-1701 sichert qRTX vor jedem Schreiben eines Codeplugs den Speicher und die
 Kalibrierung.
 
 qRTX prüft das Funkgerät vor jeder Übertragung. Andere Funkgeräte, die Hersteller-Firmware und andere
@@ -328,7 +337,7 @@ nimm dafür qdmr.
 
 ## Funktionen
 
-Stand 1.0.0-beta.3. Einträge mit 🔧 sind mit einem lokalen Build, automatischen Tests oder einem
+Stand 1.0.0-beta.4. Einträge mit 🔧 sind mit einem lokalen Build, automatischen Tests oder einem
 simulierten Funkgerät geprüft, haben aber noch keinen dokumentierten Test mit einem echten Gerät. Die
 übrigen wurden an einem RT3S mit qRTX unter Linux benutzt. Unter Windows sind das Finden des
 Funkgeräts und die Einrichtung des Treibers noch nicht bestätigt.
@@ -368,7 +377,10 @@ Funkgeräts und die Einrichtung des Treibers noch nicht bestätigt.
 - Firmware-Bibliothek mit Download aus dem Release-Repository, geprüft gegen `SHA256SUMS`, ohne
   GitHub-Anmeldung.
 - Vollsicherung des Geräts (kompletter SPI-Flash mit Kalibrierdaten), Ordner einstellbar.
-- Entfernen von Codeplug-Resten der Hersteller-Firmware.
+  Zurückspielen kann qRTX sie noch nicht.
+- Entfernen von Codeplug-Resten der Hersteller-Firmware, seit 1.0.0-beta.4 auch bei MD-3x0 und DM-1701
+  (dort ungetestet 🔧). Dafür muss ein gültiger OpenRTX-Codeplug im Gerät sein, und qRTX macht vorher
+  eine Vollsicherung. Auch die DMR-Benutzerliste wird gelöscht.
 - Batterieprüfung vor Flashen, Vollsicherung und Aufräumen. 🔧
 
 **Programm**
@@ -380,6 +392,12 @@ Funkgeräts und die Einrichtung des Treibers noch nicht bestätigt.
 - Meldet beim Start, wenn es ein neueres qRTX oder eine neuere Firmware gibt. 🔧
 - Legt beim ersten Start Verknüpfungen an, aktualisiert sich selbst, zeigt ein mitlaufendes Protokoll
   und schreibt einen Testbericht für Fehlermeldungen. 🔧
+
+### Behoben in 1.0.0-beta.4
+
+- Nach einer Übertragung konnte ein anderes Programm, zum Beispiel ein zweites qRTX-Fenster, den Port
+  belegen, und die Prüfung brach mit „Permission error while locking the device“ ab. Jetzt behält qRTX
+  seine Verbindung und wartet bis zu 3 s auf einen belegten Port. 🔧
 
 ### Behoben in 1.0.0-beta.2
 
@@ -400,7 +418,7 @@ qRTX und die Firmware sind getrennte Projekte, die zusammengehören. Die fertige
 stehen in einem gemeinsamen Release-Repository,
 [UnImAtrIXzEr0/openrtx-releases](https://github.com/UnImAtrIXzEr0/openrtx-releases/releases): Die
 aktuelle Beta ist
-[1.0.0-beta.3](https://github.com/UnImAtrIXzEr0/openrtx-releases/releases/tag/v1.0.0-beta.3), mit qRTX
+[1.0.0-beta.4](https://github.com/UnImAtrIXzEr0/openrtx-releases/releases/tag/v1.0.0-beta.4), mit qRTX
 und Firmware in einem Release. Automatische Builds von `main` erscheinen als Vorabversionen mit dem
 Namen `qrtx-test-<Datum>-<Commit>` und sind nicht am Funkgerät getestet.
 
@@ -452,7 +470,7 @@ folgenden Schritte.
 
 1. Schließe qRTX.
 2. Lade `qRTX-windows-x64.zip` aus dem
-   [Beta-Release](https://github.com/UnImAtrIXzEr0/openrtx-releases/releases/tag/v1.0.0-beta.3)
+   [Beta-Release](https://github.com/UnImAtrIXzEr0/openrtx-releases/releases/tag/v1.0.0-beta.4)
    herunter.
 3. Klicke mit der rechten Maustaste auf die Datei, wähle *Alle extrahieren...* und entpacke sie in
    einen **neuen** Ordner. Starte qRTX nicht direkt aus der ZIP-Datei.
@@ -469,7 +487,7 @@ folgenden Schritte.
 
    ```sh
    cd "$(mktemp -d)"
-   URL=https://github.com/UnImAtrIXzEr0/openrtx-releases/releases/download/v1.0.0-beta.3
+   URL=https://github.com/UnImAtrIXzEr0/openrtx-releases/releases/download/v1.0.0-beta.4
    curl -fLO "$URL/qRTX-x86_64.AppImage" && curl -fLO "$URL/SHA256SUMS" &&
    sha256sum --ignore-missing -c SHA256SUMS &&
    chmod +x qRTX-x86_64.AppImage && ./qRTX-x86_64.AppImage

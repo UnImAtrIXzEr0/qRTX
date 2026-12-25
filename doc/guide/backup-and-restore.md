@@ -7,7 +7,7 @@ running the OpenRTX firmware, DB2OE edition. qRTX starts each transfer itself, n
 | --- | --- | --- | --- |
 | Codeplug | *Radio > Read from Radio* | Channels, banks, contacts, M17 reflectors and stations | *Radio > Write to Radio* |
 | Saved channels | Memory bank *Device Memory* in the codeplug | Channels saved on the radio with *Save Channel* | Written with the codeplug, only when they changed |
-| Full device backup | *Radio > Full Device Backup...* | Complete 16 MB external flash and calibration | Not editable, for repair only |
+| Full device backup | *Radio > Full Device Backup...* | Complete 16 MB external flash and calibration | Not possible with qRTX yet, keep it for a repair |
 | Firmware | *Firmware Library > Back Up from Radio* | Firmware currently on the radio | *Write to Radio...* |
 
 Where qRTX stores them:
