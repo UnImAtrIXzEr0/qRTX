@@ -14,15 +14,17 @@ works with radios running OpenRTX, not with the vendor firmware.
 
 The qRTX packages are published together with the firmware in the shared releases repository
 [UnImAtrIXzEr0/openrtx-releases](https://github.com/UnImAtrIXzEr0/openrtx-releases).
-Open its [Releases](https://github.com/UnImAtrIXzEr0/openrtx-releases/releases) page and pick the newest release whose tag starts with
-`qrtx-` (firmware releases start with `test-` or `v`). Each one contains:
+The current beta is
+[1.0.0-beta.3](https://github.com/UnImAtrIXzEr0/openrtx-releases/releases/tag/v1.0.0-beta.3), with the
+firmware and qRTX in one release. To update an existing installation, see
+[Updating qRTX](../../README.md#updating-qrtx). The files for qRTX are:
 
 | File | Use |
 | --- | --- |
 | `qRTX-x86_64.AppImage` | Linux (64-bit), one file, start directly. |
 | `qRTX-linux-x86_64.tar.gz` | The same AppImage plus udev rules and install guide. |
 | `qRTX-windows-x64.zip` | Windows 10/11 (64-bit). |
-| `SHA256SUMS`, `build-info.json` | Checksums, source commit and build log. |
+| `SHA256SUMS`, `qrtx-build-info.json` | Checksums and source commit. |
 
 `qrtx-test-...` releases are built automatically from the qRTX integration branch and are not
 tested on a radio. Only the newest 10 are kept.

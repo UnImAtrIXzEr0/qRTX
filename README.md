@@ -35,7 +35,7 @@ qdmr for them.
 
 ## Features
 
-As of 1.0.0-beta.2. Entries marked 🔧 are checked with a local build, automatic tests or a
+As of 1.0.0-beta.3. Entries marked 🔧 are checked with a local build, automatic tests or a
 simulated radio, but have no recorded test with a real radio yet. The others were used on one RT3S
 with qRTX on Linux. On Windows, finding the radio and setting up the driver are not confirmed yet.
 
@@ -52,7 +52,7 @@ with qRTX on Linux. On Windows, finding the radio and setting up the driver are 
 **Settings of the radio**
 
 - Device settings read and written directly: callsign, display, radio, M17, microphone and speaker.
-- Frequency trim of the reference oscillator. 🔧
+- Frequency trim of the reference oscillator, also worked out from a measured frequency. 🔧
 - Settings profiles: save to a file and load again. 🔧
 - Rarely needed settings (M17 modem, transmit equalizer, receive trim) stay hidden until you press
   Ctrl+Shift+M on the *Device Settings* page. 🔧
@@ -78,6 +78,8 @@ with qRTX on Linux. On Windows, finding the radio and setting up the driver are 
 
 - Sets up USB access itself (udev rules on Linux, WinUSB driver for the bootloader on Windows). 🔧
 - Finds the radio by asking it, also when other devices use the same USB ID. 🔧
+- User interface in English or German (*Preferences > Language*). 🔧
+- Tells you at the start when a newer qRTX or firmware is available. 🔧
 - Creates shortcuts at the first start, updates itself, shows a live log and writes a test report
   for bug reports. 🔧
 
@@ -128,9 +130,11 @@ qRTX and the firmware are separate projects that belong together. Their ready-to
 published in one shared releases repository,
 [UnImAtrIXzEr0/openrtx-releases](https://github.com/UnImAtrIXzEr0/openrtx-releases/releases):
 the current beta is
-[1.0.0-beta.2](https://github.com/UnImAtrIXzEr0/openrtx-releases/releases/tag/v1.0.0-beta.2), with
+[1.0.0-beta.3](https://github.com/UnImAtrIXzEr0/openrtx-releases/releases/tag/v1.0.0-beta.3), with
 qRTX and the firmware in one release. Automatic builds of `main` are published as pre-releases
 named `qrtx-test-<date>-<commit>` and are not tested on a radio.
+
+To update a qRTX you already have, see [Updating qRTX](#updating-qrtx).
 
 qRTX guides (in this repository):
 
@@ -147,6 +151,66 @@ Firmware guides (in the releases repository):
 **Before writing to a radio for the first time, create a full device backup**
 (*Radio > Full Device Backup*). qRTX keeps its data under `~/.local/share/qRTX/qrtx/` (Linux) or
 `%APPDATA%\qRTX\qrtx\` (Windows).
+
+## Updating qRTX
+
+Codeplugs, settings, backups and the firmware library are stored outside the program and stay when
+you update. These steps update the program on the computer, not the
+[firmware on the radio](doc/guide/firmware-update.md).
+
+### From within qRTX (Windows and Linux)
+
+1. Disconnect the radio, or make sure no transfer is running.
+2. Open *Help > Check for Updates...*
+3. Check the version in the window and click *Install*. qRTX downloads the package and checks it
+   against `SHA256SUMS`.
+4. Click *Restart*.
+5. *Help > About* shows the new version.
+
+From 1.0.0-beta.3 on, qRTX looks for a newer version at the start and shows a line above the tabs:
+*Install...* takes you to step 3. It offers betas and stable versions; automatic, untested test
+builds only if you turn on *Offer test builds, too* in the preferences.
+
+In 1.0.0-beta.2 and older, a beta is only offered other betas and stable versions, but a test build
+is offered the newest release of any kind, which is often another test build. To change from such a
+test build to the beta, or if your qRTX does not have this menu entry, use the steps below.
+
+### Windows, by hand
+
+1. Close qRTX.
+2. Download `qRTX-windows-x64.zip` from the
+   [beta release](https://github.com/UnImAtrIXzEr0/openrtx-releases/releases/tag/v1.0.0-beta.3).
+3. Right-click the file, choose *Extract All...* and extract it into a **new** folder. Do not start
+   qRTX from inside the zip file.
+4. Open the `qRTX` folder in it and start `qrtx.exe`.
+5. If qRTX asks *Update the Installed qRTX?*, click *Replace* and then *Restart*. Your shortcuts now
+   start the new version, and you can delete the zip file and the new folder.
+6. *Help > About* shows the new version.
+
+### Linux, by hand
+
+1. Close qRTX.
+2. Download the AppImage, check it and start it:
+
+   ```sh
+   cd "$(mktemp -d)"
+   URL=https://github.com/UnImAtrIXzEr0/openrtx-releases/releases/download/v1.0.0-beta.3
+   curl -fLO "$URL/qRTX-x86_64.AppImage" && curl -fLO "$URL/SHA256SUMS" &&
+   sha256sum --ignore-missing -c SHA256SUMS &&
+   chmod +x qRTX-x86_64.AppImage && ./qRTX-x86_64.AppImage
+   ```
+
+   The check must print `qRTX-x86_64.AppImage: OK`. If it fails, qRTX is not started.
+3. If qRTX asks *Update the Installed qRTX?*, click *Replace* and then *Restart*. Your shortcuts now
+   start the new version.
+4. *Help > About* shows the new version.
+
+### If qRTX does not ask
+
+qRTX asks only when it knows the installed copy and that copy is older. Otherwise close qRTX and
+replace the old program yourself: on Windows copy the content of the new `qRTX` folder over the
+old one, on Linux copy the new AppImage over the old file. Keep the old file name, so that the
+shortcuts still work.
 
 ## Building from source (Ubuntu 24.04)
 
