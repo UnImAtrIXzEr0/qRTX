@@ -1,4 +1,5 @@
 #include "openrtx_uv390_codeplug.hh"
+#include "md390_codeplug.hh"
 #include "openrtx_rtxc.hh"
 #include "openrtx_devmem.hh"
 #include "openrtx_msgtemplates.hh"
@@ -17,7 +18,7 @@
 
 
 OpenRTXUV390Codeplug::OpenRTXUV390Codeplug(QObject *parent)
-  : UV390Codeplug(parent), _rtxc(false)
+  : UV390Codeplug(parent), _rtxc(false), _md3x0(false)
 {
   // pass...
 }
@@ -38,12 +39,25 @@ OpenRTXUV390Codeplug::rtxcEnabled() const {
   return _rtxc;
 }
 
+void
+OpenRTXUV390Codeplug::setMD3x0(bool enable) {
+  _md3x0 = enable;
+}
+
 bool
 OpenRTXUV390Codeplug::decode(Config *config, const ErrorStack &err) {
   if (hasRTXC()) {
     logInfo() << "Found native OpenRTX codeplug at "
               << Qt::hex << OpenRTXRTXC::FlashAddress << "h.";
     if (! OpenRTXRTXC::decode(data(OpenRTXRTXC::FlashAddress), OpenRTXRTXC::FlashSize, config, err))
+      return false;
+  } else if (_md3x0) {
+    // The channels set with the TyT software, which the firmware uses until it gets its own
+    // codeplug. The first area is the same as on the MD-UV390, its content is not.
+    MD390Codeplug tyt;
+    DFUFile::Element &area = tyt.image(0).element(0);
+    memcpy(area.data().data(), data(area.address()), area.data().size());
+    if (! tyt.decode(config, err))
       return false;
   } else if (! UV390Codeplug::decode(config, err)) {
     return false;
@@ -107,6 +121,10 @@ OpenRTXUV390Codeplug::encodedDeviceMemory() const {
 
 bool
 OpenRTXUV390Codeplug::encode(Config *config, const Flags &flags, const ErrorStack &err) {
+  if ((! _rtxc) && _md3x0) {
+    errMsg(err) << "The firmware on the radio cannot read a codeplug written by qRTX.";
+    return false;
+  }
   if (! _rtxc) {
     // The TyT codeplug format stores a DMR ID. The RTXC format does not need one.
     if (config->settings()->defaultIdRef()->isNull()) {

@@ -94,7 +94,8 @@ TestReportDialog::TestReportDialog(QWidget *parent)
 
   _model = new QComboBox();
   _model->setEditable(true);
-  _model->addItems({tr("Please select"), "TYT MD-UV380", "TYT MD-UV390", "Retevis RT3S"});
+  _model->addItems({tr("Please select"), "TYT MD-UV380", "TYT MD-UV390", "Retevis RT3S",
+                    "TYT MD-380", "TYT MD-390", "Retevis RT3", "Baofeng DM-1701"});
   _gps = new QComboBox();
   for (const char *choice: GpsChoices)
     _gps->addItem(tr(choice));

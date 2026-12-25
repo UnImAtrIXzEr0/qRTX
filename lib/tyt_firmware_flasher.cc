@@ -96,9 +96,11 @@ TyTFirmwareFlasher::identify(const ErrorStack &err) {
 bool
 TyTFirmwareFlasher::isSupportedModel(const QString &model) {
   // Bootloader names as listed by dmrconfig (radio.c): "MD-UV380" (TYT MD-UV380), "MD-UV390"
-  // (TYT MD-UV390, Retevis RT3S) and "DM-1701" (Baofeng DM-1701, untested in qRTX).
+  // (TYT MD-UV390, Retevis RT3S), "DM-1701" (Baofeng DM-1701, untested in qRTX), "DR780" (TYT
+  // MD-380, Retevis RT3) and "MD390" (TYT MD-390).
   return TyTFirmware::matchesBootloader(TyTFirmware::Model::UV3x0, model)
-      || TyTFirmware::matchesBootloader(TyTFirmware::Model::DM1701, model);
+      || TyTFirmware::matchesBootloader(TyTFirmware::Model::DM1701, model)
+      || TyTFirmware::matchesBootloader(TyTFirmware::Model::MD380, model);
 }
 
 TyTFirmwareFlasher::FirmwareKind
@@ -167,7 +169,7 @@ TyTFirmwareFlasher::write(const TyTFirmware &firmware, const Progress &progress,
     return false;
   if (! isSupportedModel(_model)) {
     errMsg(err) << "Refusing to write a firmware: the radio in bootloader mode reports '" << _model
-                << "', only MD-UV380/390, RT3S and DM-1701 are supported.";
+                << "', only MD-UV380/390, RT3S, MD-380/390 and DM-1701 are supported.";
     return false;
   }
   if (! TyTFirmware::matchesBootloader(firmware.model(), _model)) {

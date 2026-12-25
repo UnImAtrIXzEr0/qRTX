@@ -7,7 +7,7 @@
 #include "errorstack.hh"
 
 /** Firmware files in the TYT container format ("OutSecurityBin"), as taken by the bootloader of
- * the MD-UV380/390 and Retevis RT3S (MD-UV3x0 family) and the Baofeng DM-1701.
+ * the MD-UV380/390 and Retevis RT3S (MD-UV3x0 family), the MD-380/390 and the Baofeng DM-1701.
  *
  * The container holds the firmware XOR encrypted with a radio specific 1 kB key, split into
  * regions of the internal MCU flash. The bootloader decrypts it itself, so the encrypted form is
@@ -25,7 +25,9 @@ public:
   enum class Model {
     UV3x0,      ///< MD-UV380/390, RT3S without GPS ("UV3X0" in radio_tool, used by OpenRTX).
     UV3x0GPS,   ///< MD-UV380/390 with GPS ("UV3X0 GPS" in radio_tool).
-    DM1701      ///< Baofeng DM-1701 ("DM1701" in radio_tool, own key). Untested in qRTX.
+    DM1701,     ///< Baofeng DM-1701 ("DM1701" in radio_tool, own key). Untested in qRTX.
+    MD380,      ///< MD-380, RT3 ("MD380" in radio_tool, used by OpenRTX for the MD-380 and MD-390).
+    MD390       ///< MD-390 ("MD390" in radio_tool, same key).
   };
 
   /** A firmware region: start address in the MCU flash and its (decrypted) content. */
@@ -56,7 +58,7 @@ public:
                              TyTFirmware &firmware, const ErrorStack &err=ErrorStack());
 
   /** Platform name of OpenRTX for this model, as in its USB identification ("MD-UV3x0",
-   * "DM-1701"). */
+   * "MD-3x0", "DM-1701"). */
   static QString openrtxPlatform(Model model);
   /** Model for an OpenRTX platform name. Sets @c ok to false (and returns UV3x0) if unknown. */
   static Model modelForPlatform(const QString &platform, bool *ok=nullptr);

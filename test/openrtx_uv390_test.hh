@@ -19,6 +19,7 @@ private slots:
   void testIgnoreStaleReferences();
   void testRTXCRoundTrip();
   void testRTXCInvalidFallsBackToTyT();
+  void testMD3x0Codeplug();
   void testLegacyCleanupPlan();
   void testDeviceMemory();
   void testLastHeard();

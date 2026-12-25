@@ -32,6 +32,8 @@ FirmwareDownloadDialog::assetName(const QString &platform) {
   // Asset names of the release job in OpenRTX (.github/workflows/main.yml): openrtx_<target>.bin.
   if ("DM-1701" == platform)
     return "openrtx_dm1701.bin";
+  if ("MD-3x0" == platform)
+    return "openrtx_md3x0.bin";
   return "openrtx_mduv3x0.bin";
 }
 
@@ -44,8 +46,8 @@ FirmwareDownloadDialog::FirmwareDownloadDialog(const QString &platform, QWidget 
   QSettings settings;
   auto layout = new QVBoxLayout(this);
   auto intro = new QLabel(tr(
-      "Downloads OpenRTX firmware for the MD-UV3x0 / RT3S or the DM-1701 (untested) from the "
-      "releases repository on GitHub and adds it to the firmware library. Nothing is written to "
+      "Downloads OpenRTX firmware for the MD-UV3x0 / RT3S, the MD-380/390 or the DM-1701 "
+      "(both untested) from the releases repository on GitHub and adds it to the firmware library. Nothing is written to "
       "the radio here."));
   intro->setWordWrap(true);
   layout->addWidget(intro);
@@ -68,6 +70,7 @@ FirmwareDownloadDialog::FirmwareDownloadDialog(const QString &platform, QWidget 
 
   _radio = new QComboBox();
   _radio->addItem(tr("MD-UV380/390, RT3S"), "MD-UV3x0");
+  _radio->addItem(tr("MD-380/390, RT3 (untested)"), "MD-3x0");
   _radio->addItem(tr("DM-1701 (untested)"), "DM-1701");
   int radioIdx = _radio->findData(platform.isEmpty() ? settings.value(RadioKey, "MD-UV3x0").toString()
                                                      : platform);
@@ -344,6 +347,8 @@ FirmwareDownloadDialog::download() {
   _firmware = image;
   if ("DM-1701" == _radio->currentData().toString())
     _name = QString("OpenRTX %1 (DM-1701)").arg(tag);
+  else if ("MD-3x0" == _radio->currentData().toString())
+    _name = QString("OpenRTX %1 (MD-380/390)").arg(tag);
   else
     _name = QString("OpenRTX %1").arg(tag);
   accept();

@@ -606,7 +606,7 @@ DialogTest::testWriteNotCancellable() {
 void
 DialogTest::testFrequencyTrim() {
   const double step = FrequencyTrimDialog::ppbPerStep("MD-UV3x0");
-  QCOMPARE(FrequencyTrimDialog::ppbPerStep("MD-3x0"), 0.0);
+  QCOMPARE(FrequencyTrimDialog::ppbPerStep("MD-3x0"), 31.65);
   // 890 Hz too low at 435 MHz: 21 steps up, and on top of a stored value
   QCOMPARE(FrequencyTrimDialog::newTrim(0, 435e6, 434999110, step), 21);
   QCOMPARE(FrequencyTrimDialog::newTrim(5, 435e6, 434999110, step), 26);

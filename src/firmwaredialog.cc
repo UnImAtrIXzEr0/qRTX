@@ -43,8 +43,8 @@ FirmwareDialog::FirmwareDialog(QWidget *parent)
 
   auto layout = new QVBoxLayout(this);
   auto intro = new QLabel(tr(
-      "Firmware for the MD-UV3x0 / RT3S and the DM-1701 (untested). Before an update, qRTX saves "
-      "the firmware currently on the radio here (radio running OpenRTX with firmware backup support). The bootloader is "
+      "Firmware for the MD-UV3x0 / RT3S, the MD-380/390 and the DM-1701 (both untested). "
+      "Before an update, qRTX saves the firmware currently on the radio here (radio running OpenRTX with firmware backup support). The bootloader is "
       "never written. Calibration and codeplug are not touched by a firmware update."));
   intro->setWordWrap(true);
   layout->addWidget(intro);
@@ -435,26 +435,27 @@ FirmwareDialog::writeToRadio(int idx) {
     QMessageBox::critical(this, tr("Cannot Write Firmware"),
                           tr("This is an OpenRTX firmware for another radio, or its file is made "
                              "for another radio than the OpenRTX inside. Only firmware for the "
-                             "MD-UV380/390, RT3S and DM-1701 can be written."));
+                             "MD-UV380/390, RT3S, MD-380/390 and DM-1701 can be written."));
     return false;
   case TyTFirmwareFlasher::FirmwareKind::Other:
     if (QMessageBox::Yes != QMessageBox::warning(
           this, tr("Not an OpenRTX Firmware"),
           tr("This file is not an OpenRTX firmware, e.g. the original TYT/Retevis/Baofeng "
              "firmware (file made for: %1). Only write it if it is made for exactly this radio "
-             "(MD-UV380, MD-UV390 or RT3S with or without GPS, or DM-1701). Afterwards qRTX can no "
-             "longer access the radio.\n\nWrite it anyway?").arg(fw.modelName()),
+             "(MD-UV380, MD-UV390 or RT3S with or without GPS, MD-380/390, or DM-1701). "
+             "Afterwards qRTX can no longer access the radio.\n\nWrite it anyway?").arg(fw.modelName()),
           QMessageBox::Yes | QMessageBox::No, QMessageBox::No))
       return false;
     break;
   }
-  if (TyTFirmware::Model::DM1701 == fw.model()) {
+  if (OpenRTXXModemInterface::isUntestedPlatform(TyTFirmware::openrtxPlatform(fw.model()))) {
     if (QMessageBox::Yes != QMessageBox::warning(
-          this, tr("DM-1701: Untested"),
-          tr("Writing firmware to a DM-1701 has not been tested with qRTX yet. qRTX writes it the "
-             "same way as radio_tool, which was tested on the DM-1701, and only if the radio in "
-             "bootloader mode reports 'DM-1701'. The bootloader itself is never written.\n\n"
-             "Continue?"),
+          this, tr("%1: Untested").arg(fw.modelName()),
+          tr("Writing firmware to the %1 has not been tested with qRTX yet. qRTX writes it the "
+             "same way as radio_tool, and only if the radio in bootloader mode reports the name of "
+             "this model. The bootloader itself is never written: if something goes wrong, the "
+             "firmware can be written again, also with radio_tool.\n\n"
+             "Continue?").arg(fw.modelName()),
           QMessageBox::Yes | QMessageBox::No, QMessageBox::No))
       return false;
   }
@@ -558,7 +559,8 @@ FirmwareDialog::writeToRadio(int idx) {
     flasher.close();
     QMessageBox::critical(this, tr("Unsupported Radio"),
                           tr("The radio in bootloader mode reports '%1'. qRTX only writes firmware "
-                             "to an MD-UV380, MD-UV390, RT3S or DM-1701. Nothing was written.")
+                             "to an MD-UV380, MD-UV390, RT3S, MD-380, MD-390 or DM-1701. Nothing was "
+                             "written.")
                           .arg(radio.isEmpty() ? tr("nothing") : radio));
     return false;
   }

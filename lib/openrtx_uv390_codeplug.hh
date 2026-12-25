@@ -53,6 +53,10 @@ public:
   void setRTXC(bool enable);
   /** Returns @c true if @c encode() writes a native OpenRTX codeplug. */
   bool rtxcEnabled() const;
+  /** If enabled, the image comes from an MD-380/390: without a native OpenRTX codeplug, @c decode()
+   * reads the TyT codeplug in the layout of that radio (@c MD390Codeplug). Such a TyT codeplug is
+   * never written, @c encode() then needs @c setRTXC(). */
+  void setMD3x0(bool enable);
   /** Sets the device memory area as read from the radio (see @c OpenRTXDeviceMemory). If set,
    * @c decode() adds the memory bank "Device Memory". An empty array means not read. */
   void setDeviceMemory(const QByteArray &area);
@@ -96,6 +100,8 @@ protected:
 protected:
   /** If @c true, encode a native OpenRTX codeplug. */
   bool _rtxc;
+  /** If @c true, the TyT codeplug has the layout of the MD-380/390. */
+  bool _md3x0;
   /** Device memory area read from the radio. */
   QByteArray _deviceMemory;
   /** Device memory area to write, produced by @c encode(). */

@@ -182,7 +182,7 @@ Radio::detect(const USBDeviceDescriptor &descr, const RadioInfo &force, const Er
       dev->deleteLater();
       return nullptr;
     }
-    // Only OpenRTX on the MD-UV3x0 family or the DM-1701 with protected write areas is accessed. Radios that do
+    // Only OpenRTX on the MD-UV3x0 family, the MD-3x0 or the DM-1701 with protected write areas is accessed. Radios that do
     // not identify themselves (vendor firmware, old OpenRTX, other STM32 devices) are refused.
     QString id = dev->identify();
     auto compat = OpenRTXXModemInterface::compatibility(id);

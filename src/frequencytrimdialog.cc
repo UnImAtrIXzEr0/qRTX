@@ -36,6 +36,9 @@ FrequencyTrimDialog::ppbPerStep(const QString &platform) {
   // 42 Hz at 435 MHz, measured on an MD-UV380. The DM-1701 has the same circuit, not measured.
   if (("MD-UV3x0" == platform) || ("DM-1701" == platform))
     return 96.6;
+  // 13.77 Hz at 435 MHz, measured on an MD-380 (UHF).
+  if ("MD-3x0" == platform)
+    return 31.65;
   return 0;
 }
 

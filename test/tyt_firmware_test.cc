@@ -94,6 +94,8 @@ TyTFirmwareTest::testPlanClassify() {
   // Identification per firmware kind, as seen on USB
   QCOMPARE(FirmwarePlan::classify(Test34, true, false, false), FirmwarePlan::Running::OpenRTX);
   QCOMPARE(FirmwarePlan::classify("OpenRTX MD-3x0 1234567 ORTXSEG1", true, false, false),
+           FirmwarePlan::Running::OpenRTX);
+  QCOMPARE(FirmwarePlan::classify("OpenRTX MD-9600 1234567 ORTXSEG1", true, false, false),
            FirmwarePlan::Running::OpenRTXOtherRadio);
   QCOMPARE(FirmwarePlan::classify("", true, false, false), FirmwarePlan::Running::UnknownSerial);
   QCOMPARE(FirmwarePlan::classify("", false, true, false), FirmwarePlan::Running::OpenGD77);
@@ -188,7 +190,7 @@ TyTFirmwareTest::testDM1701() {
   QVERIFY(TyTFirmware::Model::DM1701 == TyTFirmware::modelForPlatform(
             FirmwarePlan::platform(FirmwarePlan::firmwareIdent(data)), &ok));
   QVERIFY(ok);
-  TyTFirmware::modelForPlatform("MD-3x0", &ok);
+  TyTFirmware::modelForPlatform("MD-9600", &ok);
   QVERIFY(! ok);
 
   // USB identification
@@ -200,6 +202,55 @@ TyTFirmwareTest::testDM1701() {
   QVERIFY(OpenRTXXModemInterface::isUntestedPlatform("DM-1701"));
   QVERIFY(! OpenRTXXModemInterface::isUntestedPlatform("MD-UV3x0"));
   QCOMPARE(FirmwarePlan::compare(Test34, dmIdent).kind, FirmwarePlan::Update::OtherRadio);
+}
+
+void
+TyTFirmwareTest::testMD380() {
+  // One OpenRTX image for the MD-380 and the MD-390, in the container of the MD-380.
+  const char *ident = "OpenRTX MD-3x0 95f53fd ORTXSEG1 FULL WL FW SET RANGE";
+  QByteArray data = testFirmware();
+  QByteArray id = QByteArray(ident) + QByteArray(1, '\0');
+  data.replace(1000, id.size(), id);
+
+  TyTFirmware md(TyTFirmware::Model::MD380);
+  QVERIFY(md.addRegion(0x0800C000, data));
+  QByteArray file = md.serialize();
+  QCOMPARE(file.mid(0x10, 6), QByteArray("JST51\0", 6));
+  QCOMPARE(file.mid(0x30, 2), QByteArray::fromHex("010d"));
+
+  TyTFirmware parsed; ErrorStack err;
+  QVERIFY2(TyTFirmware::parse(file, parsed, err), err.format().toLocal8Bit().constData());
+  QVERIFY(TyTFirmware::Model::MD380 == parsed.model());
+  QCOMPARE(parsed.regions().first().data, data);
+  QVERIFY(TyTFirmwareFlasher::FirmwareKind::OpenRTXMatching
+          == TyTFirmwareFlasher::firmwareKind(parsed));
+
+  // The original firmware of the MD-390 names its own radio in the container.
+  TyTFirmware md390(TyTFirmware::Model::MD390);
+  QVERIFY(md390.addRegion(0x0800C000, testFirmware()));
+  QVERIFY2(TyTFirmware::parse(md390.serialize(), parsed, err),
+           err.format().toLocal8Bit().constData());
+  QVERIFY(TyTFirmware::Model::MD390 == parsed.model());
+  QVERIFY(TyTFirmwareFlasher::FirmwareKind::Other == TyTFirmwareFlasher::firmwareKind(parsed));
+
+  // The same OpenRTX in the container of another radio is refused.
+  TyTFirmware wrong(TyTFirmware::Model::UV3x0);
+  QVERIFY(wrong.addRegion(0x0800C000, data));
+  QVERIFY(TyTFirmwareFlasher::FirmwareKind::OpenRTXOther
+          == TyTFirmwareFlasher::firmwareKind(wrong));
+
+  // Bootloader names: never across radio families.
+  QVERIFY(TyTFirmware::matchesBootloader(TyTFirmware::Model::MD380, "DR780"));
+  QVERIFY(TyTFirmware::matchesBootloader(TyTFirmware::Model::MD380, "MD390"));
+  for (const char *other: {"MD-UV380", "MD-UV390", "DM-1701", "2017", ""})
+    QVERIFY(! TyTFirmware::matchesBootloader(TyTFirmware::Model::MD380, other));
+  for (TyTFirmware::Model m: {TyTFirmware::Model::UV3x0, TyTFirmware::Model::UV3x0GPS,
+                              TyTFirmware::Model::DM1701})
+    QVERIFY(! TyTFirmware::matchesBootloader(m, "DR780"));
+
+  bool ok = false;
+  QVERIFY(TyTFirmware::Model::MD380 == TyTFirmware::modelForPlatform("MD-3x0", &ok));
+  QVERIFY(ok);
 }
 
 QTEST_GUILESS_MAIN(TyTFirmwareTest)

@@ -121,9 +121,11 @@ public:
   bool writeSetting(const QString &key, const QString &value, const ErrorStack &err=ErrorStack());
 
   /** OpenRTX platforms (second word of the identification) qRTX works with: "MD-UV3x0"
-   * (MD-UV380/390, RT3S) and "DM-1701" (Baofeng DM-1701, same flash map, untested). */
+   * (MD-UV380/390, RT3S), "MD-3x0" (MD-380/390, RT3) and "DM-1701" (Baofeng DM-1701, same flash map, untested). */
   static bool isSupportedPlatform(const QString &platform);
-  /** Supported platforms that were never tested on a real radio (the DM-1701). */
+  /** Supported platforms that qRTX was never tested with on a real radio (DM-1701, MD-3x0). They
+   * can be used, so that somebody can test them: qRTX says so and saves the flash before each
+   * write. */
   static bool isUntestedPlatform(const QString &platform);
   /** Name of a platform for the user, e.g. "MD-UV380/390, RT3S" or "DM-1701 (untested)". */
   static QString platformDisplayName(const QString &platform);
@@ -138,7 +140,7 @@ public:
     FirmwareTooOld     ///< OpenRTX on a supported radio, but without the protected write areas.
   };
   /** Checks an identification line ("ORTX?" reply). qRTX only talks to OpenRTX on the MD-UV3x0
-   * family (MD-UV380/390, RT3S) or the DM-1701 whose firmware protects everything outside the
+   * family (MD-UV380/390, RT3S), the MD-3x0 (MD-380/390, RT3) or the DM-1701 whose firmware protects everything outside the
    * codeplug areas ("ORTXSEG1" with "WL"). */
   static Compatibility compatibility(const QString &ident);
   /** A text for the user explaining @c c. */

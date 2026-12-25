@@ -119,18 +119,20 @@ OpenRTXXModemInterface::recentlyBusy(int ms) {
 
 bool
 OpenRTXXModemInterface::isSupportedPlatform(const QString &platform) {
-  return ("MD-UV3x0" == platform) || ("DM-1701" == platform);
+  return ("MD-UV3x0" == platform) || ("MD-3x0" == platform) || ("DM-1701" == platform);
 }
 
 bool
 OpenRTXXModemInterface::isUntestedPlatform(const QString &platform) {
-  return "DM-1701" == platform;
+  return ("DM-1701" == platform) || ("MD-3x0" == platform);
 }
 
 QString
 OpenRTXXModemInterface::platformDisplayName(const QString &platform) {
   if ("MD-UV3x0" == platform)
     return tr("MD-UV380/390, RT3S");
+  if ("MD-3x0" == platform)
+    return tr("MD-380/390, RT3 (untested)");
   if ("DM-1701" == platform)
     return tr("DM-1701 (untested)");
   return platform;
@@ -162,12 +164,13 @@ OpenRTXXModemInterface::compatibilityText(Compatibility c, const QString &ident)
   case Compatibility::Supported:
     return tr("Compatible radio: %1").arg(ident);
   case Compatibility::NoAnswer:
-    return tr("The device does not identify itself. qRTX only works with an MD-UV380/390, RT3S "
-              "or DM-1701 (untested) running OpenRTX (DB2OE edition). Radios with the original "
-              "firmware, older OpenRTX builds and other devices are not accessed.");
+    return tr("The device does not identify itself. qRTX only works with an MD-UV380/390, RT3S, "
+              "MD-380/390, RT3 or DM-1701 (both untested) running OpenRTX (DB2OE edition). "
+              "Radios with the original firmware, older OpenRTX builds and other devices are not accessed.");
   case Compatibility::OtherDevice:
-    return tr("Unsupported device '%1'. qRTX only works with an MD-UV380/390, RT3S or DM-1701 "
-              "(untested) running OpenRTX (DB2OE edition); nothing was read or written.").arg(ident);
+    return tr("Unsupported device '%1'. qRTX only works with an MD-UV380/390, RT3S, "
+              "MD-380/390, RT3 or DM-1701 (both untested) running OpenRTX (DB2OE edition); "
+              "nothing was read or written.").arg(ident);
   case Compatibility::FirmwareTooOld:
     return tr("The OpenRTX firmware on the radio is too old ('%1'): it does not protect "
               "calibration and settings against writes. Update the firmware first; nothing was "
