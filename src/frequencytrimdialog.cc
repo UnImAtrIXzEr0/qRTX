@@ -8,6 +8,7 @@
 #include <QHBoxLayout>
 #include <QKeyEvent>
 #include <QLabel>
+#include <QLocale>
 #include <QMap>
 #include <QMessageBox>
 #include <QPushButton>
@@ -15,6 +16,18 @@
 #include <QVBoxLayout>
 
 static const char *TrimKey = "ref_trim";
+
+/* Frequency in MHz, shown with a decimal point. A comma is accepted as well: in a German locale
+ * the point would be the thousands separator, and counters and radios show a point. */
+class FrequencyBox: public QDoubleSpinBox
+{
+public:
+  FrequencyBox() { setLocale(QLocale::c()); }
+  QValidator::State validate(QString &input, int &pos) const override {
+    input.replace(',', '.');
+    return QDoubleSpinBox::validate(input, pos);
+  }
+};
 
 double
 FrequencyTrimDialog::ppbPerStep(const QString &platform) {
@@ -51,7 +64,7 @@ FrequencyTrimDialog::FrequencyTrimDialog(const QString &radio, int stored, doubl
   howTo->setWordWrap(true);
 
   auto frequency = []() {
-    auto box = new QDoubleSpinBox();
+    auto box = new FrequencyBox();
     box->setDecimals(6);
     box->setRange(100, 1000);
     box->setSingleStep(0.0001);

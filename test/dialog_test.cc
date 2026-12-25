@@ -424,6 +424,13 @@ DialogTest::testFrequencyTrimDialog() {
   QTest::keyClick(measured, Qt::Key_Return);
   QCOMPARE(accepted.count(), 0);
   QVERIFY(dialog.isVisible());
+  // Decimal point and comma, whatever the locale is
+  foreach (const QString &text, QStringList({"434.999110", "434,999110"})) {
+    measured->selectAll();
+    QTest::keyClicks(measured, text);
+    QCOMPARE(measured->value(), 434.999110);
+    QCOMPARE(dialog.trim(), 26);
+  }
   // Another frequency drops the old measurement
   nominal->setValue(145);
   QCOMPARE(dialog.trim(), 5);
