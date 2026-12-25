@@ -165,9 +165,13 @@ you update. These steps update the program on the computer, not the
 4. Click *Restart*.
 5. *Help > About* shows the new version.
 
-A beta such as 1.0.0-beta.2 is only offered other betas and stable versions. A test build is offered
-the newest release of any kind, which is often another test build. To change from a test build to
-the beta, or if your qRTX does not have this menu entry, use the steps below.
+From 1.0.0-beta.3 on, qRTX looks for a newer version at the start and shows a line above the tabs:
+*Install...* takes you to step 3. It offers betas and stable versions; automatic, untested test
+builds only if you turn on *Offer test builds, too* in the preferences.
+
+In 1.0.0-beta.2 and older, a beta is only offered other betas and stable versions, but a test build
+is offered the newest release of any kind, which is often another test build. To change from such a
+test build to the beta, or if your qRTX does not have this menu entry, use the steps below.
 
 ### Windows, by hand
 
