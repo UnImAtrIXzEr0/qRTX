@@ -51,6 +51,9 @@ public:
 protected:
   /** Enter in one of the fields only ends the input, it must not write to the radio. */
   void keyPressEvent(QKeyEvent *event) override;
+  void showEvent(QShowEvent *event) override;
+  /** Makes the dialog high enough for its wrapped texts, whose length depends on the language. */
+  void fitHeight();
   /** Works out the correction from the two frequencies. */
   void calculate();
   /** Shows what the selected correction means. */

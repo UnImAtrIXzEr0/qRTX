@@ -4,6 +4,8 @@
 #include "errorstack.hh"
 #include <QDialogButtonBox>
 #include <QDoubleSpinBox>
+#include <QFont>
+#include <QFontMetrics>
 #include <QFormLayout>
 #include <QHBoxLayout>
 #include <QKeyEvent>
@@ -110,7 +112,11 @@ FrequencyTrimDialog::FrequencyTrimDialog(const QString &radio, int stored, doubl
 
   auto buttons = new QDialogButtonBox(QDialogButtonBox::Cancel);
   _write = buttons->addButton(tr("Write to Radio"), QDialogButtonBox::AcceptRole);
+  // The style draws the default button in bold, but its size hint does not include that
+  QFont bold = _write->font(); bold.setBold(true);
+  _write->setMinimumWidth(QFontMetrics(bold).horizontalAdvance(_write->text()) + 48);
 
+  setFixedWidth(580);
   auto layout = new QVBoxLayout(this);
   layout->addWidget(intro);
   layout->addWidget(howTo);
@@ -141,11 +147,26 @@ FrequencyTrimDialog::setRxTrim(int vhf, int uhf) {
                       "set it back to 0 (Ctrl+Shift+M shows it in Device Settings).")
                    .arg(vhf).arg(uhf));
   _rxTrim->setVisible((0 != vhf) || (0 != uhf));
+  if (isVisible())
+    fitHeight();
 }
 
 int
 FrequencyTrimDialog::trim() const {
   return _trim->value();
+}
+
+void
+FrequencyTrimDialog::fitHeight() {
+  // A dialog does not take the height of wrapped labels into account by itself.
+  layout()->activate();
+  setMinimumHeight(layout()->totalHeightForWidth(width()));
+}
+
+void
+FrequencyTrimDialog::showEvent(QShowEvent *event) {
+  QDialog::showEvent(event);
+  fitHeight();
 }
 
 void
@@ -183,6 +204,8 @@ FrequencyTrimDialog::updateTexts() {
   _warning->setText(unusual ? tr("<b>More than %1 ppm is unusual.</b> Check both frequencies for "
                                  "typing errors.").arg(UnusualPpm) : QString());
   _write->setEnabled(_trim->value() != _stored);
+  if (isVisible())
+    fitHeight();
 }
 
 QString

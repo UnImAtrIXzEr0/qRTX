@@ -18,6 +18,7 @@
 #include <QDoubleSpinBox>
 #include <QElapsedTimer>
 #include <QLabel>
+#include <QLayout>
 #include <QListWidget>
 #include <QLocale>
 #include <QMetaEnum>
@@ -412,6 +413,10 @@ DialogTest::testFrequencyTrimDialog() {
   auto nominal = dialog.findChild<QDoubleSpinBox *>("nominal");
   auto measured = dialog.findChild<QDoubleSpinBox *>("measured");
   auto reset = dialog.findChild<QPushButton *>("reset");
+
+  // Everything fits, also with the note about RX trims
+  dialog.setRxTrim(0, 250);
+  QVERIFY(dialog.height() >= dialog.layout()->totalHeightForWidth(dialog.width()));
 
   // Starts with the stored value: nothing to write
   QCOMPARE(dialog.trim(), 5);
