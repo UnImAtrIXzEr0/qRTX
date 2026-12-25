@@ -166,12 +166,10 @@ qt6_add_executable(qdmr WIN32
 #
 # Translations
 #
+# Only complete translations are built in, see i18n/README.md. The other files in i18n/ come from
+# qdmr and do not cover the texts of qRTX. qtbase_de.ts holds the texts of Qt itself.
 qt6_add_translations(qdmr TS_FILES
-  ${PROJECT_SOURCE_DIR}/i18n/de.ts ${PROJECT_SOURCE_DIR}/i18n/en_US.ts
-  ${PROJECT_SOURCE_DIR}/i18n/sv.ts ${PROJECT_SOURCE_DIR}/i18n/it.ts
-  ${PROJECT_SOURCE_DIR}/i18n/nl.ts ${PROJECT_SOURCE_DIR}/i18n/pl.ts
-  ${PROJECT_SOURCE_DIR}/i18n/fr.ts ${PROJECT_SOURCE_DIR}/i18n/pt_BR.ts
-  ${PROJECT_SOURCE_DIR}/i18n/ru.ts ${PROJECT_SOURCE_DIR}/i18n/zh_Hans.ts)
+  ${PROJECT_SOURCE_DIR}/i18n/de.ts ${PROJECT_SOURCE_DIR}/i18n/qtbase_de.ts)
 
 #
 # Icon generation

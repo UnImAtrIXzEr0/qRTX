@@ -43,14 +43,9 @@ static const char *ReleaseAsset = "qRTX-x86_64.AppImage";
 #endif
 
 static QString
-tr(const char *text) {
-  return QCoreApplication::translate("SelfUpdate", text);
-}
-
-static QString
 buildText(const QString &build, qint64 time) {
   if (build.isEmpty() && (0 == time))
-    return tr("unknown version");
+    return SelfUpdate::tr("unknown version");
   QString date = time ? QLocale().toString(QDateTime::fromSecsSinceEpoch(time).toLocalTime(),
                                            QLocale::ShortFormat)
                       : QString();
@@ -80,13 +75,13 @@ replaceFile(const QString &source, const QString &target, QString &error) {
     QString old = target + OldSuffix;
     QFile::remove(old);
     if (! QFile::rename(target, old)) {
-      error = tr("Cannot replace '%1'. Is another qRTX still running?")
+      error = SelfUpdate::tr("Cannot replace '%1'. Is another qRTX still running?")
           .arg(QDir::toNativeSeparators(target));
       return false;
     }
   }
   if (! QFile::copy(source, target)) {
-    error = tr("Cannot write '%1'.").arg(QDir::toNativeSeparators(target));
+    error = SelfUpdate::tr("Cannot write '%1'.").arg(QDir::toNativeSeparators(target));
     return false;
   }
   return true;
@@ -255,7 +250,7 @@ fetch(QNetworkAccessManager &network, const QUrl &url, QByteArray &data, QString
   QObject::connect(reply, &QNetworkReply::finished, &loop, &QEventLoop::quit);
   QProgressDialog *progress = nullptr;
   if (progressParent) {
-    progress = new QProgressDialog(tr("Downloading %1...").arg(url.fileName()), tr("Cancel"),
+    progress = new QProgressDialog(SelfUpdate::tr("Downloading %1...").arg(url.fileName()), SelfUpdate::tr("Cancel"),
                                    0, 100, progressParent);
     progress->setWindowModality(Qt::WindowModal);
     progress->setMinimumDuration(0);
@@ -280,7 +275,7 @@ fetch(QNetworkAccessManager &network, const QUrl &url, QByteArray &data, QString
   bool ok = (QNetworkReply::NoError == reply->error());
   if (! ok) {
     if (403 == status && api)
-      error = tr("GitHub refused the request (rate limit?). Please try again later.");
+      error = SelfUpdate::tr("GitHub refused the request (rate limit?). Please try again later.");
     else
       error = reply->errorString();
     // Cancelled by the user: no error to report.

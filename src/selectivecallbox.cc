@@ -22,7 +22,7 @@ SelectiveCallBox::SelectiveCallBox(QWidget *parent)
   _stack->setContentsMargins(0,0,0,0);
   auto emptyLayout = new QHBoxLayout();
   emptyLayout->setContentsMargins(0,0,0,0);
-  auto emptyLabel = new QLabel("None");
+  auto emptyLabel = new QLabel(tr("None"));
   emptyLabel->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
   emptyLayout->addWidget(emptyLabel);
   auto emptyWidget = new QWidget();

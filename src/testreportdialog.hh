@@ -36,6 +36,7 @@ protected slots:
   void saveReport();
 
 protected:
+  /** @c title is the English text: the report is written in English in every language. */
   struct Check { QString title; QComboBox *result; };
 
   QLabel *_radioInfo;
