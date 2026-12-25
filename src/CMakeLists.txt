@@ -87,7 +87,7 @@ qt6_add_executable(qdmr WIN32
   selfupdate.cc selfupdate.hh
   legacycleanupdialog.cc legacycleanupdialog.hh
   batterygate.cc batterygate.hh confirmdialog.cc confirmdialog.hh
-  qrtxui.cc qrtxui.hh devicesettingsview.cc devicesettingsview.hh messagetemplatesview.cc messagetemplatesview.hh
+  qrtxui.cc qrtxui.hh devicesettingsview.cc devicesettingsview.hh frequencytrimdialog.cc frequencytrimdialog.hh messagetemplatesview.cc messagetemplatesview.hh
   testreportdialog.cc testreportdialog.hh livevaluesdialog.cc livevaluesdialog.hh
   lastheardview.cc lastheardview.hh m17chatview.cc m17chatview.hh
   radiotransferdialog.cc radiotransferdialog.hh
