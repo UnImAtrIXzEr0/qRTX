@@ -15,7 +15,7 @@ works with radios running OpenRTX, not with the vendor firmware.
 The qRTX packages are published together with the firmware in the shared releases repository
 [UnImAtrIXzEr0/openrtx-releases](https://github.com/UnImAtrIXzEr0/openrtx-releases).
 The current beta is
-[1.0.0-beta.2](https://github.com/UnImAtrIXzEr0/openrtx-releases/releases/tag/v1.0.0-beta.2), with the
+[1.0.0-beta.3](https://github.com/UnImAtrIXzEr0/openrtx-releases/releases/tag/v1.0.0-beta.3), with the
 firmware and qRTX in one release. To update an existing installation, see
 [Updating qRTX](../../README.md#updating-qrtx). The files for qRTX are:
 
