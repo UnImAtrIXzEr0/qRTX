@@ -110,9 +110,9 @@ with qRTX on Linux. On Windows, finding the radio and setting up the driver are 
 | **Memory banks** | **Activity** |
 | <a href="doc/screenshots/memory-banks.png"><img src="doc/screenshots/memory-banks.png" alt="Memory banks" width="400"></a> | <a href="doc/screenshots/activity.png"><img src="doc/screenshots/activity.png" alt="Activity page" width="400"></a> |
 | Groups of channels, as selected on the radio under *Memory Banks*. | M17 last heard list and live values of the connected radio. |
-| **M17 messages** | |
-| <a href="doc/screenshots/messages.png"><img src="doc/screenshots/messages.png" alt="M17 messages as a chat" width="400"></a> | |
-| Text messages of the radio as a chat, received and sent, with a history on the computer. | |
+| **M17 messages** | **German interface** |
+| <a href="doc/screenshots/messages.png"><img src="doc/screenshots/messages.png" alt="M17 messages as a chat" width="400"></a> | <a href="doc/screenshots/german.png"><img src="doc/screenshots/german.png" alt="Device settings in German" width="400"></a> |
+| Text messages of the radio as a chat, received and sent, with a history on the computer. | English or German, set in the preferences; names of radio menus stay as on the radio. |
 | **Maintenance** | **Firmware library** |
 | <a href="doc/screenshots/maintenance.png"><img src="doc/screenshots/maintenance.png" alt="Maintenance page" width="400"></a> | <a href="doc/screenshots/firmware-library.png"><img src="doc/screenshots/firmware-library.png" alt="Firmware library" width="400"></a> |
 | Firmware update, library, full backup, clean-up, test report, USB access. | Downloaded, imported and backed-up firmware; mark one as known good. |
@@ -123,8 +123,8 @@ with qRTX on Linux. On Windows, finding the radio and setting up the driver are 
 | <a href="doc/screenshots/about.png"><img src="doc/screenshots/about.png" alt="About qRTX" width="340"></a> | |
 | Origin, license and supported radios. | |
 
-Captured from `main` (34899b3; channels from 04b07c0, messages and activity later) on Linux with a demo codeplug; callsigns other than DB2OE are made
-up. Demo of the firmware itself: see
+Captured from the published 1.0.0-beta.3 AppImage on Linux with a demo codeplug and no radio connected; callsigns other than DB2OE are made
+up, except for repeaters and the public reflector list. Demo of the firmware itself: see
 [openrtx-releases](https://github.com/UnImAtrIXzEr0/openrtx-releases#readme).
 
 ## Download and guides
