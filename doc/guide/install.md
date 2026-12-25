@@ -1,6 +1,6 @@
 # Installing qRTX
 
-qRTX is the programming software for the MD-UV380 / MD-UV390 / RT3S running the
+qRTX is the programming software for the MD-UV380 / MD-UV390 / RT3S and the MD-380 / MD-390 / RT3 running the
 [OpenRTX firmware, DB2OE edition](https://github.com/UnImAtrIXzEr0/openrtx-releases): codeplug,
 M17 reflectors and stations, device settings, backups and firmware updates. It is a fork of
 [qdmr](https://github.com/hmatuschek/qdmr) (GPL-3.0); the source is this repository. It only
@@ -15,7 +15,7 @@ works with radios running OpenRTX, not with the vendor firmware.
 The qRTX packages are published together with the firmware in the shared releases repository
 [UnImAtrIXzEr0/openrtx-releases](https://github.com/UnImAtrIXzEr0/openrtx-releases).
 The current beta is
-[1.0.0-beta.3](https://github.com/UnImAtrIXzEr0/openrtx-releases/releases/tag/v1.0.0-beta.3), with the
+[1.0.0-beta.4](https://github.com/UnImAtrIXzEr0/openrtx-releases/releases/tag/v1.0.0-beta.4), with the
 firmware and qRTX in one release. To update an existing installation, see
 [Updating qRTX](../../README.md#updating-qrtx). The files for qRTX are:
 

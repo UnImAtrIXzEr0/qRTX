@@ -30,7 +30,7 @@ radio. It is under *Radio > Firmware Library...* (or *Radio > Update Firmware...
 4. qRTX offers to start bootloader mode: click *Switch Automatically*. The radio shows
    *Start update mode?*; press **ENT** on the radio (ESC cancels). If you prefer, click
    *Use the Buttons* and start [bootloader mode](https://github.com/UnImAtrIXzEr0/openrtx-releases/blob/main/docs/bootloader-mode.md) by hand.
-5. qRTX reads the bootloader identification, checks that the radio is an MD-UV380/390 or RT3S,
+5. qRTX reads the bootloader identification, checks that the firmware file fits the radio,
    shows what will be written and asks once more.
 6. Writing takes about a minute. Do not disconnect or switch off the radio meanwhile.
 7. When qRTX reports *Firmware Written*, switch the radio off and on again.
