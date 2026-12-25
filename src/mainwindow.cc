@@ -150,6 +150,7 @@ MainWindow::MainWindow(Config *config, QWidget *parent)
   connect(ui->actionVerifyCodeplug, SIGNAL(triggered()), app, SLOT(verifyCodeplug()));
   connect(ui->actionDownload, SIGNAL(triggered()), app, SLOT(downloadCodeplug()));
   connect(ui->actionFullBackup, SIGNAL(triggered()), app, SLOT(fullDeviceBackup()));
+  connect(ui->actionRestoreBackup, SIGNAL(triggered()), app, SLOT(restoreDeviceBackup()));
   connect(ui->actionCleanUpLegacy, SIGNAL(triggered()), app, SLOT(cleanUpLegacyData()));
   _testReportAction = new QAction(tr("Create Test Report..."), this);
   _testReportAction->setToolTip(tr("Report how the firmware works on your radio."));
@@ -188,6 +189,7 @@ MainWindow::MainWindow(Config *config, QWidget *parent)
   ui->menuDevice->addAction(ui->actionUpdateFirmware);
   ui->menuDevice->addAction(ui->actionFirmwareLibrary);
   ui->menuDevice->addAction(ui->actionFullBackup);
+  ui->menuDevice->addAction(ui->actionRestoreBackup);
   ui->menuDevice->addAction(ui->actionCleanUpLegacy);
   ui->menuDevice->addSeparator();
   ui->menuDevice->addAction(_testReportAction);
@@ -593,6 +595,8 @@ MainWindow::createToolsView() {
       tr("Download releases, keep saved firmware, restore an older version.") },
     { ui->actionFullBackup, "backup", tr("Full Device Backup"),
       tr("Save the complete flash memory and the calibration of the radio.") },
+    { ui->actionRestoreBackup, "backup", tr("Restore Device Backup"),
+      tr("Write a full backup back to the same radio. The current state is saved first.") },
     { ui->actionCleanUpLegacy, "banks", tr("Clean Up Legacy Data"),
       tr("Remove the old TyT codeplug and DMR database. A full backup is saved first.") },
     { _testReportAction, "check", tr("Create Test Report"),

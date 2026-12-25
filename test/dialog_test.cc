@@ -6,6 +6,9 @@
 #include "firmwaredownload.hh"
 #include "flageditdialog.hh"
 #include "frequencytrimdialog.hh"
+#include "restoredialog.hh"
+#include <QPushButton>
+#include <QTreeWidget>
 #include "radiotransferdialog.hh"
 #include "openrtx_uv390.hh"
 #include "updatenotice.hh"
@@ -601,6 +604,27 @@ DialogTest::testWriteNotCancellable() {
   QVERIFY(! radio.downloadCancelled());
   dialog.finish();
   QVERIFY(! dialog.isVisible());
+}
+
+void
+DialogTest::testRestoreSelection() {
+  const QByteArray regs(768, 0x42);
+  QByteArray backup(OpenRTXRestore::FlashSize, char(0xff)), radio = backup;
+  backup[0x110000] = 0x01; backup[0x200000] = 0x02;
+  OpenRTXRestore plan;
+  QVERIFY(plan.plan(regs, backup, regs, radio));
+  RestoreDialog dialog(plan, "a.ortxdev", "b.ortxdev");
+  auto list = dialog.findChild<QTreeWidget *>("areas");
+  auto button = dialog.findChild<QPushButton *>("restore");
+  QVERIFY(list && button);
+  // Only areas that differ can be chosen, all of them are at first.
+  QCOMPARE(dialog.selected(), QList<int>({1, 2}));
+  QVERIFY(list->topLevelItem(0)->isDisabled());
+  list->topLevelItem(2)->setCheckState(0, Qt::Unchecked);
+  QCOMPARE(dialog.selected(), QList<int>({1}));
+  QVERIFY(button->isEnabled());
+  list->topLevelItem(1)->setCheckState(0, Qt::Unchecked);
+  QVERIFY(! button->isEnabled());
 }
 
 void

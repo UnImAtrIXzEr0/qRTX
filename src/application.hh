@@ -74,6 +74,8 @@ public slots:
   void showAbout();
   /** Asks for a firmware file and writes it to the radio (MD-UV3x0 running OpenRTX). */
   void updateFirmware();
+  /** Writes a full device backup back to the radio it was read from. */
+  void restoreDeviceBackup();
   /** Removes TyT codeplug and DMR database leftovers from a radio running OpenRTX. */
   void cleanUpLegacyData();
   /** Shows the firmware library. */
