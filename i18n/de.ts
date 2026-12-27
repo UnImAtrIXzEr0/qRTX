@@ -2516,6 +2516,26 @@ Alle anderen Einstellungen des Funkgeräts bleiben, wie sie sind.</translation>
         <source>1 Over: a reflector as destination applies to one transmission, which links the repeater or hotspot to it, then the radio goes back to ALL. Keep: the reflector stays the destination.</source>
         <translation>1 Over: Ein Reflektor als Ziel gilt für eine Aussendung, die das Relais oder den Hotspot mit ihm verbindet, danach stellt das Funkgerät wieder ALL ein. Keep: Der Reflektor bleibt das Ziel.</translation>
     </message>
+    <message>
+        <source>Default (%1 dB)</source>
+        <translation>Standard (%1 dB)</translation>
+    </message>
+    <message>
+        <source>%1 (default)</source>
+        <translation>%1 (Standard)</translation>
+    </message>
+    <message>
+        <source>Set to Defaults</source>
+        <translation>Auf Standard setzen</translation>
+    </message>
+    <message>
+        <source>Sets all values of this card to the defaults of the firmware. The radio changes only after Write to Radio.</source>
+        <translation>Setzt alle Werte dieser Karte auf die Standardwerte der Firmware. Das Funkgerät ändert sich erst nach „Ins Funkgerät schreiben“.</translation>
+    </message>
+    <message>
+        <source>Microphone set to the defaults. Press Write to Radio to use them.</source>
+        <translation>Mikrofon auf Standard gesetzt. Mit „Ins Funkgerät schreiben“ übernehmen.</translation>
+    </message>
 </context>
 <context>
     <name>DownloadTaskProgress</name>

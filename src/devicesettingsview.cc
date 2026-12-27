@@ -47,6 +47,31 @@ comboValue(QComboBox *box) {
   return QString::number(box->currentData().toInt());
 }
 
+/** Items for the M17 microphone gain, up to 31 dB before firmware 1.0.0-beta.2. A known default
+ * is named in the first item and not listed a second time. */
+static void
+fillM17Gain(QComboBox *box, const QString &defaultDb) {
+  box->clear();
+  box->addItem(defaultDb.isEmpty() ? DeviceSettingsView::tr("Default")
+                                   : DeviceSettingsView::tr("Default (%1 dB)").arg(defaultDb), 0);
+  for (int db=6; db<=42; db++)
+    if (QString::number(db) != defaultDb)
+      box->addItem(QString("%1 dB").arg(db), db);
+}
+
+/** Marks the item with the default value, an empty value removes the mark. */
+static void
+markDefault(QComboBox *box, const QString &value) {
+  const int LabelRole = Qt::UserRole + 1;  // text without the mark
+  for (int i=0; i<box->count(); i++) {
+    if (! box->itemData(i, LabelRole).isValid())
+      box->setItemData(i, box->itemText(i), LabelRole);
+    QString label = box->itemData(i, LabelRole).toString();
+    bool isDefault = (! value.isEmpty()) && (box->itemData(i).toInt() == value.toInt());
+    box->setItemText(i, isDefault ? DeviceSettingsView::tr("%1 (default)").arg(label) : label);
+  }
+}
+
 static QWidget *
 sliderRow(QSlider *slider, QLabel *value) {
   auto w = new QWidget();
@@ -208,8 +233,8 @@ DeviceSettingsView::DeviceSettingsView(QWidget *parent)
   QList<QPair<QString, int>> eq;
   for (int v=0; v<=12; v++)
     eq.append({QString("%1%2 dB").arg(v>6 ? "+" : "").arg(v-6), v});
-  QList<QPair<QString, int>> m17Gain = {{tr("Default"), 0}};
-  m17Gain.append(dbItems(6, 42, 1, false));  // up to 31 dB before firmware 1.0.0-beta.2
+  auto m17Gain = new QComboBox();
+  fillM17Gain(m17Gain, QString());
   QList<QPair<QString, int>> compPoint, agcLevel;
   for (int v=0; v<=15; v++) compPoint.append({QString::number(v), v});
   for (int v=0; v<=7; v++) agcLevel.append({QString::number(v+1), v});
@@ -230,7 +255,7 @@ DeviceSettingsView::DeviceSettingsView(QWidget *parent)
            tr("Microphone gain for FM on 12.5 kHz channels."));
   addAudio(_micCard, "fm_mic_att_fm", tr("Gain FM"), combo(dbItems(0, 15, -1, false)),
            tr("Microphone gain for FM on 25 kHz channels."));
-  addAudio(_micCard, "m17_mic_db", tr("Gain M17"), combo(m17Gain),
+  addAudio(_micCard, "m17_mic_db", tr("Gain M17"), m17Gain,
            tr("Microphone gain for M17. Default: the gain of the radio model."));
   _micCard->form()->addRow(tr("Filter M17"), hint(_micFilterAudio,
                            tr("Voice band filter for the microphone (150 Hz to 3.2 kHz).")));
@@ -249,6 +274,12 @@ DeviceSettingsView::DeviceSettingsView(QWidget *parent)
            tr("Automatic microphone level for FM."));
   addAudio(_micCard, "fm_agc_level", tr("AGC Level"), combo(agcLevel),
            tr("Target level of the FM microphone AGC."));
+  _micReset = new QPushButton(tr("Set to Defaults"));
+  _micCard->form()->addRow(QString(), hint(_micReset,
+                           tr("Sets all values of this card to the defaults of the firmware. The "
+                              "radio changes only after Write to Radio.")));
+  _micCard->form()->setRowVisible(_micReset, false);
+  connect(_micReset, &QPushButton::clicked, this, &DeviceSettingsView::resetMicrophone);
   addAudio(_spkCard, "m17_rx_level", tr("Level M17"), combo(dbItems(0, 15, 1, true)),
            tr("Volume of received M17 audio."));
   addAudio(_spkCard, "m17_rx_bass", tr("Bass M17"), combo(eq), tr("Bass of received M17 audio."));
@@ -374,6 +405,12 @@ DeviceSettingsView::DeviceSettingsView(QWidget *parent)
     values[key] = settings.value(key).toString();
   settings.endGroup();
   _showHidden = settings.value("deviceSettingsHiddenRow", false).toBool();
+  QMap<QString, QString> defaults;
+  settings.beginGroup("deviceDefaults");
+  foreach (QString key, settings.childKeys())
+    defaults[key] = settings.value(key).toString();
+  settings.endGroup();
+  setDefaults(defaults);
   setValues(values);
 }
 
@@ -436,7 +473,8 @@ DeviceSettingsView::values() const {
 }
 
 void
-DeviceSettingsView::setValues(const QMap<QString, QString> &values) {
+DeviceSettingsView::setValues(const QMap<QString, QString> &newValues) {
+  const QMap<QString, QString> values = normalized(newValues);
   for (auto it=values.begin(); it!=values.end(); it++)
     if (! shownKeys().contains(it.key()))
       _other[it.key()] = it.value();
@@ -503,6 +541,45 @@ DeviceSettingsView::setValues(const QMap<QString, QString> &values) {
   _spkCard->setVisible(spk);
 }
 
+QMap<QString, QString>
+DeviceSettingsView::normalized(const QMap<QString, QString> &values) const {
+  QMap<QString, QString> res = values;
+  if (res.contains("m17_mic_db") && (res["m17_mic_db"] == _defaults.value("m17_mic_db")))
+    res["m17_mic_db"] = "0";
+  return res;
+}
+
+void
+DeviceSettingsView::setDefaults(const QMap<QString, QString> &defaults) {
+  auto m17Gain = qobject_cast<QComboBox *>(_audio["m17_mic_db"]);
+  QString gain = comboValue(m17Gain);
+  _defaults = defaults;
+  fillM17Gain(m17Gain, _defaults.value("m17_mic_db"));
+  setComboValue(m17Gain, (gain == _defaults.value("m17_mic_db")) ? "0" : gain);
+
+  for (auto it=_audio.begin(); it!=_audio.end(); it++) {
+    auto box = qobject_cast<QComboBox *>(it.value());
+    if (box && (box != m17Gain) && (_audioForm[it.key()] == _micCard->form()))
+      markDefault(box, _defaults.value(it.key()));
+  }
+  _micCard->form()->setRowVisible(_micReset, ! _defaults.isEmpty());
+}
+
+void
+DeviceSettingsView::resetMicrophone() {
+  foreach (QString key, _audioPresent) {
+    if ((_audioForm[key] != _micCard->form()) || (! _defaults.contains(key)))
+      continue;
+    if (auto box = qobject_cast<QCheckBox *>(_audio[key]))
+      box->setChecked("0" != _defaults[key]);
+    else if (auto box = qobject_cast<QComboBox *>(_audio[key]))
+      setComboValue(box, ("m17_mic_db" == key) ? "0" : _defaults[key]);
+  }
+  if (_defaults.contains("m17_mic_filter"))
+    _micFilter->setChecked("1" == _defaults["m17_mic_filter"]);
+  emit message(tr("Microphone set to the defaults. Press Write to Radio to use them."));
+}
+
 void
 DeviceSettingsView::store() const {
   Settings settings;
@@ -519,6 +596,11 @@ DeviceSettingsView::store() const {
   foreach (QString key, audioKeys())
     if (! _audioPresent.contains(key))
       settings.remove(key);
+  settings.endGroup();
+  settings.remove("deviceDefaults");
+  settings.beginGroup("deviceDefaults");
+  for (auto it=_defaults.begin(); it!=_defaults.end(); it++)
+    settings.setValue(it.key(), it.value());
   settings.endGroup();
 }
 
@@ -585,12 +667,14 @@ DeviceSettingsView::readFromRadio() {
   USBDeviceDescriptor port; QString platform;
   if (! findRadio(port, &platform))
     return;
-  QMap<QString, QString> read; ErrorStack err;
+  QMap<QString, QString> read, defaults; ErrorStack err;
   bool ok = runJob(this, tr("Reading the radio settings..."), [&](const JobProgress &) {
     OpenRTXXModemInterface dev(port, err);
     if (! dev.isOpen())
       return false;
     bool res = dev.readSettings(read, err);
+    if (res)
+      dev.readDefaults(defaults);  // only for the labels: without them they show no default
     dev.close();
     return res;
   });
@@ -599,6 +683,7 @@ DeviceSettingsView::readFromRadio() {
     return;
   }
   setPlatform(platform);
+  setDefaults(defaults);
   setValues(read);
   store();
   emit message(tr("Settings read from the radio."));
@@ -616,12 +701,14 @@ DeviceSettingsView::writeToRadio() {
   // The page may show values that were never read from this radio (defaults, the last session,
   // another radio). So ask the radio what it holds now and change only what differs, after the
   // user has seen the list.
-  QMap<QString, QString> onRadio; ErrorStack err;
+  QMap<QString, QString> onRadio, defaults; ErrorStack err;
   bool ok = runJob(this, tr("Reading the radio settings..."), [&](const JobProgress &) {
     OpenRTXXModemInterface dev(port, err);
     if (! dev.isOpen())
       return false;
     bool res = dev.readSettings(onRadio, err);
+    if (res)
+      dev.readDefaults(defaults);
     dev.close();
     return res;
   });
@@ -632,6 +719,10 @@ DeviceSettingsView::writeToRadio() {
     return;
   }
 
+  // The defaults may differ from those of the radio read last.
+  setDefaults(defaults);
+  store();
+  onRadio = normalized(onRadio);
   QMap<QString, QString> page = values();
   if (! _showHidden)
     foreach (QString key, hiddenKeys())

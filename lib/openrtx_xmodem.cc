@@ -761,8 +761,31 @@ OpenRTXXModemInterface::readSettings(QMap<QString, QString> &settings, const Err
   settings.clear();
   if (! verifyRadio(err))
     return false;
+  if (readKeyValues("ORTX-GET", settings, err))
+    return true;
+  errMsg(err) << "The radio did not send its settings (firmware without the SET command?).";
+  return false;
+}
+
+bool
+OpenRTXXModemInterface::readDefaults(QMap<QString, QString> &defaults, const ErrorStack &err) {
+  defaults.clear();
+  if (! verifyRadio(err))
+    return false;
+  if (! hasCapability("DEF"))
+    return true;
+  if (readKeyValues("ORTX-DEFAULTS", defaults, err))
+    return true;
+  defaults.clear();
+  errMsg(err) << "The radio did not send the defaults of its settings.";
+  return false;
+}
+
+bool
+OpenRTXXModemInterface::readKeyValues(const QByteArray &command, QMap<QString, QString> &values,
+                                      const ErrorStack &err) {
   clear();
-  if (! writeAll("ORTX-GET\r\n", err))
+  if (! writeAll(command + "\r\n", err))
     return false;
   QByteArray line;
   QElapsedTimer timer; timer.start();
@@ -773,9 +796,8 @@ OpenRTXXModemInterface::readSettings(QMap<QString, QString> &settings, const Err
       return true;
     int eq = line.indexOf('=');
     if (eq > 0)
-      settings.insert(QString::fromLatin1(line.left(eq)), QString::fromLatin1(line.mid(eq+1)));
+      values.insert(QString::fromLatin1(line.left(eq)), QString::fromLatin1(line.mid(eq+1)));
   }
-  errMsg(err) << "The radio did not send its settings (firmware without the SET command?).";
   return false;
 }
 

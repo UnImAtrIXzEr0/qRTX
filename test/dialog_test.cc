@@ -1,5 +1,6 @@
 #include "dialog_test.hh"
 #include "confirmdialog.hh"
+#include "devicesettingsview.hh"
 #include "settings.hh"
 #include "batterygate.hh"
 #include "jobrunner.hh"
@@ -19,6 +20,7 @@
 #include <QApplication>
 #include <QAbstractButton>
 #include <QCheckBox>
+#include <QComboBox>
 #include <QDialogButtonBox>
 #include <QDir>
 #include <QDoubleSpinBox>
@@ -483,6 +485,8 @@ public:
   std::atomic<int> blocks{0};
   /** Answer to ORTX-GET, set before start(). */
   QByteArray settings;
+  /** Answer to ORTX-DEFAULTS, set before start(). Empty: firmware without it, no answer. */
+  QByteArray defaults;
   /** Arguments of ORTX-SET, read after stopping the radio. */
   QList<QByteArray> written;
 
@@ -508,7 +512,10 @@ protected:
       if ('\n' == c) {
         line = line.trimmed();
         if ("ORTX?" == line)
-          put("OpenRTX MD-UV3x0 test ORTXSEG1 WL RTXC FULL\r\n");
+          put(QByteArray("OpenRTX MD-UV3x0 test ORTXSEG1 WL RTXC FULL")
+              + (defaults.isEmpty() ? "" : " DEF") + "\r\n");
+        else if (("ORTX-DEFAULTS" == line) && (! defaults.isEmpty()))
+          put(defaults + "END\r\n");
         else if ("ORTX-GET" == line)
           put(settings + "END\r\n");
         else if (line.startsWith("ORTX-SET ")) {
@@ -720,6 +727,90 @@ DialogTest::testFrequencyTrimRadio() {
 #else
   QSKIP("Needs a pseudo terminal.");
 #endif
+}
+
+void
+DialogTest::testReadDefaults() {
+#if defined(Q_OS_LINUX)
+  foreach (QByteArray reported, QList<QByteArray>({"", "fm_mic_att_nfm=9\r\nm17_mic_db=30\r\n"})) {
+    FakeRadio fake;
+    QVERIFY(! fake.port.isEmpty());
+    fake.settings = "fm_mic_att_nfm=4\r\nm17_mic_db=0\r\n";
+    fake.defaults = reported;
+    fake.start();
+    ErrorStack err;
+    OpenRTXXModemInterface dev(USBSerial::Descriptor(0x0483, 0x5740, fake.port), err);
+    QMap<QString, QString> settings, defaults;
+    QVERIFY(dev.readSettings(settings, err));
+    QCOMPARE(settings.value("fm_mic_att_nfm"), QString("4"));
+    QVERIFY(dev.readDefaults(defaults, err));
+    if (reported.isEmpty())
+      QVERIFY(defaults.isEmpty());
+    else
+      QCOMPARE(defaults, (QMap<QString, QString>{{"fm_mic_att_nfm", "9"}, {"m17_mic_db", "30"}}));
+    dev.close();
+  }
+#else
+  QSKIP("Needs a pseudo terminal.");
+#endif
+}
+
+void
+DialogTest::testMicrophoneDefaults() {
+  DeviceSettingsView view;
+  auto hasItem = [&view](const QString &text) {
+    foreach (QComboBox *box, view.findChildren<QComboBox *>())
+      if (0 <= box->findText(text))
+        return true;
+    return false;
+  };
+  QPushButton *reset = nullptr;
+  foreach (QPushButton *b, view.findChildren<QPushButton *>())
+    if ("Set to Defaults" == b->text())
+      reset = b;
+  QVERIFY(reset);
+
+  // Older firmware does not report its defaults: nothing is claimed about them.
+  QMap<QString, QString> radio = {{"fm_mic_att_nfm", "4"}, {"fm_mic_att_fm", "6"},
+                                  {"fm_compressor", "1"}, {"m17_mic_db", "30"},
+                                  {"m17_mic_filter", "1"}, {"m17_rx_level", "3"}};
+  view.setValues(radio);
+  QCOMPARE(view.values().value("m17_mic_db"), QString("30"));
+  QVERIFY(hasItem("Default"));
+  QVERIFY(! hasItem("-9 dB (default)"));
+  QVERIFY(reset->isHidden());
+
+  QMap<QString, QString> defaults = {{"fm_mic_att_nfm", "9"}, {"fm_mic_att_fm", "6"},
+                                     {"fm_compressor", "0"}, {"m17_mic_db", "30"},
+                                     {"m17_mic_filter", "0"}, {"m17_rx_level", "0"}};
+  view.setDefaults(defaults);
+  view.setValues(radio);
+  QVERIFY(! reset->isHidden());
+  QVERIFY(hasItem("Default (30 dB)"));
+  QVERIFY(hasItem("-9 dB (default)"));
+  // 30 dB set by hand is the default as well
+  QCOMPARE(view.values().value("m17_mic_db"), QString("0"));
+  QCOMPARE(view.values().value("fm_mic_att_nfm"), QString("4"));
+
+  reset->click();
+  auto v = view.values();
+  QCOMPARE(v.value("fm_mic_att_nfm"), QString("9"));
+  QCOMPARE(v.value("fm_mic_att_fm"), QString("6"));
+  QCOMPARE(v.value("fm_compressor"), QString("0"));
+  QCOMPARE(v.value("m17_mic_db"), QString("0"));
+  QCOMPARE(v.value("m17_mic_filter"), QString("0"));
+  QCOMPARE(v.value("m17_rx_level"), QString("3"));   // not in the Microphone card
+
+  // Firmware with other defaults: the marks move, chosen values stay.
+  radio["m17_mic_db"] = "24";
+  view.setValues(radio);
+  defaults["m17_mic_db"] = "36"; defaults["fm_mic_att_nfm"] = "4";
+  view.setDefaults(defaults);
+  QCOMPARE(view.values().value("m17_mic_db"), QString("24"));
+  QVERIFY(hasItem("Default (36 dB)"));
+  QVERIFY(hasItem("30 dB"));
+  QVERIFY(hasItem("-4 dB (default)"));
+  QVERIFY(! hasItem("-9 dB (default)"));
 }
 
 int
