@@ -28,6 +28,10 @@ public:
   /** Current values of the page, keyed as the firmware names them. */
   QMap<QString, QString> values() const;
   void setValues(const QMap<QString, QString> &values);
+  /** Defaults of the settings in the firmware of the radio, see
+   * OpenRTXXModemInterface::readDefaults(). Marks them in the Microphone card. Empty if the
+   * firmware does not report them. */
+  void setDefaults(const QMap<QString, QString> &defaults);
 
   /** The settings to send: those the page shows whose value differs from what the radio holds
    * now. Settings the page does not show, settings this firmware does not know and an empty
@@ -51,6 +55,8 @@ public slots:
   /** Loads a profile file into the page. Nothing is written to the radio: the user checks the
    * page and writes it with "Write to Radio" (which shows every change first). */
   void importProfile();
+  /** Sets the rows of the Microphone card to the defaults of the firmware, on the page only. */
+  void resetMicrophone();
   /** Service: corrects the reference oscillator of the connected radio, see
    * @c FrequencyTrimDialog. */
   void correctFrequency();
@@ -66,6 +72,8 @@ protected:
   /** Finds the radio, checks for the SET capability. Returns false with a message box if not.
    * @c platform receives the platform name of the firmware. */
   bool findRadio(class USBDeviceDescriptor &port, QString *platform=nullptr);
+  /** An M17 gain equal to the default of the radio is the default, however it was stored. */
+  QMap<QString, QString> normalized(const QMap<QString, QString> &values) const;
   /** Offers only the values the firmware of this kind of radio accepts. */
   void setPlatform(const QString &platform);
 
@@ -93,6 +101,10 @@ protected:
   QCheckBox *_micFilterAudio;
   /** The rows of @c hiddenKeys may be shown. */
   bool _showHidden = false;
+  /** Defaults the radio (or the last session) reported, empty if unknown. */
+  QMap<QString, QString> _defaults;
+  /** Sets the Microphone card to the defaults, only shown if they are known. */
+  class QPushButton *_micReset;
   /** Settings the page does not show (e.g. contrast), kept as read. */
   QMap<QString, QString> _other;
 };

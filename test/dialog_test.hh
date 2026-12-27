@@ -52,6 +52,10 @@ private slots:
   /** Frequency correction against a simulated radio: what is written, and that nothing is
    * written on Cancel. */
   void testFrequencyTrimRadio();
+  /** Defaults of the settings, read from a simulated radio with and without "ORTX-DEFAULTS". */
+  void testReadDefaults();
+  /** Microphone card: marks the defaults of the firmware and sets them. */
+  void testMicrophoneDefaults();
 };
 
 #endif // DIALOG_TEST_HH
