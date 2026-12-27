@@ -3,6 +3,7 @@
 #include "chirpformat.hh"
 #include "config.hh"
 #include "frequency.hh"
+#include "logger.hh"
 #include "ranges.hh"
 #include "utils.hh"
 #include <QTest>
@@ -183,6 +184,19 @@ UtilsTest::testLevel() {
       QCOMPARE(lp.value(),l.value());
     }
   }
+}
+
+void
+UtilsTest::testLogControlCharacters() {
+  // Texts from a radio must not switch the character set of the terminal the log is printed on.
+  QString out;
+  QTextStream stream(&out);
+  auto handler = new StreamLogHandler(stream);
+  Logger::get().addHandler(handler);
+  logWarn() << "Name '" << QString::fromLatin1("a\x0e\x1b(0\x9b\r\x7f") << "' Gr\u00fc\u00dfe\n\tnext";
+  Logger::get().remHandler(handler);
+  delete handler;
+  QVERIFY2(out.endsWith("Name 'a\\x0e\\x1b(0\\x9b\\x0d\\x7f' Gr\u00fc\u00dfe\n\tnext\n"), qPrintable(out));
 }
 
 QTEST_GUILESS_MAIN(UtilsTest)

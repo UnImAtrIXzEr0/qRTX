@@ -49,6 +49,9 @@ jobs:
         chmod +x linuxdeploy*.AppImage
         export QMAKE=/usr/lib/qt6/bin/qmake6
         export EXTRA_PLATFORM_PLUGINS=libqwayland-generic.so
+        # Brings the client side wayland-egl plugin. Without it Qt draws no title bar on desktops
+        # that leave this to the program (GNOME), and the window cannot be moved.
+        export EXTRA_QT_MODULES=waylandcompositor
         export VERSION=$(git rev-parse --short HEAD)
         DEPLOY=(./linuxdeploy-x86_64.AppImage --appdir AppDir --plugin qt
           --desktop-file AppDir/usr/share/applications/qrtx.desktop
@@ -56,6 +59,7 @@ jobs:
           --library AppDir/usr/lib/libusb-1.0.so.0)
         # 1. Copy the libraries and Qt plugins into AppDir
         "${DEPLOY[@]}"
+        test -f AppDir/usr/plugins/wayland-graphics-integration-client/libqt-plugin-wayland-egl.so
         # 2. License texts of everything bundled, the qRTX license and where its source is. They
         # go into the AppImage (usr/share/doc/qrtx) and next to it into the tar.gz.
         DOC=AppDir/usr/share/doc/qrtx
