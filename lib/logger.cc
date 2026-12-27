@@ -51,7 +51,7 @@ LogMessage::printable(const QString &text) {
   QString res; res.reserve(text.size());
   for (const QChar &c: text) {
     if ((QChar::Other_Control == c.category()) && ('\n' != c) && ('\t' != c))
-      res.append(QString("\\x%1").arg(c.unicode(), 2, 16, QChar('0')));
+      res.append(QString("\\x%1").arg(uint(c.unicode()), 2, 16, QChar('0')));
     else
       res.append(c);
   }
