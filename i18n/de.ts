@@ -2500,6 +2500,22 @@ Alle anderen Einstellungen des Funkgeräts bleiben, wie sie sind.</translation>
         <source>Corrects the low frequencies of the analog M17 transmit path. No effect with the modem of the baseband chip. Ctrl+Shift+M hides this row.</source>
         <translation>Korrigiert die tiefen Frequenzen des analogen M17-Sendewegs. Ohne Wirkung mit dem Modem des Basisbandchips. Strg+Umschalt+M blendet diese Zeile aus.</translation>
     </message>
+    <message>
+        <source>Keep</source>
+        <translation>Keep</translation>
+    </message>
+    <message>
+        <source>1 Over</source>
+        <translation>1 Over</translation>
+    </message>
+    <message>
+        <source>Refl. Dest</source>
+        <translation>Refl. Dest</translation>
+    </message>
+    <message>
+        <source>1 Over: a reflector as destination applies to one transmission, which links the repeater or hotspot to it, then the radio goes back to ALL. Keep: the reflector stays the destination.</source>
+        <translation>1 Over: Ein Reflektor als Ziel gilt für eine Aussendung, die das Relais oder den Hotspot mit ihm verbindet, danach stellt das Funkgerät wieder ALL ein. Keep: Der Reflektor bleibt das Ziel.</translation>
+    </message>
 </context>
 <context>
     <name>DownloadTaskProgress</name>
