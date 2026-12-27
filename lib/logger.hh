@@ -69,6 +69,11 @@ public:
   /** Returns the log message content. */
   const QString &message() const;
 
+  /** Returns the text with control characters written as \\xNN, except for line breaks and tabs.
+   * Texts read from a radio may hold any byte, some of which switch a terminal to another
+   * character set. */
+  static QString printable(const QString &text);
+
 protected:
   /** The log level. */
   Level _level;

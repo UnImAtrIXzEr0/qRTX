@@ -42,7 +42,8 @@ levelName(int level) {
 /** Qt's own messages (qDebug, qWarning, ... from Qt and qRTX) into the buffer, then on to the
  * previous handler, which prints them on the console as before. */
 static void
-qtMessageHandler(QtMsgType type, const QMessageLogContext &context, const QString &msg) {
+qtMessageHandler(QtMsgType type, const QMessageLogContext &context, const QString &text) {
+  const QString msg = LogMessage::printable(text);
   if (LogBuffer *buffer = LogBuffer::instance()) {
     int level = LogMessage::DEBUG;
     switch (type) {
