@@ -117,6 +117,10 @@ public:
 
   /** Reads the radio settings ("ORTX-GET", capability "SET") as key/value pairs. */
   bool readSettings(QMap<QString, QString> &settings, const ErrorStack &err=ErrorStack());
+  /** Reads the default values of the settings ("ORTX-DEFAULTS", capability "DEF"). They depend on
+   * the firmware and the radio. For "m17_mic_db" this is the gain in dB the value 0 stands for.
+   * Older firmware does not report them: returns true and leaves @c defaults empty. */
+  bool readDefaults(QMap<QString, QString> &defaults, const ErrorStack &err=ErrorStack());
   /** Changes one radio setting ("ORTX-SET key=value", capability "SET"). */
   bool writeSetting(const QString &key, const QString &value, const ErrorStack &err=ErrorStack());
 
@@ -283,6 +287,8 @@ protected:
   std::function<bool()> _readCancelled;
   /** Set once verifyRadio() succeeded on this connection. */
   bool _verified = false;
+  /** Sends @c command and reads "key=value" lines up to "END". Returns false on a timeout. */
+  bool readKeyValues(const QByteArray &command, QMap<QString, QString> &values, const ErrorStack &err);
   /** The identification accepted by verifyRadio(). */
   QString _ident;
   /** True while this instance counts as an open connection. */
