@@ -334,6 +334,15 @@ DeviceSettingsView::DeviceSettingsView(QWidget *parent)
   _radioForm->setRowVisible(m17TxEq, false);
   _audio["m17_tx_eq"] = m17TxEq;
   _audioForm["m17_tx_eq"] = _radioForm;
+  // Settings > M17 > Refl. Dest: a reflector as destination for one transmission only.
+  auto reflDest = combo({{tr("Keep"), 0}, {tr("1 Over"), 1}});
+  _m17Form->addRow(tr("Refl. Dest"), hint(reflDest,
+                   tr("1 Over: a reflector as destination applies to one transmission, which links "
+                      "the repeater or hotspot to it, then the radio goes back to ALL. Keep: the "
+                      "reflector stays the destination.")));
+  _m17Form->setRowVisible(reflDest, false);
+  _audio["m17_refl_once"] = reflDest;
+  _audioForm["m17_refl_once"] = _m17Form;
   auto showHidden = new QShortcut(QKeySequence("Ctrl+Shift+M"), this);
   showHidden->setContext(Qt::WindowShortcut);
   connect(showHidden, &QShortcut::activated, this, &DeviceSettingsView::toggleHiddenRows);
@@ -778,7 +787,7 @@ DeviceSettingsView::shownKeys() {
     "fm_mic_att_nfm", "fm_mic_att_fm", "m17_mic_db", "m17_tx_bass", "m17_tx_treble", "fm_preemph",
     "fm_compressor", "fm_comp_point", "fm_mic_agc", "fm_agc_level", "m17_rx_level", "m17_rx_bass",
     "m17_rx_treble", "fm_deemph", "ctcss_tail", "m17_dc", "ctcss_hold",
-    "rx_trim_vhf", "rx_trim_uhf", "m17_chip", "m17_chip_mic", "m17_tx_eq" };
+    "rx_trim_vhf", "rx_trim_uhf", "m17_chip", "m17_chip_mic", "m17_tx_eq", "m17_refl_once" };
   return shown;
 }
 
@@ -788,7 +797,7 @@ DeviceSettingsView::audioKeys() {
     "fm_mic_att_nfm", "fm_mic_att_fm", "m17_mic_db", "m17_tx_bass", "m17_tx_treble", "fm_preemph",
     "fm_compressor", "fm_comp_point", "fm_mic_agc", "fm_agc_level", "m17_rx_level", "m17_rx_bass",
     "m17_rx_treble", "fm_deemph", "ctcss_tail", "m17_dc", "ctcss_hold",
-    "rx_trim_vhf", "rx_trim_uhf", "m17_chip", "m17_chip_mic", "m17_tx_eq" };
+    "rx_trim_vhf", "rx_trim_uhf", "m17_chip", "m17_chip_mic", "m17_tx_eq", "m17_refl_once" };
   return keys;
 }
 
