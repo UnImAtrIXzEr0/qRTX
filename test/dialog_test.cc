@@ -845,6 +845,15 @@ DialogTest::testMicrophoneDefaults() {
   view.setValues(radio);
   QCOMPARE(view.values().value("fm_mic_att_nfm"), QString("3"));
   QVERIFY(shown("+1 dB"));
+
+  // A radio with gains above 0 dB: negative attenuations, 6 dB above the default.
+  defaults["fm_mic_att_nfm"] = "1";
+  defaults["fm_mic_att_nfm_min"] = "-5";
+  radio["fm_mic_att_nfm"] = "-5";
+  view.setDefaults(defaults);
+  view.setValues(radio);
+  QCOMPARE(view.values().value("fm_mic_att_nfm"), QString("-5"));
+  QVERIFY(shown("+6 dB"));
 }
 
 int

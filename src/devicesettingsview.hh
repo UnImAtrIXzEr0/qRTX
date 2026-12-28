@@ -30,8 +30,8 @@ public:
   void setValues(const QMap<QString, QString> &values);
   /** Defaults of the settings in the firmware of the radio, see
    * OpenRTXXModemInterface::readDefaults(). Marks them in the Microphone card. Empty if the
-   * firmware does not report them. "fm_mic_att_nfm_min" is the lowest attenuation the radio can
-   * use, if it is not 0. */
+   * firmware does not report them. "fm_mic_att_nfm_min" and "fm_mic_att_fm_min" are the lowest
+   * attenuations the radio can use, if not 0. Negative for a gain above 0 dB. */
   void setDefaults(const QMap<QString, QString> &defaults);
 
   /** The settings to send: those the page shows whose value differs from what the radio holds
