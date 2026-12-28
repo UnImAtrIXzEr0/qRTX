@@ -1973,7 +1973,7 @@ Von Gerät zu Gerät hört nur diese Station den Ruf. Über einen Hotspot erreic
     </message>
     <message>
         <source>Default</source>
-        <translation>Default</translation>
+        <translation>Standard</translation>
     </message>
     <message>
         <source>Callsign</source>

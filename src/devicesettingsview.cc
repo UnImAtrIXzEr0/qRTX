@@ -53,16 +53,25 @@ isMicGain(const QString &key) {
   return ("fm_mic_att_nfm" == key) || ("fm_mic_att_fm" == key) || ("m17_mic_db" == key);
 }
 
+/** A microphone gain relative to the default, as on the radio. */
+static QString
+relativeGain(const QString &key, int def, int value) {
+  int db = ("m17_mic_db" == key) ? (value ? value-def : 0) : def-value;
+  return QString("%1%2 dB").arg(db>0 ? "+" : "").arg(db);
+}
+
 /** Fills the box of a microphone gain and selects @c value. FM gains are attenuations in dB, the M17
  * gain is in dB with 0 for the default.
  *
  * Firmware that reports its defaults shows the gains relative to them: 0 dB is the default, up to
  * 6 dB more or less. A value out of this range is listed as well. For older firmware, without
- * @c defaultValue, the items are the values of its menu. */
+ * @c defaultValue, the items are the values of its menu. @c lowest is the lowest attenuation the radio
+ * can use, empty if it did not report one. */
 static void
-fillMicGain(QComboBox *box, const QString &key, const QString &defaultValue, const QString &value) {
+fillMicGain(QComboBox *box, const QString &key, const QString &defaultValue, const QString &lowest,
+            const QString &value) {
   const bool m17 = ("m17_mic_db" == key);
-  const int range = 6, min = m17 ? 6 : 0, max = m17 ? 42 : 15;
+  const int range = 6, min = m17 ? 6 : lowest.toInt(), max = m17 ? 42 : 15;
   box->clear();
 
   if (defaultValue.isEmpty()) {
@@ -75,10 +84,8 @@ fillMicGain(QComboBox *box, const QString &key, const QString &defaultValue, con
   }
 
   const int def = defaultValue.toInt(), current = value.toInt();
-  auto relative = [m17, def](int v) { return m17 ? (v ? v-def : 0) : def-v; };
-  auto add = [box, relative](int index, int v) {
-    int db = relative(v);
-    box->insertItem(index, QString("%1%2 dB").arg(db>0 ? "+" : "").arg(db), v);
+  auto add = [box, &key, def](int index, int v) {
+    box->insertItem(index, relativeGain(key, def, v), v);
   };
   for (int db=range; db>=-range; db--) {
     int v = m17 ? def+db : def-db;
@@ -88,7 +95,7 @@ fillMicGain(QComboBox *box, const QString &key, const QString &defaultValue, con
       add(box->count(), v);
   }
   if (0 > box->findData(current))
-    add(relative(current) > 0 ? 0 : box->count(), current);
+    add((m17 ? current > def : current < def) ? 0 : box->count(), current);
   setComboValue(box, value);
 }
 
@@ -550,7 +557,8 @@ DeviceSettingsView::setValues(const QMap<QString, QString> &newValues) {
       if (auto box = qobject_cast<QCheckBox *>(w))
         box->setChecked("0" != values.value(key));
       else if (isMicGain(key))
-        fillMicGain(qobject_cast<QComboBox *>(w), key, _defaults.value(key), values.value(key));
+        fillMicGain(qobject_cast<QComboBox *>(w), key, _defaults.value(key),
+                    _defaults.value(key + "_min"), values.value(key));
       else if (auto box = qobject_cast<QComboBox *>(w))
         setComboValue(box, values.value(key));
       else if (auto spin = qobject_cast<QSpinBox *>(w))
@@ -579,7 +587,31 @@ DeviceSettingsView::normalized(const QMap<QString, QString> &values) const {
   QMap<QString, QString> res = values;
   if (res.contains("m17_mic_db") && (res["m17_mic_db"] == _defaults.value("m17_mic_db")))
     res["m17_mic_db"] = "0";
+  // The radio uses its lowest attenuation for anything below it.
+  foreach (QString key, QStringList({"fm_mic_att_nfm", "fm_mic_att_fm"})) {
+    QString lowest = _defaults.value(key + "_min");
+    if (res.contains(key) && (res[key].toInt() < lowest.toInt()))
+      res[key] = lowest;
+  }
   return res;
+}
+
+QString
+DeviceSettingsView::changeText(const QString &key, const QString &from, const QString &to) const {
+  QString name = key;
+  auto text = [&](const QString &value) {
+    if (value.isEmpty())
+      return tr("(empty)");
+    if (isMicGain(key) && _defaults.contains(key))
+      return relativeGain(key, _defaults[key].toInt(), value.toInt());
+    auto box = qobject_cast<QComboBox *>(_audio.value(key));
+    int i = box ? box->findData(value.toInt()) : -1;
+    return (0 <= i) ? box->itemText(i) : value;
+  };
+  if (qobject_cast<QComboBox *>(_audio.value(key)))
+    if (auto label = qobject_cast<QLabel *>(_audioForm[key]->labelForField(_audio[key])))
+      name = QString("%1 (%2)").arg(label->text(), key);
+  return tr("%1: %2 \u2192 %3").arg(name, text(from), text(to));
 }
 
 void
@@ -591,7 +623,8 @@ DeviceSettingsView::setDefaults(const QMap<QString, QString> &defaults) {
       continue;
     if (isMicGain(it.key())) {
       QMap<QString, QString> value = normalized({{it.key(), comboValue(box)}});
-      fillMicGain(box, it.key(), _defaults.value(it.key()), value.value(it.key()));
+      fillMicGain(box, it.key(), _defaults.value(it.key()), _defaults.value(it.key() + "_min"),
+                  value.value(it.key()));
     } else
       markDefault(box, _defaults.value(it.key()));
   }
@@ -767,9 +800,7 @@ DeviceSettingsView::writeToRadio() {
   }
   QStringList lines;
   for (auto it=changes.begin(); it!=changes.end(); it++)
-    lines.append(tr("%1: %2 \u2192 %3").arg(it.key(), onRadio.value(it.key()).isEmpty()
-                                            ? tr("(empty)") : onRadio.value(it.key()),
-                                            it.value().isEmpty() ? tr("(empty)") : it.value()));
+    lines.append(changeText(it.key(), onRadio.value(it.key()), it.value()));
   QMessageBox confirm(QMessageBox::Question, tr("Write Settings"),
                       tr("Change %n setting(s) on the radio?", "", changes.size()),
                       QMessageBox::Cancel, this);
