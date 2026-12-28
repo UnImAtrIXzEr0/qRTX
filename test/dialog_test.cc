@@ -826,6 +826,34 @@ DialogTest::testMicrophoneDefaults() {
   view.setDefaults(defaults);
   QCOMPARE(view.values().value("m17_mic_db"), QString("20"));
   QVERIFY(shown("-4 dB"));
+
+  // Changes are listed as the page shows them.
+  QCOMPARE(view.changeText("fm_mic_att_nfm", "4", "2"),
+           QString::fromUtf8("Gain NFM (fm_mic_att_nfm): 0 dB \u2192 +2 dB"));
+  QCOMPARE(view.changeText("m17_mic_db", "0", "20"),
+           QString::fromUtf8("Gain M17 (m17_mic_db): 0 dB \u2192 -4 dB"));
+  QCOMPARE(view.changeText("fm_preemph", "1", "2"),
+           QString::fromUtf8("Pre-emph (fm_preemph): single \u2192 OFF"));
+  QCOMPARE(view.changeText("callsign", "", "N0CALL"),
+           QString::fromUtf8("callsign: (empty) \u2192 N0CALL"));
+
+  // A radio that cannot use the lowest attenuations: not offered, a stored one shows the lowest.
+  QVERIFY(count("+4 dB") > 1);
+  defaults["fm_mic_att_nfm_min"] = "3";
+  radio["fm_mic_att_nfm"] = "0";
+  view.setDefaults(defaults);
+  view.setValues(radio);
+  QCOMPARE(view.values().value("fm_mic_att_nfm"), QString("3"));
+  QVERIFY(shown("+1 dB"));
+
+  // A radio with gains above 0 dB: negative attenuations, 6 dB above the default.
+  defaults["fm_mic_att_nfm"] = "1";
+  defaults["fm_mic_att_nfm_min"] = "-5";
+  radio["fm_mic_att_nfm"] = "-5";
+  view.setDefaults(defaults);
+  view.setValues(radio);
+  QCOMPARE(view.values().value("fm_mic_att_nfm"), QString("-5"));
+  QVERIFY(shown("+6 dB"));
 }
 
 int

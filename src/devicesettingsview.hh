@@ -30,7 +30,8 @@ public:
   void setValues(const QMap<QString, QString> &values);
   /** Defaults of the settings in the firmware of the radio, see
    * OpenRTXXModemInterface::readDefaults(). Marks them in the Microphone card. Empty if the
-   * firmware does not report them. */
+   * firmware does not report them. "fm_mic_att_nfm_min" and "fm_mic_att_fm_min" are the lowest
+   * attenuations the radio can use, if not 0. Negative for a gain above 0 dB. */
   void setDefaults(const QMap<QString, QString> &defaults);
 
   /** The settings to send: those the page shows whose value differs from what the radio holds
@@ -38,6 +39,8 @@ public:
    * callsign are never sent. */
   static QMap<QString, QString> changedValues(const QMap<QString, QString> &page,
                                               const QMap<QString, QString> &onRadio);
+  /** One line for a change, with the name and the values as the page shows them. */
+  QString changeText(const QString &key, const QString &from, const QString &to) const;
   /** Keys of the settings the page shows. */
   static const QStringList &shownKeys();
   /** Keys of Settings > Audio (and Radio > Tail Elim.), shown only if the firmware reports them. */
@@ -72,7 +75,8 @@ protected:
   /** Finds the radio, checks for the SET capability. Returns false with a message box if not.
    * @c platform receives the platform name of the firmware. */
   bool findRadio(class USBDeviceDescriptor &port, QString *platform=nullptr);
-  /** An M17 gain equal to the default of the radio is the default, however it was stored. */
+  /** The values as the radio uses them: an M17 gain equal to the default is the default, however it
+   * was stored, and an FM attenuation below the lowest of the radio is the lowest. */
   QMap<QString, QString> normalized(const QMap<QString, QString> &values) const;
   /** Offers only the values the firmware of this kind of radio accepts. */
   void setPlatform(const QString &platform);
