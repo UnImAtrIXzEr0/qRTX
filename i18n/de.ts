@@ -2112,24 +2112,12 @@ Von Gerät zu Gerät hört nur diese Station den Ruf. Über einen Hotspot erreic
         <translation>Gain NFM</translation>
     </message>
     <message>
-        <source>Microphone gain for FM on 12.5 kHz channels.</source>
-        <translation>Mikrofonverstärkung für FM auf 12,5-kHz-Kanälen.</translation>
-    </message>
-    <message>
         <source>Gain FM</source>
         <translation>Gain FM</translation>
     </message>
     <message>
-        <source>Microphone gain for FM on 25 kHz channels.</source>
-        <translation>Mikrofonverstärkung für FM auf 25-kHz-Kanälen.</translation>
-    </message>
-    <message>
         <source>Gain M17</source>
         <translation>Gain M17</translation>
-    </message>
-    <message>
-        <source>Microphone gain for M17. Default: the gain of the radio model.</source>
-        <translation>Mikrofonverstärkung für M17. Default: Verstärkung des Gerätemodells.</translation>
     </message>
     <message>
         <source>Filter M17</source>
@@ -2517,10 +2505,6 @@ Alle anderen Einstellungen des Funkgeräts bleiben, wie sie sind.</translation>
         <translation>1 Over: Ein Reflektor als Ziel gilt für eine Aussendung, die das Relais oder den Hotspot mit ihm verbindet, danach stellt das Funkgerät wieder ALL ein. Keep: Der Reflektor bleibt das Ziel.</translation>
     </message>
     <message>
-        <source>Default (%1 dB)</source>
-        <translation>Standard (%1 dB)</translation>
-    </message>
-    <message>
         <source>%1 (default)</source>
         <translation>%1 (Standard)</translation>
     </message>
@@ -2535,6 +2519,18 @@ Alle anderen Einstellungen des Funkgeräts bleiben, wie sie sind.</translation>
     <message>
         <source>Microphone set to the defaults. Press Write to Radio to use them.</source>
         <translation>Mikrofon auf Standard gesetzt. Mit „Ins Funkgerät schreiben“ übernehmen.</translation>
+    </message>
+    <message>
+        <source>Microphone gain for FM on 12.5 kHz channels. 0 dB is the default on newer firmware.</source>
+        <translation>Mikrofonverstärkung für FM auf 12,5-kHz-Kanälen. 0 dB ist bei neuerer Firmware der Standard.</translation>
+    </message>
+    <message>
+        <source>Microphone gain for FM on 25 kHz channels. 0 dB is the default on newer firmware.</source>
+        <translation>Mikrofonverstärkung für FM auf 25-kHz-Kanälen. 0 dB ist bei neuerer Firmware der Standard.</translation>
+    </message>
+    <message>
+        <source>Microphone gain for M17. 0 dB is the default on newer firmware.</source>
+        <translation>Mikrofonverstärkung für M17. 0 dB ist bei neuerer Firmware der Standard.</translation>
     </message>
 </context>
 <context>

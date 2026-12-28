@@ -758,9 +758,16 @@ DialogTest::testReadDefaults() {
 void
 DialogTest::testMicrophoneDefaults() {
   DeviceSettingsView view;
-  auto hasItem = [&view](const QString &text) {
+  // Number of boxes that have this item
+  auto count = [&view](const QString &text) {
+    int n = 0;
     foreach (QComboBox *box, view.findChildren<QComboBox *>())
-      if (0 <= box->findText(text))
+      n += (0 <= box->findText(text)) ? 1 : 0;
+    return n;
+  };
+  auto shown = [&view](const QString &text) {
+    foreach (QComboBox *box, view.findChildren<QComboBox *>())
+      if (text == box->currentText())
         return true;
     return false;
   };
@@ -776,8 +783,9 @@ DialogTest::testMicrophoneDefaults() {
                                   {"m17_mic_filter", "1"}, {"m17_rx_level", "3"}};
   view.setValues(radio);
   QCOMPARE(view.values().value("m17_mic_db"), QString("30"));
-  QVERIFY(hasItem("Default"));
-  QVERIFY(! hasItem("-9 dB (default)"));
+  QVERIFY(count("Default") > 0);
+  QVERIFY(shown("30 dB"));
+  QVERIFY(shown("-4 dB"));
   QVERIFY(reset->isHidden());
 
   QMap<QString, QString> defaults = {{"fm_mic_att_nfm", "9"}, {"fm_mic_att_fm", "6"},
@@ -786,8 +794,9 @@ DialogTest::testMicrophoneDefaults() {
   view.setDefaults(defaults);
   view.setValues(radio);
   QVERIFY(! reset->isHidden());
-  QVERIFY(hasItem("Default (30 dB)"));
-  QVERIFY(hasItem("-9 dB (default)"));
+  // The gains are relative to the default, no gain in absolute values is left.
+  QCOMPARE(count("30 dB"), 0);
+  QVERIFY(shown("+5 dB"));
   // 30 dB set by hand is the default as well
   QCOMPARE(view.values().value("m17_mic_db"), QString("0"));
   QCOMPARE(view.values().value("fm_mic_att_nfm"), QString("4"));
@@ -801,16 +810,22 @@ DialogTest::testMicrophoneDefaults() {
   QCOMPARE(v.value("m17_mic_filter"), QString("0"));
   QCOMPARE(v.value("m17_rx_level"), QString("3"));   // not in the Microphone card
 
-  // Firmware with other defaults: the marks move, chosen values stay.
-  radio["m17_mic_db"] = "24";
-  view.setValues(radio);
-  defaults["m17_mic_db"] = "36"; defaults["fm_mic_att_nfm"] = "4";
+  // Out of the range of 6 dB: shown and kept.
+  radio["m17_mic_db"] = "20";
+  radio["fm_mic_att_nfm"] = "15";
+  defaults["fm_mic_att_nfm"] = "4";
   view.setDefaults(defaults);
-  QCOMPARE(view.values().value("m17_mic_db"), QString("24"));
-  QVERIFY(hasItem("Default (36 dB)"));
-  QVERIFY(hasItem("30 dB"));
-  QVERIFY(hasItem("-4 dB (default)"));
-  QVERIFY(! hasItem("-9 dB (default)"));
+  view.setValues(radio);
+  QVERIFY(shown("-10 dB"));
+  QVERIFY(shown("-11 dB"));
+  QCOMPARE(view.values().value("m17_mic_db"), QString("20"));
+  QCOMPARE(view.values().value("fm_mic_att_nfm"), QString("15"));
+
+  // Firmware with other defaults: the zero moves, chosen values stay.
+  defaults["m17_mic_db"] = "24";
+  view.setDefaults(defaults);
+  QCOMPARE(view.values().value("m17_mic_db"), QString("20"));
+  QVERIFY(shown("-4 dB"));
 }
 
 int
