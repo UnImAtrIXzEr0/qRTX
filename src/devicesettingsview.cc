@@ -47,16 +47,49 @@ comboValue(QComboBox *box) {
   return QString::number(box->currentData().toInt());
 }
 
-/** Items for the M17 microphone gain, up to 31 dB before firmware 1.0.0-beta.2. A known default
- * is named in the first item and not listed a second time. */
+/** Settings with a microphone gain. */
+static bool
+isMicGain(const QString &key) {
+  return ("fm_mic_att_nfm" == key) || ("fm_mic_att_fm" == key) || ("m17_mic_db" == key);
+}
+
+/** Fills the box of a microphone gain and selects @c value. FM gains are attenuations in dB, the M17
+ * gain is in dB with 0 for the default.
+ *
+ * Firmware that reports its defaults shows the gains relative to them: 0 dB is the default, up to
+ * 6 dB more or less. A value out of this range is listed as well. For older firmware, without
+ * @c defaultValue, the items are the values of its menu. */
 static void
-fillM17Gain(QComboBox *box, const QString &defaultDb) {
+fillMicGain(QComboBox *box, const QString &key, const QString &defaultValue, const QString &value) {
+  const bool m17 = ("m17_mic_db" == key);
+  const int range = 6, min = m17 ? 6 : 0, max = m17 ? 42 : 15;
   box->clear();
-  box->addItem(defaultDb.isEmpty() ? DeviceSettingsView::tr("Default")
-                                   : DeviceSettingsView::tr("Default (%1 dB)").arg(defaultDb), 0);
-  for (int db=6; db<=42; db++)
-    if (QString::number(db) != defaultDb)
-      box->addItem(QString("%1 dB").arg(db), db);
+
+  if (defaultValue.isEmpty()) {
+    if (m17)
+      box->addItem(DeviceSettingsView::tr("Default"), 0);
+    for (int v=min; v<=max; v++)
+      box->addItem(QString("%1 dB").arg(m17 ? v : -v), v);
+    setComboValue(box, value);
+    return;
+  }
+
+  const int def = defaultValue.toInt(), current = value.toInt();
+  auto relative = [m17, def](int v) { return m17 ? (v ? v-def : 0) : def-v; };
+  auto add = [box, relative](int index, int v) {
+    int db = relative(v);
+    box->insertItem(index, QString("%1%2 dB").arg(db>0 ? "+" : "").arg(db), v);
+  };
+  for (int db=range; db>=-range; db--) {
+    int v = m17 ? def+db : def-db;
+    if (0 == db)
+      add(box->count(), m17 ? 0 : def);
+    else if ((v >= min) && (v <= max))
+      add(box->count(), v);
+  }
+  if (0 > box->findData(current))
+    add(relative(current) > 0 ? 0 : box->count(), current);
+  setComboValue(box, value);
 }
 
 /** Marks the item with the default value, an empty value removes the mark. */
@@ -233,8 +266,6 @@ DeviceSettingsView::DeviceSettingsView(QWidget *parent)
   QList<QPair<QString, int>> eq;
   for (int v=0; v<=12; v++)
     eq.append({QString("%1%2 dB").arg(v>6 ? "+" : "").arg(v-6), v});
-  auto m17Gain = new QComboBox();
-  fillM17Gain(m17Gain, QString());
   QList<QPair<QString, int>> compPoint, agcLevel;
   for (int v=0; v<=15; v++) compPoint.append({QString::number(v), v});
   for (int v=0; v<=7; v++) agcLevel.append({QString::number(v+1), v});
@@ -251,12 +282,12 @@ DeviceSettingsView::DeviceSettingsView(QWidget *parent)
     _audio[key] = w;
     _audioForm[key] = card->form();
   };
-  addAudio(_micCard, "fm_mic_att_nfm", tr("Gain NFM"), combo(dbItems(0, 15, -1, false)),
-           tr("Microphone gain for FM on 12.5 kHz channels."));
-  addAudio(_micCard, "fm_mic_att_fm", tr("Gain FM"), combo(dbItems(0, 15, -1, false)),
-           tr("Microphone gain for FM on 25 kHz channels."));
-  addAudio(_micCard, "m17_mic_db", tr("Gain M17"), m17Gain,
-           tr("Microphone gain for M17. Default: the gain of the radio model."));
+  addAudio(_micCard, "fm_mic_att_nfm", tr("Gain NFM"), new QComboBox(),
+           tr("Microphone gain for FM on 12.5 kHz channels. 0 dB is the default on newer firmware."));
+  addAudio(_micCard, "fm_mic_att_fm", tr("Gain FM"), new QComboBox(),
+           tr("Microphone gain for FM on 25 kHz channels. 0 dB is the default on newer firmware."));
+  addAudio(_micCard, "m17_mic_db", tr("Gain M17"), new QComboBox(),
+           tr("Microphone gain for M17. 0 dB is the default on newer firmware."));
   _micCard->form()->addRow(tr("Filter M17"), hint(_micFilterAudio,
                            tr("Voice band filter for the microphone (150 Hz to 3.2 kHz).")));
   _micCard->form()->setRowVisible(_micFilterAudio, false);
@@ -518,6 +549,8 @@ DeviceSettingsView::setValues(const QMap<QString, QString> &newValues) {
       QWidget *w = _audio[key];
       if (auto box = qobject_cast<QCheckBox *>(w))
         box->setChecked("0" != values.value(key));
+      else if (isMicGain(key))
+        fillMicGain(qobject_cast<QComboBox *>(w), key, _defaults.value(key), values.value(key));
       else if (auto box = qobject_cast<QComboBox *>(w))
         setComboValue(box, values.value(key));
       else if (auto spin = qobject_cast<QSpinBox *>(w))
@@ -551,15 +584,15 @@ DeviceSettingsView::normalized(const QMap<QString, QString> &values) const {
 
 void
 DeviceSettingsView::setDefaults(const QMap<QString, QString> &defaults) {
-  auto m17Gain = qobject_cast<QComboBox *>(_audio["m17_mic_db"]);
-  QString gain = comboValue(m17Gain);
   _defaults = defaults;
-  fillM17Gain(m17Gain, _defaults.value("m17_mic_db"));
-  setComboValue(m17Gain, (gain == _defaults.value("m17_mic_db")) ? "0" : gain);
-
   for (auto it=_audio.begin(); it!=_audio.end(); it++) {
     auto box = qobject_cast<QComboBox *>(it.value());
-    if (box && (box != m17Gain) && (_audioForm[it.key()] == _micCard->form()))
+    if ((! box) || (_audioForm[it.key()] != _micCard->form()))
+      continue;
+    if (isMicGain(it.key())) {
+      QMap<QString, QString> value = normalized({{it.key(), comboValue(box)}});
+      fillMicGain(box, it.key(), _defaults.value(it.key()), value.value(it.key()));
+    } else
       markDefault(box, _defaults.value(it.key()));
   }
   _micCard->form()->setRowVisible(_micReset, ! _defaults.isEmpty());

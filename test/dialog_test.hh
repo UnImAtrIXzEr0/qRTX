@@ -54,7 +54,7 @@ private slots:
   void testFrequencyTrimRadio();
   /** Defaults of the settings, read from a simulated radio with and without "ORTX-DEFAULTS". */
   void testReadDefaults();
-  /** Microphone card: marks the defaults of the firmware and sets them. */
+  /** Microphone card: gains relative to the defaults of the firmware, button to set them. */
   void testMicrophoneDefaults();
 };
 
