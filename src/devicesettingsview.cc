@@ -302,9 +302,8 @@ DeviceSettingsView::DeviceSettingsView(QWidget *parent)
   addAudio(_micCard, "m17_tx_treble", tr("Treble M17"), combo(eq),
            tr("Treble of the M17 transmission."));
   addAudio(_micCard, "fm_preemph", tr("Pre-emph"),
-           combo({{tr("double"), 0}, {tr("single"), 1}, {tr("OFF"), 2}}),
-           tr("FM pre-emphasis: treble boost when transmitting, single is the default. double "
-              "(DM-1701 only) uses both chips."));
+           combo({{tr("single"), 1}, {tr("OFF"), 2}}),
+           tr("FM pre-emphasis: treble boost when transmitting, single is the default."));
   addAudio(_micCard, "fm_compressor", tr("Compressor"), onOff(new QCheckBox()),
            tr("2:1 compressor for FM transmissions."));
   addAudio(_micCard, "fm_comp_point", tr("Comp Point"), combo(compPoint),
@@ -565,10 +564,9 @@ DeviceSettingsView::setValues(const QMap<QString, QString> &newValues) {
         fillMicGain(qobject_cast<QComboBox *>(w), key, _defaults.value(key),
                     _defaults.value(key + "_min"), values.value(key));
       else if (auto box = qobject_cast<QComboBox *>(w)) {
-        // "double" of an older profile or firmware, on a radio that does not offer it
-        const bool noDouble = ("fm_preemph" == key) && (0 > box->findData(0));
-        setComboValue(box, (noDouble && ("0" == values.value(key))) ? QString("1")
-                                                                    : values.value(key));
+        // "double" (0) of an older profile or firmware: no radio offers it any more
+        const bool isDouble = ("fm_preemph" == key) && ("0" == values.value(key));
+        setComboValue(box, isDouble ? QString("1") : values.value(key));
       }
       else if (auto spin = qobject_cast<QSpinBox *>(w))
         spin->setValue(values.value(key).toInt());
@@ -724,25 +722,9 @@ DeviceSettingsView::correctFrequency() {
 }
 
 void
-DeviceSettingsView::setPlatform(const QString &platform) {
-  // The MD-380/390 has one pre-emphasis stage, the MD-UV3x0 uses only one: no "double". Its
-  // firmware takes it as single, the one of the MD-380/390 up to 1.0.0-beta.5 refuses it.
-  auto preemph = qobject_cast<QComboBox *>(_audio.value("fm_preemph"));
-  const bool oneStage = ("MD-3x0" == platform) || ("MD-UV3x0" == platform);
-  const int idx = preemph->findData(0);
-  if (oneStage && (idx >= 0)) {
-    if (preemph->currentIndex() == idx)
-      preemph->setCurrentIndex(preemph->findData(1));
-    preemph->removeItem(idx);
-  } else if ((! oneStage) && (idx < 0)) {
-    preemph->insertItem(0, tr("double"), 0);
-  }
-}
-
-void
 DeviceSettingsView::readFromRadio() {
-  USBDeviceDescriptor port; QString platform;
-  if (! findRadio(port, &platform))
+  USBDeviceDescriptor port;
+  if (! findRadio(port))
     return;
   QMap<QString, QString> read, defaults; ErrorStack err;
   bool ok = runJob(this, tr("Reading the radio settings..."), [&](const JobProgress &) {
@@ -759,7 +741,6 @@ DeviceSettingsView::readFromRadio() {
     QMessageBox::critical(this, tr("Cannot Read Settings"), err.format());
     return;
   }
-  setPlatform(platform);
   setDefaults(defaults);
   setValues(read);
   store();
@@ -768,11 +749,9 @@ DeviceSettingsView::readFromRadio() {
 
 void
 DeviceSettingsView::writeToRadio() {
-  USBDeviceDescriptor port; QString platform;
-  if (! findRadio(port, &platform))
+  USBDeviceDescriptor port;
+  if (! findRadio(port))
     return;
-  // The page may come from another radio: leave out what this one does not have.
-  setPlatform(platform);
   store();
 
   // The page may show values that were never read from this radio (defaults, the last session,

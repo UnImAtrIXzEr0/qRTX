@@ -78,8 +78,6 @@ protected:
   /** The values as the radio uses them: an M17 gain equal to the default is the default, however it
    * was stored, and an FM attenuation below the lowest of the radio is the lowest. */
   QMap<QString, QString> normalized(const QMap<QString, QString> &values) const;
-  /** Offers only the values the firmware of this kind of radio accepts. */
-  void setPlatform(const QString &platform);
 
 protected:
   QLineEdit *_callsign, *_locator, *_metaText;

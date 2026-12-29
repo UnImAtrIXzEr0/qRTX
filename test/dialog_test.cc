@@ -900,30 +900,21 @@ DialogTest::testMicrophoneDefaults() {
 
 void
 DialogTest::testPreEmphasis() {
-  struct View: public DeviceSettingsView { using DeviceSettingsView::setPlatform; } view;
-  auto offered = [&view]() {
-    foreach (QComboBox *box, view.findChildren<QComboBox *>())
-      if (0 <= box->findText("single"))
-        return 0 <= box->findText("double");
-    return false;
-  };
-  view.setPlatform("DM-1701");
-  view.setValues({{"fm_preemph", "0"}});
-  QVERIFY(offered());
-  QCOMPARE(view.values().value("fm_preemph"), QString("0"));
-
-  // Chosen before, or loaded from an older profile or firmware
-  foreach (QString platform, QStringList({"MD-UV3x0", "MD-3x0"})) {
-    view.setPlatform("DM-1701");
-    view.setValues({{"fm_preemph", "0"}});
-    view.setPlatform(platform);
-    QVERIFY(! offered());
-    QCOMPARE(view.values().value("fm_preemph"), QString("1"));
-    view.setValues({{"fm_preemph", "2"}});
-    QCOMPARE(view.values().value("fm_preemph"), QString("2"));
-    view.setValues({{"fm_preemph", "0"}});
-    QCOMPARE(view.values().value("fm_preemph"), QString("1"));
+  DeviceSettingsView view;
+  bool found = false;
+  foreach (QComboBox *box, view.findChildren<QComboBox *>()) {
+    if (0 > box->findText("single"))
+      continue;
+    found = true;
+    QCOMPARE(box->findText("double"), -1);
   }
+  QVERIFY(found);
+
+  view.setValues({{"fm_preemph", "2"}});
+  QCOMPARE(view.values().value("fm_preemph"), QString("2"));
+  // "double" of an older profile or firmware
+  view.setValues({{"fm_preemph", "0"}});
+  QCOMPARE(view.values().value("fm_preemph"), QString("1"));
 }
 
 void

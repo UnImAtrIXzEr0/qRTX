@@ -2140,10 +2140,6 @@ Von Gerät zu Gerät hört nur diese Station den Ruf. Über einen Hotspot erreic
         <translation>Pre-emph</translation>
     </message>
     <message>
-        <source>double</source>
-        <translation>double</translation>
-    </message>
-    <message>
         <source>single</source>
         <translation>single</translation>
     </message>
@@ -2529,12 +2525,12 @@ Alle anderen Einstellungen des Funkgeräts bleiben, wie sie sind.</translation>
         <translation>Sound &amp; Keys</translation>
     </message>
     <message>
-        <source>FM pre-emphasis: treble boost when transmitting, single is the default. double (DM-1701 only) uses both chips.</source>
-        <translation>FM-Preemphase: Höhenanhebung beim Senden, ab Werk single (einfach). double (nur DM-1701) nutzt beide Chips.</translation>
-    </message>
-    <message>
         <source>FM</source>
         <translation>FM</translation>
+    </message>
+    <message>
+        <source>FM pre-emphasis: treble boost when transmitting, single is the default.</source>
+        <translation>FM-Preemphase: Höhenanhebung beim Senden, ab Werk single (einfach).</translation>
     </message>
 </context>
 <context>
