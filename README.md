@@ -38,7 +38,7 @@ qdmr for them.
 
 ## Features
 
-As of 1.0.0-beta.4. Entries marked 🔧 are checked with a local build, automatic tests or a
+As of 1.0.0-beta.5. Entries marked 🔧 are checked with a local build, automatic tests or a
 simulated radio, but have no recorded test with a real radio yet. The others were used on one RT3S
 with qRTX on Linux. On Windows, finding the radio and setting up the driver are not confirmed yet.
 
@@ -88,6 +88,12 @@ with qRTX on Linux. On Windows, finding the radio and setting up the driver are 
 - Tells you at the start when a newer qRTX or firmware is available. 🔧
 - Creates shortcuts at the first start, updates itself, shows a live log and writes a test report
   for bug reports. 🔧
+
+### New in 1.0.0-beta.5
+
+- Microphone gains relative to the default, as on the radio, only values the radio can use, and a
+  button to set the microphone to its defaults.
+- On Wayland (for example GNOME) the windows of the AppImage have a title bar again.
 
 ### Fixed in 1.0.0-beta.4
 
@@ -142,7 +148,7 @@ qRTX and the firmware are separate projects that belong together. Their ready-to
 published in one shared releases repository,
 [UnImAtrIXzEr0/openrtx-releases](https://github.com/UnImAtrIXzEr0/openrtx-releases/releases):
 the current beta is
-[1.0.0-beta.4](https://github.com/UnImAtrIXzEr0/openrtx-releases/releases/tag/v1.0.0-beta.4), with
+[1.0.0-beta.5](https://github.com/UnImAtrIXzEr0/openrtx-releases/releases/tag/v1.0.0-beta.5), with
 qRTX and the firmware in one release. Automatic builds of `main` are published as pre-releases
 named `qrtx-test-<date>-<commit>` and are not tested on a radio.
 
@@ -191,7 +197,7 @@ test build to the beta, or if your qRTX does not have this menu entry, use the s
 
 1. Close qRTX.
 2. Download `qRTX-windows-x64.zip` from the
-   [beta release](https://github.com/UnImAtrIXzEr0/openrtx-releases/releases/tag/v1.0.0-beta.4).
+   [beta release](https://github.com/UnImAtrIXzEr0/openrtx-releases/releases/tag/v1.0.0-beta.5).
 3. Right-click the file, choose *Extract All...* and extract it into a **new** folder. Do not start
    qRTX from inside the zip file.
 4. Open the `qRTX` folder in it and start `qrtx.exe`.
@@ -206,7 +212,7 @@ test build to the beta, or if your qRTX does not have this menu entry, use the s
 
    ```sh
    cd "$(mktemp -d)"
-   URL=https://github.com/UnImAtrIXzEr0/openrtx-releases/releases/download/v1.0.0-beta.4
+   URL=https://github.com/UnImAtrIXzEr0/openrtx-releases/releases/download/v1.0.0-beta.5
    curl -fLO "$URL/qRTX-x86_64.AppImage" && curl -fLO "$URL/SHA256SUMS" &&
    sha256sum --ignore-missing -c SHA256SUMS &&
    chmod +x qRTX-x86_64.AppImage && ./qRTX-x86_64.AppImage
@@ -337,7 +343,7 @@ nimm dafür qdmr.
 
 ## Funktionen
 
-Stand 1.0.0-beta.4. Einträge mit 🔧 sind mit einem lokalen Build, automatischen Tests oder einem
+Stand 1.0.0-beta.5. Einträge mit 🔧 sind mit einem lokalen Build, automatischen Tests oder einem
 simulierten Funkgerät geprüft, haben aber noch keinen dokumentierten Test mit einem echten Gerät. Die
 übrigen wurden an einem RT3S mit qRTX unter Linux benutzt. Unter Windows sind das Finden des
 Funkgeräts und die Einrichtung des Treibers noch nicht bestätigt.
@@ -393,6 +399,12 @@ Funkgeräts und die Einrichtung des Treibers noch nicht bestätigt.
 - Legt beim ersten Start Verknüpfungen an, aktualisiert sich selbst, zeigt ein mitlaufendes Protokoll
   und schreibt einen Testbericht für Fehlermeldungen. 🔧
 
+### Neu in 1.0.0-beta.5
+
+- Mikrofonverstärkungen relativ zum Standardwert wie am Funkgerät, nur Werte, die das Funkgerät
+  nutzen kann, und ein Knopf, der das Mikrofon auf die Standardwerte setzt.
+- Unter Wayland (zum Beispiel GNOME) haben die Fenster des AppImage wieder eine Titelleiste.
+
 ### Behoben in 1.0.0-beta.4
 
 - Nach einer Übertragung konnte ein anderes Programm, zum Beispiel ein zweites qRTX-Fenster, den Port
@@ -418,7 +430,7 @@ qRTX und die Firmware sind getrennte Projekte, die zusammengehören. Die fertige
 stehen in einem gemeinsamen Release-Repository,
 [UnImAtrIXzEr0/openrtx-releases](https://github.com/UnImAtrIXzEr0/openrtx-releases/releases): Die
 aktuelle Beta ist
-[1.0.0-beta.4](https://github.com/UnImAtrIXzEr0/openrtx-releases/releases/tag/v1.0.0-beta.4), mit qRTX
+[1.0.0-beta.5](https://github.com/UnImAtrIXzEr0/openrtx-releases/releases/tag/v1.0.0-beta.5), mit qRTX
 und Firmware in einem Release. Automatische Builds von `main` erscheinen als Vorabversionen mit dem
 Namen `qrtx-test-<Datum>-<Commit>` und sind nicht am Funkgerät getestet.
 
@@ -470,7 +482,7 @@ folgenden Schritte.
 
 1. Schließe qRTX.
 2. Lade `qRTX-windows-x64.zip` aus dem
-   [Beta-Release](https://github.com/UnImAtrIXzEr0/openrtx-releases/releases/tag/v1.0.0-beta.4)
+   [Beta-Release](https://github.com/UnImAtrIXzEr0/openrtx-releases/releases/tag/v1.0.0-beta.5)
    herunter.
 3. Klicke mit der rechten Maustaste auf die Datei, wähle *Alle extrahieren...* und entpacke sie in
    einen **neuen** Ordner. Starte qRTX nicht direkt aus der ZIP-Datei.
@@ -487,7 +499,7 @@ folgenden Schritte.
 
    ```sh
    cd "$(mktemp -d)"
-   URL=https://github.com/UnImAtrIXzEr0/openrtx-releases/releases/download/v1.0.0-beta.4
+   URL=https://github.com/UnImAtrIXzEr0/openrtx-releases/releases/download/v1.0.0-beta.5
    curl -fLO "$URL/qRTX-x86_64.AppImage" && curl -fLO "$URL/SHA256SUMS" &&
    sha256sum --ignore-missing -c SHA256SUMS &&
    chmod +x qRTX-x86_64.AppImage && ./qRTX-x86_64.AppImage
