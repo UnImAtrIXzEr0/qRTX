@@ -155,6 +155,7 @@ add_test(NAME DM32UV    COMMAND dm32uv_test)
 set(APP_DIR ${PROJECT_SOURCE_DIR}/src)
 qt_add_executable(dialog_test dialog_test.cc dialog_test.hh
   ${APP_DIR}/devicesettingsview.cc ${APP_DIR}/devicesettingsview.hh
+  ${APP_DIR}/m17chatview.cc ${APP_DIR}/m17chatview.hh
   ${APP_DIR}/confirmdialog.cc ${APP_DIR}/batterygate.cc ${APP_DIR}/jobrunner.cc
   ${APP_DIR}/radiotransferdialog.cc ${APP_DIR}/radiotransferdialog.hh
   ${APP_DIR}/firmwaredownload.cc ${APP_DIR}/firmwaredownload.hh

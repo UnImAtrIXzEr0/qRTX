@@ -8,6 +8,8 @@
 #include "firmwaredownload.hh"
 #include "firmwarelibrary.hh"
 #include "flageditdialog.hh"
+#include "m17chatview.hh"
+#include "openrtx_chat.hh"
 #include "frequencytrimdialog.hh"
 #include "radiotransferdialog.hh"
 #include "openrtx_uv390.hh"
@@ -32,6 +34,8 @@
 #include <QListWidget>
 #include <QLocale>
 #include <QMetaEnum>
+#include <QMessageBox>
+#include <QMutex>
 #include <QPointer>
 #include <QProgressDialog>
 #include <QPushButton>
@@ -490,6 +494,11 @@ public:
   QByteArray settings;
   /** Answer to ORTX-DEFAULTS, set before start(). Empty: firmware without it, no answer. */
   QByteArray defaults;
+  /** M17 messages by their number, all received ones. Only with the lock. */
+  QMap<quint32, QByteArray> sms;
+  QMutex smsLock;
+  /** The firmware deletes messages, set before start(). */
+  bool smsDelete = false;
   /** Arguments of ORTX-SET, read after stopping the radio. */
   QList<QByteArray> written;
 
@@ -516,7 +525,10 @@ protected:
         line = line.trimmed();
         if ("ORTX?" == line)
           put(QByteArray("OpenRTX MD-UV3x0 test ORTXSEG1 WL RTXC FULL")
-              + (defaults.isEmpty() ? "" : " DEF") + "\r\n");
+              + (defaults.isEmpty() ? "" : " DEF") + " SMS" + (smsDelete ? " SMSDEL" : "")
+              + "\r\n");
+        else if (line.startsWith("ORTX-SMS "))
+          put(smsAnswer(line.mid(9)) + "\r\n");
         else if (("ORTX-DEFAULTS" == line) && (! defaults.isEmpty()))
           put(defaults + "END\r\n");
         else if ("ORTX-GET" == line)
@@ -533,6 +545,33 @@ protected:
       } else if (0 <= c)
         line.append(char(c));
     }
+  }
+  QByteArray smsAnswer(const QByteArray &cmd) {
+    QMutexLocker lock(&smsLock);
+    const QList<QByteArray> t = cmd.split(' ');
+    if ("list" == t.first()) {
+      QByteArray reply = "OK list " + QByteArray::number(sms.size()) + " 0";
+      for (auto it=sms.end(); it!=sms.begin(); )
+        reply += " " + QByteArray::number((--it).key());
+      return reply;
+    }
+    if ("state" == t.first())
+      return "OK state idle";
+    const quint32 seq = (t.size() > 1) ? t.at(1).toUInt() : 0;
+    if (("delete" == t.first()) && (! smsDelete))
+      return "ERR SYNTAX";
+    if (! sms.contains(seq))
+      return "ERR NOTFOUND";
+    if ("info" == t.first())
+      return "OK info " + t.at(1) + " rx received read DL1ABC DB2OE - - "
+          + QByteArray::number(sms[seq].size()) + " 0";
+    if ("read" == t.first())
+      return "OK read " + t.at(1) + " " + t.at(2) + " " + sms[seq].mid(t.at(2).toInt()).toHex();
+    if ("delete" == t.first()) {
+      sms.remove(seq);
+      return "OK delete " + t.at(1);
+    }
+    return "ERR SYNTAX";
   }
   void send() {
     while ((! stop) && ('C' != get())) { }
@@ -923,6 +962,92 @@ DialogTest::testFirmwareSelection() {
   QCOMPARE(selected(), QString("first"));
   library->remove(library->entries().size() - 1);
   QCOMPARE(selected(), QString());
+}
+
+void
+DialogTest::testDeleteMessages() {
+#if defined(Q_OS_LINUX)
+  QFile::remove(M17ChatView::historyFile());
+  FakeRadio fake;
+  QVERIFY(! fake.port.isEmpty());
+  fake.smsDelete = true;
+  fake.sms = {{3, "one"}, {4, "two"}, {5, "three"}, {6, "four"}};
+  fake.start();
+  auto left = [&fake]() { QMutexLocker lock(&fake.smsLock); return fake.sms.keys(); };
+
+  // The number may mean another message by now: nothing is deleted then
+  {
+    OpenRTXSms::Info info;
+    info.sequence = 4; info.sender = "DL1ABC"; info.recipient = "DB2OE"; info.length = 3;
+    info.text = "six";
+    OpenRTXChatLink::Removed res = OpenRTXChatLink::remove(fake.port, {info});
+    QVERIFY(res.gone.isEmpty());
+    QVERIFY(! res.error.isEmpty());
+    QCOMPARE(left().size(), 4);
+    info.text = "two";
+    res = OpenRTXChatLink::remove(fake.port, {info});
+    QCOMPARE(res.gone, QList<quint32>({4}));
+    QVERIFY(res.error.isEmpty());
+    res = OpenRTXChatLink::remove(fake.port, {info});   // gone already
+    QCOMPARE(res.gone, QList<quint32>({4}));
+    QCOMPARE(left(), QList<quint32>({3, 5, 6}));
+  }
+
+  M17ChatView view(nullptr);
+  auto messages = view.findChild<QListWidget *>("messages");
+  auto conversations = view.findChild<QListWidget *>("conversations");
+  QVERIFY(messages && conversations);
+  auto choose = [&view](const QString &action, How how, bool radio, bool *enabled=nullptr) {
+    QTimer::singleShot(50, qApp, [=]() {
+      auto box = qobject_cast<QMessageBox *>(QApplication::activeModalWidget());
+      QVERIFY(box);
+      auto also = box->findChild<QCheckBox *>("alsoOnRadio");
+      QVERIFY(also);
+      if (enabled)
+        *enabled = also->isEnabled();
+      if (also->isEnabled())
+        also->setChecked(radio);
+      leave(box, how);
+    });
+    for (QAction *a: view.findChildren<QAction *>())
+      if (action == a->text())
+        return a->trigger();
+    QFAIL("No such action");
+  };
+  const QString ident = "OpenRTX MD-UV3x0 test ORTXSEG1 SMS";
+  view.setRadio(fake.port, ident + " SMSDEL");
+  QTRY_COMPARE_WITH_TIMEOUT(messages->count(), 4, 10000);   // the day and three messages
+
+  choose("All Messages...", How::Cancel, true);
+  choose("All Messages...", How::Close, true);
+  choose("All Messages...", How::Escape, true);
+  QTest::qWait(300);
+  QCOMPARE(messages->count(), 4);
+  QCOMPARE(left().size(), 3);
+
+  // Here only: the radio keeps them, and they do not come back
+  choose("This Conversation...", How::Accept, false);
+  QTRY_COMPARE_WITH_TIMEOUT(messages->count(), 0, 5000);
+  QCOMPARE(left().size(), 3);
+
+  // All, also those deleted here before; one the list did not have yet stays
+  bool enabled = false;
+  { QMutexLocker lock(&fake.smsLock); fake.sms.insert(9, "late"); }
+  choose("All Messages...", How::Accept, true, &enabled);
+  QVERIFY(enabled);
+  QTRY_COMPARE_WITH_TIMEOUT(left(), QList<quint32>({9}), 10000);
+  QTRY_COMPARE_WITH_TIMEOUT(conversations->item(0)->text(), QString("DL1ABC"), 20000);
+
+  // Older firmware: here only
+  view.setRadio(fake.port, ident);
+  choose("All Messages...", How::Accept, true, &enabled);
+  QVERIFY(! enabled);
+  QTest::qWait(300);
+  QCOMPARE(left(), QList<quint32>({9}));
+  QVERIFY(conversations->item(0)->text() != "DL1ABC");
+#else
+  QSKIP("Needs a pseudo terminal.");
+#endif
 }
 
 int

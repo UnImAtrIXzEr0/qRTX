@@ -4896,14 +4896,6 @@ Fortfahren?</translation>
         <translation>über %1</translation>
     </message>
     <message>
-        <source>Delete Conversation...</source>
-        <translation>Unterhaltung löschen...</translation>
-    </message>
-    <message>
-        <source>Delete the messages of this conversation on this computer. The radio keeps those it still has.</source>
-        <translation>Löscht die Nachrichten dieser Unterhaltung auf diesem Computer. Das Funkgerät behält die, die es noch hat.</translation>
-    </message>
-    <message>
         <source>Send</source>
         <translation>Senden</translation>
     </message>
@@ -5008,12 +5000,80 @@ Fortfahren?</translation>
         <translation>Unterhaltung löschen</translation>
     </message>
     <message>
-        <source>Delete all messages of the conversation &quot;%1&quot; on this computer? This cannot be undone.
-
-Messages the radio still has stay on the radio.</source>
-        <translation>Alle Nachrichten der Unterhaltung „%1“ auf diesem Computer löschen? Das lässt sich nicht rückgängig machen.
-
-Nachrichten, die das Funkgerät noch hat, bleiben im Funkgerät.</translation>
+        <source>Delete</source>
+        <translation>Löschen</translation>
+    </message>
+    <message>
+        <source>Delete this conversation or all messages, on this computer and on the radio. For a single message, right-click it.</source>
+        <translation>Diese Unterhaltung oder alle Nachrichten löschen, auf diesem Computer und auf dem Funkgerät. Eine einzelne Nachricht: mit der rechten Maustaste anklicken.</translation>
+    </message>
+    <message>
+        <source>This Conversation...</source>
+        <translation>Diese Unterhaltung...</translation>
+    </message>
+    <message>
+        <source>All Messages...</source>
+        <translation>Alle Nachrichten...</translation>
+    </message>
+    <message>
+        <source>Delete Message...</source>
+        <translation>Nachricht löschen...</translation>
+    </message>
+    <message>
+        <source>Delete Message</source>
+        <translation>Nachricht löschen</translation>
+    </message>
+    <message>
+        <source>Delete the message &quot;%1&quot;?</source>
+        <translation>Die Nachricht „%1“ löschen?</translation>
+    </message>
+    <message>
+        <source>Delete all messages of the conversation &quot;%1&quot;?</source>
+        <translation>Alle Nachrichten der Unterhaltung „%1“ löschen?</translation>
+    </message>
+    <message>
+        <source>Delete All Messages</source>
+        <translation>Alle Nachrichten löschen</translation>
+    </message>
+    <message>
+        <source>Delete all messages of all conversations?</source>
+        <translation>Alle Nachrichten aller Unterhaltungen löschen?</translation>
+    </message>
+    <message>
+        <source>This cannot be undone.</source>
+        <translation>Das lässt sich nicht rückgängig machen.</translation>
+    </message>
+    <message>
+        <source>Also delete on the radio (%1 there)</source>
+        <translation>Auch auf dem Funkgerät löschen (dort: %1)</translation>
+    </message>
+    <message>
+        <source>No radio is connected.</source>
+        <translation>Es ist kein Funkgerät verbunden.</translation>
+    </message>
+    <message>
+        <source>The firmware of the radio cannot delete messages from qRTX yet. Update it first.</source>
+        <translation>Die Firmware des Funkgeräts kann Nachrichten noch nicht aus qRTX löschen. Bitte zuerst aktualisieren.</translation>
+    </message>
+    <message>
+        <source>The radio is not in M17 mode.</source>
+        <translation>Das Funkgerät ist nicht im M17-Modus.</translation>
+    </message>
+    <message>
+        <source>The messages of the radio have not been read yet. Try again in a moment.</source>
+        <translation>Die Nachrichten des Funkgeräts sind noch nicht gelesen. Bitte gleich noch einmal versuchen.</translation>
+    </message>
+    <message>
+        <source>The radio keeps its messages, they do not come back here.</source>
+        <translation>Auf dem Funkgerät bleiben die Nachrichten, hier tauchen sie nicht wieder auf.</translation>
+    </message>
+    <message>
+        <source>Messages Not Deleted</source>
+        <translation>Nachrichten nicht gelöscht</translation>
+    </message>
+    <message>
+        <source>Messages kept, because the radio did not delete them: %1</source>
+        <translation>Behaltene Nachrichten, weil das Funkgerät sie nicht gelöscht hat: %1</translation>
     </message>
 </context>
 <context>
@@ -5759,6 +5819,10 @@ Nachrichten, die das Funkgerät noch hat, bleiben im Funkgerät.</translation>
     <message>
         <source>Reading message %1 failed: %2</source>
         <translation>Lesen der Nachricht %1 fehlgeschlagen: %2</translation>
+    </message>
+    <message>
+        <source>The list on the radio has changed. Try again in a moment.</source>
+        <translation>Die Liste auf dem Funkgerät hat sich geändert. Bitte gleich noch einmal versuchen.</translation>
     </message>
 </context>
 <context>

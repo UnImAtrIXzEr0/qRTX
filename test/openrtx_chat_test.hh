@@ -16,6 +16,7 @@ private slots:
   void testSendAgain();
   void testUnread();
   void testRemove();
+  void testRemoveSingle();
   void testJson();
   void testNeedsUpdate();
 };

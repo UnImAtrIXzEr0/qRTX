@@ -190,6 +190,10 @@ public:
   bool readSmsInfo(quint32 seq, OpenRTXSms::Info &info, const ErrorStack &err=ErrorStack());
   /** Reads the text of @c info ("ORTX-SMS read" in parts) into @c info.text. */
   bool readSmsText(OpenRTXSms::Info &info, const ErrorStack &err=ErrorStack());
+  /** Deletes message @c seq from the list of the radio ("ORTX-SMS delete", capability "SMSDEL").
+   * One that is gone already counts as deleted. The numbers start anew when the radio loads its
+   * list, check with @c readSmsInfo() that it is still the message meant. */
+  bool deleteSms(quint32 seq, const ErrorStack &err=ErrorStack());
 
   /** Asks the radio to switch to the TYT bootloader (firmware update mode, capability "BOOT",
    * command "ORTX-BOOTLOADER"). The radio asks the user on its display first; this waits up to

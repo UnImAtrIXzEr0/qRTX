@@ -395,6 +395,20 @@ OpenRTXXModemInterface::readSmsText(OpenRTXSms::Info &info, const ErrorStack &er
 }
 
 bool
+OpenRTXXModemInterface::deleteSms(quint32 seq, const ErrorStack &err) {
+  if (! verifyRadio(err))
+    return false;
+  if (! hasCapability("SMSDEL")) {
+    errMsg(err) << "The firmware of the radio cannot delete messages from qRTX.";
+    return false;
+  }
+  QByteArray reply;
+  if (smsQuery(QString("delete %1").arg(seq), reply, err))
+    return true;
+  return reply.startsWith("ERR NOTFOUND");
+}
+
+bool
 OpenRTXXModemInterface::requestBootloader(const std::function<bool()> &cancelled,
                                           const ErrorStack &err) {
   if (! verifyRadio(err))

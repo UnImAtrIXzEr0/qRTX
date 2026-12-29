@@ -146,7 +146,10 @@ OpenRTXChatTest::testRemove() {
   auto a = info(1, false, "DL0XYZ", "DB2OE", "a"), b = info(2, false, "DL0XYZ", "DB2OE", "b");
   chat.merge({a, b}, Now);
   chat.merge({b}, Now);
-  QVERIFY(chat.remove("DL0XYZ"));
+  QCOMPARE(chat.removable("DL0XYZ").size(), 2);
+  QVERIFY(chat.remove(chat.removable("DL0XYZ")));
+  QVERIFY(! chat.remove(chat.removable("DL0XYZ")));
+  QCOMPARE(chat.removable().size(), 1);  // b, to delete it on the radio later
   QVERIFY(chat.conversations().isEmpty());
   // The radio still has b: it does not come back, a new message does show
   chat.merge({b}, Now);
@@ -155,6 +158,32 @@ OpenRTXChatTest::testRemove() {
   QVERIFY(copy.fromJson(chat.toJson()));
   copy.merge({b, info(3, false, "DL0XYZ", "DB2OE", "c")}, Now);
   QCOMPARE(texts(copy, "DL0XYZ"), QStringList({"c"}));
+}
+
+void
+OpenRTXChatTest::testRemoveSingle() {
+  OpenRTXChat chat;
+  chat.merge({ info(7, false, "DL0XYZ", "DB2OE", "a"), info(8, false, "DL0XYZ", "DB2OE", "b"),
+               info(9, false, "DL1ABC", "ALL", "c") }, Now);
+  const OpenRTXChat::Message a = chat.messages("DL0XYZ").first();
+  QCOMPARE(a.sequence, quint32(7));
+  QVERIFY(chat.remove({a.id}));
+  QCOMPARE(texts(chat, "DL0XYZ"), QStringList({"b"}));
+  QCOMPARE(texts(chat, "ALL"), QStringList({"c"}));
+  // Renumbered by the radio, a deleted there
+  chat.merge({ info(1, false, "DL0XYZ", "DB2OE", "b"), info(2, false, "DL1ABC", "ALL", "c") }, Now);
+  QCOMPARE(chat.messages("DL0XYZ").first().sequence, quint32(1));
+  QVERIFY(nullptr == chat.message(a.id));
+  // Gone from the radio, kept here
+  chat.merge({}, Now);
+  QCOMPARE(chat.messages("DL0XYZ").first().sequence, quint32(0));
+  // One being sent cannot be deleted
+  const quint32 id = chat.addOutgoing("DL0XYZ", "d", Now);
+  QVERIFY(! chat.removable().contains(id));
+  chat.setStatus(id, "failed");
+  QVERIFY(chat.removable("DL0XYZ").contains(id));
+  QVERIFY(chat.remove(chat.removable()));
+  QVERIFY(chat.conversations().isEmpty());
 }
 
 void

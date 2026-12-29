@@ -10,7 +10,7 @@
 #include <algorithm>
 
 static QString tr(const char *text) {
-  return QCoreApplication::translate("OpenRTXChat", text);
+  return QCoreApplication::translate("OpenRTXChatLink", text);
 }
 
 /* ********************************************************************************************* *
@@ -94,6 +94,7 @@ OpenRTXChat::merge(const QList<OpenRTXSms::Info> &radio, const QDateTime &now) {
     }
 
     claimed.insert(found->id);
+    found->sequence = info.sequence;
     // Read on the radio counts here too, but not the other way round.
     const bool seen = found->seen || info.outgoing || (! info.unread);
     if ((found->status != info.status) || (found->seen != seen) || (! found->onRadio)) {
@@ -118,6 +119,7 @@ OpenRTXChat::merge(const QList<OpenRTXSms::Info> &radio, const QDateTime &now) {
       continue;
     }
     m.onRadio = false;
+    m.sequence = 0;
     // It left the list before the radio reported how sending ended.
     if (m.pending())
       m.status = "unknown";
@@ -224,12 +226,23 @@ OpenRTXChat::markSeen(const QString &key) {
   return changed;
 }
 
+QList<quint32>
+OpenRTXChat::removable(const QString &key) const {
+  QList<quint32> ids;
+  for (const Message &m: _messages) {
+    if ((! m.pending()) && (key.isEmpty() || (keyOf(m) == key)))
+      ids.append(m.id);
+  }
+  return ids;
+}
+
 bool
-OpenRTXChat::remove(const QString &key) {
+OpenRTXChat::remove(const QList<quint32> &ids) {
+  const QSet<quint32> wanted(ids.begin(), ids.end());
   bool changed = false;
   for (int i=0; i<_messages.size();) {
     Message &m = _messages[i];
-    if (m.hidden || (keyOf(m) != key)) {
+    if (m.hidden || (! wanted.contains(m.id))) {
       i++;
       continue;
     }
@@ -426,6 +439,45 @@ OpenRTXChatLink::poll(const QString &port, const Cache &cache, bool withState) {
 
   res.cache = fresh;
   res.result = Result::Ok;
+  return res;
+}
+
+OpenRTXChatLink::Removed
+OpenRTXChatLink::remove(const QString &port, const QList<OpenRTXSms::Info> &messages) {
+  Removed res;
+  OpenRTXXModemInterface::BackgroundAccess access;
+  ErrorStack err;
+  OpenRTXXModemInterface dev(port, err);
+  if (! dev.isOpen()) {
+    res.error = err.format();
+    return res;
+  }
+  for (const OpenRTXSms::Info &message: messages) {
+    OpenRTXSms::Info now;
+    ErrorStack merr;
+    if (! dev.readSmsInfo(message.sequence, now, merr)) {
+      if (merr.format().contains(OpenRTXSms::errorText("ERR NOTFOUND"))) {
+        res.gone.append(message.sequence);
+        continue;
+      }
+      res.error = merr.format();
+      return res;
+    }
+    if ((now.length > 0) && (! dev.readSmsText(now, merr))) {
+      res.error = merr.format();
+      return res;
+    }
+    if ((! sameMessage(now, message)) || (now.text != message.text)) {
+      res.error = tr("The list on the radio has changed. Try again in a moment.");
+      return res;
+    }
+    if (dev.deleteSms(message.sequence, merr))
+      res.gone.append(message.sequence);
+    else
+      res.error = merr.format();   // It may be the only one, being sent just now
+  }
+  logInfo() << "Deleted " << res.gone.size() << " of " << messages.size()
+            << " messages on the radio.";
   return res;
 }
 
