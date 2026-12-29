@@ -43,7 +43,7 @@ public:
   QString changeText(const QString &key, const QString &from, const QString &to) const;
   /** Keys of the settings the page shows. */
   static const QStringList &shownKeys();
-  /** Keys of Settings > Audio (and Radio > Tail Elim.), shown only if the firmware reports them. */
+  /** Keys of Settings > Audio (and FM > Tail Elim.), shown only if the firmware reports them. */
   static const QStringList &audioKeys();
   /** Keys of the expert rows (M17 Modem, M17 TX Equalizer, RX Trim): they appear only after
    * Ctrl+Shift+M on this page (again to hide them) and only if the firmware reports them.
@@ -99,7 +99,7 @@ protected:
   QMap<QString, QFormLayout *> _audioForm;
   /** Keys of _audio the radio (or the last session) reported. */
   QStringList _audioPresent;
-  class Card *_micCard, *_spkCard, *_gpsCard;
+  class Card *_micCard, *_spkCard, *_gpsCard, *_fmCard;
   QFormLayout *_m17Form, *_radioForm;
   /** Filter M17 in the Microphone card; mirrors _micFilter, which newer firmware moved there. */
   QCheckBox *_micFilterAudio;

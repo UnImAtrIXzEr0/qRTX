@@ -142,7 +142,7 @@ DeviceSettingsView::DeviceSettingsView(QWidget *parent)
   scroll->setWidget(inner);
   outer->addWidget(scroll);
 
-  // The cards follow Settings on the radio (Display, Radio, M17, GPS, Time & Date, Accessibility)
+  // The cards follow Settings on the radio (Display, Radio, M17, FM, GPS, Time & Date, Sound & Keys)
   // and use its labels and values, so every field can be found on the radio under the same name.
   // The hint text explains what a field does.
   auto hint = [](QWidget *w, const QString &text) { w->setToolTip(text); return w; };
@@ -250,8 +250,8 @@ DeviceSettingsView::DeviceSettingsView(QWidget *parent)
   }
   time->form()->addRow(tr("UTC Timezone"), _timeZoneBox);
 
-  // Accessibility
-  auto access = new Card(tr("Accessibility"));
+  // Sound & Keys, Accessibility on firmware up to 1.0.0-beta.5
+  auto access = new Card(tr("Sound & Keys"));
   _voice = combo({{tr("OFF"), 0}, {tr("Beep"), 1}, {"1", 2}, {"2", 3}, {"3", 4}});
   _phonetic = onOff(new QCheckBox());
   _macroLatch = onOff(new QCheckBox());
@@ -303,7 +303,8 @@ DeviceSettingsView::DeviceSettingsView(QWidget *parent)
            tr("Treble of the M17 transmission."));
   addAudio(_micCard, "fm_preemph", tr("Pre-emph"),
            combo({{tr("double"), 0}, {tr("single"), 1}, {tr("OFF"), 2}}),
-           tr("FM pre-emphasis: double (both chips, as before), single or OFF."));
+           tr("FM pre-emphasis: treble boost when transmitting, single is the default. double "
+              "(DM-1701 only) uses both chips."));
   addAudio(_micCard, "fm_compressor", tr("Compressor"), onOff(new QCheckBox()),
            tr("2:1 compressor for FM transmissions."));
   addAudio(_micCard, "fm_comp_point", tr("Comp Point"), combo(compPoint),
@@ -325,16 +326,18 @@ DeviceSettingsView::DeviceSettingsView(QWidget *parent)
            tr("Treble of received M17 audio."));
   addAudio(_spkCard, "fm_deemph", tr("De-emph"), onOff(new QCheckBox()),
            tr("FM de-emphasis of received audio."));
-  // Settings > Radio > Tail Elim. (MD-UV3x0 only): CTCSS phase shift at the end of a transmission.
+  // Settings > FM > Tail Elim. (Settings > Radio on firmware up to 1.0.0-beta.5): CTCSS phase shift
+  // at the end of a transmission.
+  _fmCard = new Card(tr("FM"));
   auto tail = combo({{tr("OFF"), 0}, {QString::fromUtf8("120\u00b0"), 1},
                      {QString::fromUtf8("180\u00b0"), 2}, {QString::fromUtf8("240\u00b0"), 3}});
-  _radioForm->addRow(tr("Tail Elim."), hint(tail,
+  _fmCard->form()->addRow(tr("Tail Elim."), hint(tail,
                      tr("CTCSS tail elimination: phase shift of the tone at the end of a "
                         "transmission, so repeaters and radios close the squelch without a "
                         "noise burst. OFF: no phase shift.")));
-  _radioForm->setRowVisible(tail, false);
+  _fmCard->form()->setRowVisible(tail, false);
   _audio["ctcss_tail"] = tail;
-  _audioForm["ctcss_tail"] = _radioForm;
+  _audioForm["ctcss_tail"] = _fmCard->form();
   // M17 TX carrier correction (USB only, no menu on the radio): two-point modulation offset of the
   // M17 carrier against FM, 10 Hz per step. Set with the test bench (M17 centre vs. FM carrier).
   QList<QPair<QString, int>> dcItems;
@@ -417,6 +420,7 @@ DeviceSettingsView::DeviceSettingsView(QWidget *parent)
   connect(showHidden, &QShortcut::activated, this, &DeviceSettingsView::toggleHiddenRows);
   _micCard->setVisible(false);
   _spkCard->setVisible(false);
+  _fmCard->setVisible(false);
 
   grid->addWidget(display, 0, 0);
   grid->addWidget(radio, 0, 1);
@@ -424,11 +428,12 @@ DeviceSettingsView::DeviceSettingsView(QWidget *parent)
   grid->addWidget(gps, 1, 1);
   grid->addWidget(time, 2, 1);
   grid->addWidget(access, 3, 0);
-  grid->addWidget(_micCard, 3, 1, 2, 1);
+  grid->addWidget(_micCard, 3, 1, 3, 1);
   grid->addWidget(_spkCard, 4, 0);
+  grid->addWidget(_fmCard, 5, 0);
   grid->setColumnStretch(0, 1);
   grid->setColumnStretch(1, 1);
-  grid->setRowStretch(5, 1);
+  grid->setRowStretch(6, 1);
 
   // Defaults of the firmware, then the last values.
   QMap<QString, QString> values = {
@@ -559,8 +564,12 @@ DeviceSettingsView::setValues(const QMap<QString, QString> &newValues) {
       else if (isMicGain(key))
         fillMicGain(qobject_cast<QComboBox *>(w), key, _defaults.value(key),
                     _defaults.value(key + "_min"), values.value(key));
-      else if (auto box = qobject_cast<QComboBox *>(w))
-        setComboValue(box, values.value(key));
+      else if (auto box = qobject_cast<QComboBox *>(w)) {
+        // "double" of an older profile or firmware, on a radio that does not offer it
+        const bool noDouble = ("fm_preemph" == key) && (0 > box->findData(0));
+        setComboValue(box, (noDouble && ("0" == values.value(key))) ? QString("1")
+                                                                    : values.value(key));
+      }
       else if (auto spin = qobject_cast<QSpinBox *>(w))
         spin->setValue(values.value(key).toInt());
     }
@@ -580,6 +589,7 @@ DeviceSettingsView::setValues(const QMap<QString, QString> &newValues) {
       spk = true;
   _micCard->setVisible(mic);
   _spkCard->setVisible(spk);
+  _fmCard->setVisible(_audioPresent.contains("ctcss_tail"));
 }
 
 QMap<QString, QString>
@@ -715,9 +725,10 @@ DeviceSettingsView::correctFrequency() {
 
 void
 DeviceSettingsView::setPlatform(const QString &platform) {
-  // The MD-380/390 has one pre-emphasis stage: no "double", its firmware refuses that value.
+  // The MD-380/390 has one pre-emphasis stage, the MD-UV3x0 uses only one: no "double". Its
+  // firmware takes it as single, the one of the MD-380/390 up to 1.0.0-beta.5 refuses it.
   auto preemph = qobject_cast<QComboBox *>(_audio.value("fm_preemph"));
-  const bool oneStage = ("MD-3x0" == platform);
+  const bool oneStage = ("MD-3x0" == platform) || ("MD-UV3x0" == platform);
   const int idx = preemph->findData(0);
   if (oneStage && (idx >= 0)) {
     if (preemph->currentIndex() == idx)

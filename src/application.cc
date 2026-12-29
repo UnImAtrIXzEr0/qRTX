@@ -667,7 +667,7 @@ Application::autoDetect(const ErrorStack &err) {
   Radio *radio = nullptr;
   if (! (OpenRTXXModemInterface::interfaceInfo() == _lastDevice)) {
     errMsg(err) << tr("The selected device (%1) is not supported. qRTX only works with an "
-                      "MD-UV380/390, RT3S, MD-380/390, RT3 or DM-1701 (both untested) running "
+                      "MD-UV380/390, RT3S, MD-380/390, RT3 (partly tested) or DM-1701 (untested) running "
                       "OpenRTX.").arg(_lastDevice.description());
     _lastDevice = USBDeviceDescriptor();
   } else {
@@ -1251,7 +1251,7 @@ Application::showAbout() {
   radioTab->setColumnCount(1);
   auto ortx = new QTreeWidgetItem(QStringList(tr("Running OpenRTX (DB2OE edition)")));
   for (QString name: {tr("TYT MD-UV380 (with or without GPS)"), tr("TYT MD-UV390 (with or without GPS)"),
-                      tr("Retevis RT3S (with or without GPS)"), tr("TYT MD-380, MD-390, Retevis RT3 (untested)"),
+                      tr("Retevis RT3S (with or without GPS)"), tr("TYT MD-380, MD-390, Retevis RT3 (partly tested)"),
                       tr("Baofeng DM-1701 (untested)")})
     ortx->addChild(new QTreeWidgetItem(QStringList(name)));
   radioTab->addTopLevelItem(ortx);

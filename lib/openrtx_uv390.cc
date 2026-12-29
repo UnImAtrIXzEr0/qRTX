@@ -46,7 +46,7 @@ OpenRTXUV390::setPlatform(const QString &platform) {
   if ("DM-1701" == platform)
     _name = "DM-1701 (OpenRTX, untested)";
   else if ("MD-3x0" == platform)
-    _name = "MD-380/390, RT3 (OpenRTX, untested)";
+    _name = "MD-380/390, RT3 (OpenRTX, partly tested)";
   else
     _name = "MD-UV3x0 / RT3S (OpenRTX)";
 }

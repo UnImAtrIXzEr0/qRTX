@@ -455,16 +455,16 @@ Jetzt entfernen? Sie sehen vorher, was entfernt wird, und bestätigen es noch ei
         <translation>Firmware-Dateien (*.bin *_wrap);;Alle Dateien (*)</translation>
     </message>
     <message>
-        <source>The selected device (%1) is not supported. qRTX only works with an MD-UV380/390, RT3S, MD-380/390, RT3 or DM-1701 (both untested) running OpenRTX.</source>
-        <translation>Das gewählte Gerät (%1) wird nicht unterstützt. qRTX arbeitet nur mit einem MD-UV380/390, RT3S, MD-380/390, RT3 oder DM-1701 (beide ungetestet) mit OpenRTX.</translation>
-    </message>
-    <message>
         <source>&lt;p&gt;&lt;b&gt;qRTX&lt;/b&gt; &amp;ndash; codeplug programming and backup for radios running OpenRTX&lt;br/&gt;%1&lt;/p&gt;&lt;p&gt;qRTX programs the TYT MD-UV380/MD-UV390 and the Retevis RT3S (MD-UV3x0 family) running the OpenRTX firmware, DB2OE edition. Support for the TYT MD-380/MD-390, the Retevis RT3 and the Baofeng DM-1701 is new and not tested with qRTX on a real radio yet.&lt;/p&gt;&lt;ul&gt;&lt;li&gt;Read and write the codeplug over USB: FM and M17 channels, memory banks and M17 reflectors, in the native OpenRTX format (RTXC).&lt;/li&gt;&lt;li&gt;Device settings such as callsign, display and M17 options.&lt;/li&gt;&lt;li&gt;Firmware update, firmware backup and full device backup (flash memory and calibration data).&lt;/li&gt;&lt;li&gt;Other radios or firmware are detected and never written.&lt;/li&gt;&lt;/ul&gt;&lt;p&gt;Before writing to a radio for the first time, create a full device backup (&lt;i&gt;Radio &amp;gt; Full Device Backup&lt;/i&gt;).&lt;/p&gt;&lt;p&gt;&lt;b&gt;DB2OE edition&lt;/b&gt; maintained by Dennis, DB2OE&lt;br/&gt;&lt;a href=&quot;https://github.com/UnImAtrIXzEr0/qRTX&quot;&gt;github.com/UnImAtrIXzEr0/qRTX&lt;/a&gt; &amp;middot; Firmware: &lt;a href=&quot;https://github.com/UnImAtrIXzEr0/OpenRTX&quot;&gt;github.com/UnImAtrIXzEr0/OpenRTX&lt;/a&gt;&lt;/p&gt;</source>
         <translation>&lt;p&gt;&lt;b&gt;qRTX&lt;/b&gt; &amp;ndash; Codeplug-Programmierung und Datensicherung für Funkgeräte mit OpenRTX&lt;br/&gt;%1&lt;/p&gt;&lt;p&gt;qRTX programmiert das TYT MD-UV380/MD-UV390 und das Retevis RT3S (MD-UV3x0-Familie) mit der Firmware OpenRTX, DB2OE-Edition. Die Unterstützung für das TYT MD-380/MD-390, das Retevis RT3 und das Baofeng DM-1701 ist neu und mit qRTX noch nicht an einem echten Gerät getestet.&lt;/p&gt;&lt;ul&gt;&lt;li&gt;Codeplug über USB lesen und schreiben: FM- und M17-Kanäle, Speicherbänke und M17-Reflektoren, im eigenen OpenRTX-Format (RTXC).&lt;/li&gt;&lt;li&gt;Geräteeinstellungen wie Rufzeichen, Display und M17-Optionen.&lt;/li&gt;&lt;li&gt;Firmware-Update, Firmware-Sicherung und Vollsicherung (Flash-Speicher und Kalibrierdaten).&lt;/li&gt;&lt;li&gt;Andere Funkgeräte oder Firmware werden erkannt und nie beschrieben.&lt;/li&gt;&lt;/ul&gt;&lt;p&gt;Legen Sie eine Vollsicherung an, bevor Sie zum ersten Mal in ein Funkgerät schreiben (&lt;i&gt;Funkgerät &amp;gt; Vollsicherung&lt;/i&gt;).&lt;/p&gt;&lt;p&gt;&lt;b&gt;DB2OE-Edition&lt;/b&gt; betreut von Dennis, DB2OE&lt;br/&gt;&lt;a href=&quot;https://github.com/UnImAtrIXzEr0/qRTX&quot;&gt;github.com/UnImAtrIXzEr0/qRTX&lt;/a&gt; &amp;middot; Firmware: &lt;a href=&quot;https://github.com/UnImAtrIXzEr0/OpenRTX&quot;&gt;github.com/UnImAtrIXzEr0/OpenRTX&lt;/a&gt;&lt;/p&gt;</translation>
     </message>
     <message>
-        <source>TYT MD-380, MD-390, Retevis RT3 (untested)</source>
-        <translation>TYT MD-380, MD-390, Retevis RT3 (ungetestet)</translation>
+        <source>The selected device (%1) is not supported. qRTX only works with an MD-UV380/390, RT3S, MD-380/390, RT3 (partly tested) or DM-1701 (untested) running OpenRTX.</source>
+        <translation>Das gewählte Gerät (%1) wird nicht unterstützt. qRTX arbeitet nur mit einem MD-UV380/390, RT3S, MD-380/390, RT3 (teilweise getestet) oder DM-1701 (ungetestet) mit OpenRTX.</translation>
+    </message>
+    <message>
+        <source>TYT MD-380, MD-390, Retevis RT3 (partly tested)</source>
+        <translation>TYT MD-380, MD-390, Retevis RT3 (teilweise getestet)</translation>
     </message>
 </context>
 <context>
@@ -2060,10 +2060,6 @@ Von Gerät zu Gerät hört nur diese Station den Ruf. Über einen Hotspot erreic
         <translation>UTC Timezone</translation>
     </message>
     <message>
-        <source>Accessibility</source>
-        <translation>Accessibility</translation>
-    </message>
-    <message>
         <source>Beep</source>
         <translation>Beep</translation>
     </message>
@@ -2150,10 +2146,6 @@ Von Gerät zu Gerät hört nur diese Station den Ruf. Über einen Hotspot erreic
     <message>
         <source>single</source>
         <translation>single</translation>
-    </message>
-    <message>
-        <source>FM pre-emphasis: double (both chips, as before), single or OFF.</source>
-        <translation>FM-Preemphase: double (beide Chips, wie bisher), single (einfach) oder OFF.</translation>
     </message>
     <message>
         <source>Compressor</source>
@@ -2531,6 +2523,18 @@ Alle anderen Einstellungen des Funkgeräts bleiben, wie sie sind.</translation>
     <message>
         <source>Microphone gain for M17. 0 dB is the default on newer firmware.</source>
         <translation>Mikrofonverstärkung für M17. 0 dB ist bei neuerer Firmware der Standard.</translation>
+    </message>
+    <message>
+        <source>Sound &amp; Keys</source>
+        <translation>Sound &amp; Keys</translation>
+    </message>
+    <message>
+        <source>FM pre-emphasis: treble boost when transmitting, single is the default. double (DM-1701 only) uses both chips.</source>
+        <translation>FM-Preemphase: Höhenanhebung beim Senden, ab Werk single (einfach). double (nur DM-1701) nutzt beide Chips.</translation>
+    </message>
+    <message>
+        <source>FM</source>
+        <translation>FM</translation>
     </message>
 </context>
 <context>
@@ -3466,10 +3470,6 @@ In der Bibliothek ist bereits eine Firmware, die nicht OpenRTX ist.</translation
         <translation>&apos;%1&apos; aus der Bibliothek entfernen? Die Datei wird gelöscht.</translation>
     </message>
     <message>
-        <source>Firmware for the MD-UV3x0 / RT3S, the MD-380/390 and the DM-1701 (both untested). Before an update, qRTX saves the firmware currently on the radio here (radio running OpenRTX with firmware backup support). The bootloader is never written. Calibration and codeplug are not touched by a firmware update.</source>
-        <translation>Firmware für das MD-UV3x0 / RT3S, das MD-380/390 und das DM-1701 (beide ungetestet). Vor einem Update speichert qRTX hier die Firmware, die gerade im Funkgerät ist (bei OpenRTX mit Unterstützung für die Firmware-Sicherung). Der Bootloader wird nie beschrieben. Kalibrierung und Codeplug bleiben bei einem Firmware-Update unberührt.</translation>
-    </message>
-    <message>
         <source>This is an OpenRTX firmware for another radio, or its file is made for another radio than the OpenRTX inside. Only firmware for the MD-UV380/390, RT3S, MD-380/390 and DM-1701 can be written.</source>
         <translation>Das ist eine OpenRTX-Firmware für ein anderes Funkgerät, oder die Datei ist für ein anderes Funkgerät erstellt als das enthaltene OpenRTX. Es kann nur Firmware für MD-UV380/390, RT3S, MD-380/390 und DM-1701 geschrieben werden.</translation>
     </message>
@@ -3496,6 +3496,10 @@ Fortfahren?</translation>
     <message>
         <source>The radio in bootloader mode reports &apos;%1&apos;. qRTX only writes firmware to an MD-UV380, MD-UV390, RT3S, MD-380, MD-390 or DM-1701. Nothing was written.</source>
         <translation>Das Funkgerät im Bootloader-Modus meldet sich als &apos;%1&apos;. qRTX schreibt Firmware nur in MD-UV380, MD-UV390, RT3S, MD-380, MD-390 oder DM-1701. Es wurde nichts geschrieben.</translation>
+    </message>
+    <message>
+        <source>Firmware for the MD-UV3x0 / RT3S, the MD-380/390 (partly tested) and the DM-1701 (untested). Before an update, qRTX saves the firmware currently on the radio here (radio running OpenRTX with firmware backup support). The bootloader is never written. Calibration and codeplug are not touched by a firmware update.</source>
+        <translation>Firmware für das MD-UV3x0 / RT3S, das MD-380/390 (teilweise getestet) und das DM-1701 (ungetestet). Vor einem Update speichert qRTX hier die Firmware, die gerade im Funkgerät ist (bei OpenRTX mit Unterstützung für die Firmware-Sicherung). Der Bootloader wird nie beschrieben. Kalibrierung und Codeplug bleiben bei einem Firmware-Update unberührt.</translation>
     </message>
 </context>
 <context>
@@ -3609,12 +3613,12 @@ Fortfahren?</translation>
         <translation>Die Prüfsumme von %1 stimmt nicht mit SHA256SUMS der Version %2 überein. Die Datei wurde nicht gespeichert.</translation>
     </message>
     <message>
-        <source>Downloads OpenRTX firmware for the MD-UV3x0 / RT3S, the MD-380/390 or the DM-1701 (both untested) from the releases repository on GitHub and adds it to the firmware library. Nothing is written to the radio here.</source>
-        <translation>Lädt OpenRTX-Firmware für das MD-UV3x0 / RT3S, das MD-380/390 oder das DM-1701 (beide ungetestet) aus dem Versionsarchiv auf GitHub und nimmt sie in die Firmware-Bibliothek auf. Hier wird nichts in das Funkgerät geschrieben.</translation>
+        <source>Downloads OpenRTX firmware for the MD-UV3x0 / RT3S, the MD-380/390 (partly tested) or the DM-1701 (untested) from the releases repository on GitHub and adds it to the firmware library. Nothing is written to the radio here.</source>
+        <translation>Lädt OpenRTX-Firmware für das MD-UV3x0 / RT3S, das MD-380/390 (teilweise getestet) oder das DM-1701 (ungetestet) aus dem Versionsarchiv auf GitHub und nimmt sie in die Firmware-Bibliothek auf. Hier wird nichts in das Funkgerät geschrieben.</translation>
     </message>
     <message>
-        <source>MD-380/390, RT3 (untested)</source>
-        <translation>MD-380/390, RT3 (ungetestet)</translation>
+        <source>MD-380/390, RT3 (partly tested)</source>
+        <translation>MD-380/390, RT3 (teilweise getestet)</translation>
     </message>
 </context>
 <context>
@@ -5918,16 +5922,16 @@ Nachrichten, die das Funkgerät noch hat, bleiben im Funkgerät.</translation>
         <translation>Die OpenRTX-Firmware im Funkgerät ist zu alt (&apos;%1&apos;): Sie schützt Kalibrierung und Einstellungen nicht vor dem Überschreiben. Aktualisieren Sie zuerst die Firmware; es wurde nichts geschrieben.</translation>
     </message>
     <message>
-        <source>MD-380/390, RT3 (untested)</source>
-        <translation>MD-380/390, RT3 (ungetestet)</translation>
+        <source>MD-380/390, RT3 (partly tested)</source>
+        <translation>MD-380/390, RT3 (teilweise getestet)</translation>
     </message>
     <message>
-        <source>The device does not identify itself. qRTX only works with an MD-UV380/390, RT3S, MD-380/390, RT3 or DM-1701 (both untested) running OpenRTX (DB2OE edition). Radios with the original firmware, older OpenRTX builds and other devices are not accessed.</source>
-        <translation>Das Gerät gibt sich nicht zu erkennen. qRTX arbeitet nur mit einem MD-UV380/390, RT3S, MD-380/390, RT3 oder DM-1701 (beide ungetestet) mit OpenRTX (DB2OE-Edition). Auf Funkgeräte mit Originalfirmware, ältere OpenRTX-Versionen und andere Geräte wird nicht zugegriffen.</translation>
+        <source>The device does not identify itself. qRTX only works with an MD-UV380/390, RT3S, MD-380/390, RT3 (partly tested) or DM-1701 (untested) running OpenRTX (DB2OE edition). Radios with the original firmware, older OpenRTX builds and other devices are not accessed.</source>
+        <translation>Das Gerät gibt sich nicht zu erkennen. qRTX arbeitet nur mit einem MD-UV380/390, RT3S, MD-380/390, RT3 (teilweise getestet) oder DM-1701 (ungetestet) mit OpenRTX (DB2OE-Edition). Auf Funkgeräte mit Originalfirmware, ältere OpenRTX-Versionen und andere Geräte wird nicht zugegriffen.</translation>
     </message>
     <message>
-        <source>Unsupported device &apos;%1&apos;. qRTX only works with an MD-UV380/390, RT3S, MD-380/390, RT3 or DM-1701 (both untested) running OpenRTX (DB2OE edition); nothing was read or written.</source>
-        <translation>Gerät &apos;%1&apos; nicht unterstützt. qRTX arbeitet nur mit einem MD-UV380/390, RT3S, MD-380/390, RT3 oder DM-1701 (beide ungetestet) mit OpenRTX (DB2OE-Edition); es wurde nichts gelesen oder geschrieben.</translation>
+        <source>Unsupported device &apos;%1&apos;. qRTX only works with an MD-UV380/390, RT3S, MD-380/390, RT3 (partly tested) or DM-1701 (untested) running OpenRTX (DB2OE edition); nothing was read or written.</source>
+        <translation>Gerät &apos;%1&apos; nicht unterstützt. qRTX arbeitet nur mit einem MD-UV380/390, RT3S, MD-380/390, RT3 (teilweise getestet) oder DM-1701 (ungetestet) mit OpenRTX (DB2OE-Edition); es wurde nichts gelesen oder geschrieben.</translation>
     </message>
 </context>
 <context>

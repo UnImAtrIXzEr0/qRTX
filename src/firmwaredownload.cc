@@ -46,8 +46,8 @@ FirmwareDownloadDialog::FirmwareDownloadDialog(const QString &platform, QWidget 
   QSettings settings;
   auto layout = new QVBoxLayout(this);
   auto intro = new QLabel(tr(
-      "Downloads OpenRTX firmware for the MD-UV3x0 / RT3S, the MD-380/390 or the DM-1701 "
-      "(both untested) from the releases repository on GitHub and adds it to the firmware library. Nothing is written to "
+      "Downloads OpenRTX firmware for the MD-UV3x0 / RT3S, the MD-380/390 (partly tested) or the DM-1701 "
+      "(untested) from the releases repository on GitHub and adds it to the firmware library. Nothing is written to "
       "the radio here."));
   intro->setWordWrap(true);
   layout->addWidget(intro);
@@ -70,7 +70,7 @@ FirmwareDownloadDialog::FirmwareDownloadDialog(const QString &platform, QWidget 
 
   _radio = new QComboBox();
   _radio->addItem(tr("MD-UV380/390, RT3S"), "MD-UV3x0");
-  _radio->addItem(tr("MD-380/390, RT3 (untested)"), "MD-3x0");
+  _radio->addItem(tr("MD-380/390, RT3 (partly tested)"), "MD-3x0");
   _radio->addItem(tr("DM-1701 (untested)"), "DM-1701");
   int radioIdx = _radio->findData(platform.isEmpty() ? settings.value(RadioKey, "MD-UV3x0").toString()
                                                      : platform);

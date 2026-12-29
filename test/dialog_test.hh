@@ -56,6 +56,10 @@ private slots:
   void testReadDefaults();
   /** Microphone card: gains relative to the defaults of the firmware, button to set them. */
   void testMicrophoneDefaults();
+  /** Pre-emphasis "double" is offered only for the radio that has it. */
+  void testPreEmphasis();
+  /** Firmware library: the selection stays on its image when others are added or removed. */
+  void testFirmwareSelection();
 };
 
 #endif // DIALOG_TEST_HH

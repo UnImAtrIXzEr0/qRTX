@@ -43,7 +43,7 @@ FirmwareDialog::FirmwareDialog(QWidget *parent)
 
   auto layout = new QVBoxLayout(this);
   auto intro = new QLabel(tr(
-      "Firmware for the MD-UV3x0 / RT3S, the MD-380/390 and the DM-1701 (both untested). "
+      "Firmware for the MD-UV3x0 / RT3S, the MD-380/390 (partly tested) and the DM-1701 (untested). "
       "Before an update, qRTX saves the firmware currently on the radio here (radio running OpenRTX with firmware backup support). The bootloader is "
       "never written. Calibration and codeplug are not touched by a firmware update."));
   intro->setWordWrap(true);
@@ -113,7 +113,10 @@ FirmwareDialog::FirmwareDialog(QWidget *parent)
 
 void
 FirmwareDialog::updateList() {
-  int sel = selected();
+  // Keep the selected image, not its row: new images are added at the top. If it was removed,
+  // nothing is selected, the buttons must not act on another image.
+  QVariant key = (selected() >= 0) ? _list->currentItem()->data(0, Qt::UserRole) : QVariant();
+  QTreeWidgetItem *selectedItem = nullptr;
   _list->clear();
   foreach (const FirmwareLibrary::Entry &e, _library.entries()) {
     auto item = new QTreeWidgetItem({e.name, FirmwareLibrary::kindName(e.kind),
@@ -122,10 +125,14 @@ FirmwareDialog::updateList() {
                                      formatSize(e.size), e.sha256.left(12)});
     item->setToolTip(0, e.origin);
     item->setToolTip(5, e.sha256);
+    // The library holds one entry per checksum and kind
+    item->setData(0, Qt::UserRole, QString("%1 %2").arg(e.sha256).arg(int(e.kind)));
     _list->addTopLevelItem(item);
+    if (key.isValid() && (key == item->data(0, Qt::UserRole)))
+      selectedItem = item;
   }
-  if ((sel >= 0) && (sel < _list->topLevelItemCount()))
-    _list->setCurrentItem(_list->topLevelItem(sel));
+  if (selectedItem)
+    _list->setCurrentItem(selectedItem);
   onSelectionChanged();
 }
 
