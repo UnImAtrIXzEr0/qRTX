@@ -128,7 +128,7 @@ public:
 
   enum class Result {
     Ok,        ///< The cache is up to date.
-    NotM17,    ///< The radio is not in M17 mode, it has no messages then.
+    NotM17,    ///< Not in M17 mode, and the firmware shows its messages only there.
     GaveWay,   ///< Another access to the radio came first, try again later.
     Failed     ///< No or a wrong answer, see the error.
   };

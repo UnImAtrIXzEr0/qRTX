@@ -982,6 +982,16 @@ DialogTest::testDeleteMessages() {
     res = OpenRTXChatLink::remove(fake.port, {info});   // gone already
     QCOMPARE(res.gone, QList<quint32>({4}));
     QCOMPARE(left(), QList<quint32>({3, 5, 6}));
+
+    // The radio has loaded its list again meanwhile: the same messages have new numbers. A second
+    // one with the same text stays.
+    { QMutexLocker lock(&fake.smsLock); fake.sms = {{13, "one"}, {14, "two"}, {15, "two"}}; }
+    res = OpenRTXChatLink::remove(fake.port, {info});
+    QCOMPARE(res.gone, QList<quint32>({4}));
+    QVERIFY(res.error.isEmpty());
+    QCOMPARE(left().size(), 2);
+    QVERIFY(left().contains(13));
+    { QMutexLocker lock(&fake.smsLock); fake.sms = {{3, "one"}, {5, "three"}, {6, "four"}}; }
   }
 
   M17ChatView view(nullptr);

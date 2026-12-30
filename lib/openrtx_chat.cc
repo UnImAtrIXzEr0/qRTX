@@ -452,16 +452,53 @@ OpenRTXChatLink::remove(const QString &port, const QList<OpenRTXSms::Info> &mess
     res.error = err.format();
     return res;
   }
+  // The radio releases its list outside M17 mode and numbers the messages anew when it loads it
+  // again, also while the user is being asked. So one whose number is gone may still be there.
+  QList<OpenRTXSms::Info> renumbered;
+  bool haveList = false;
+  auto readList = [&](const ErrorStack &e) {
+    int count = 0, unread = 0;
+    QList<quint32> seqs;
+    if (! dev.readSmsList(count, unread, seqs, e))
+      return false;
+    for (quint32 seq: seqs) {
+      OpenRTXSms::Info info;
+      if ((! dev.readSmsInfo(seq, info, e)) || ((info.length > 0) && (! dev.readSmsText(info, e))))
+        return false;
+      renumbered.append(info);
+    }
+    haveList = true;
+    return true;
+  };
+
   for (const OpenRTXSms::Info &message: messages) {
     OpenRTXSms::Info now;
     ErrorStack merr;
     if (! dev.readSmsInfo(message.sequence, now, merr)) {
-      if (merr.format().contains(OpenRTXSms::errorText("ERR NOTFOUND"))) {
+      if (! merr.format().contains(OpenRTXSms::errorText("ERR NOTFOUND"))) {
+        res.error = merr.format();
+        return res;
+      }
+      ErrorStack lerr;
+      if ((! haveList) && (! readList(lerr))) {
+        res.error = lerr.format();
+        return res;
+      }
+      int found = -1;
+      for (int i=0; (i<renumbered.size()) && (found<0); i++)
+        if (sameMessage(renumbered[i], message) && (renumbered[i].text == message.text))
+          found = i;
+      if (found < 0) {
         res.gone.append(message.sequence);
         continue;
       }
-      res.error = merr.format();
-      return res;
+      if (dev.deleteSms(renumbered[found].sequence, lerr)) {
+        res.gone.append(message.sequence);
+        renumbered.removeAt(found);
+      } else {
+        res.error = lerr.format();
+      }
+      continue;
     }
     if ((now.length > 0) && (! dev.readSmsText(now, merr))) {
       res.error = merr.format();
