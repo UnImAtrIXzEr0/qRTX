@@ -40,6 +40,8 @@ public:
     bool onRadio = false;
     /** Deleted here while the radio still has it: remembered, so that it does not come back. */
     bool hidden = false;
+    /** SHA-256 of the text of a hidden message, to know it again on the radio. */
+    QString digest;
     /** Number of the message in the list of the radio when it was read last, 0 if it was not there.
      * Not stored, it changes whenever the radio loads its list. */
     quint32 sequence = 0;

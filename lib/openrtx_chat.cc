@@ -2,6 +2,7 @@
 #include "openrtx_xmodem.hh"
 #include "logger.hh"
 #include <QCoreApplication>
+#include <QCryptographicHash>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -45,6 +46,11 @@ keyOf(const OpenRTXChat::Message &m) {
   return OpenRTXChat::conversationKey(m.outgoing, m.sender, m.recipient);
 }
 
+static QString
+digestOf(const QString &text) {
+  return QCryptographicHash::hash(text.toUtf8(), QCryptographicHash::Sha256).toHex();
+}
+
 bool
 OpenRTXChat::merge(const QList<OpenRTXSms::Info> &radio, const QDateTime &now) {
   bool changed = false;
@@ -57,7 +63,8 @@ OpenRTXChat::merge(const QList<OpenRTXSms::Info> &radio, const QDateTime &now) {
     for (Message &m: _messages) {
       if ((! m.local) && (! claimed.contains(m.id)) && (m.outgoing == info.outgoing)
           && (m.time == info.time) && (m.sender == info.sender) && (m.recipient == info.recipient)
-          && (m.via == info.via) && (m.text == text)) {
+          && (m.via == info.via)
+          && (m.hidden ? (m.digest == digestOf(text)) : (m.text == text))) {
         found = &m;
         break;
       }
@@ -249,6 +256,9 @@ OpenRTXChat::remove(const QList<quint32> &ids) {
     changed = true;
     if (m.onRadio) {
       m.hidden = m.seen = true;
+      // Deleted here: its text does not stay in the file either
+      m.digest = digestOf(m.text);
+      m.text.clear();
       i++;
     } else {
       _messages.removeAt(i);
@@ -279,8 +289,10 @@ OpenRTXChat::toJson() const {
       o["local"] = true;
     if (m.onRadio)
       o["onRadio"] = true;
-    if (m.hidden)
+    if (m.hidden) {
       o["deleted"] = true;
+      o["digest"] = m.digest;
+    }
     list.append(o);
   }
   QJsonObject root;
@@ -316,6 +328,12 @@ OpenRTXChat::fromJson(const QByteArray &json) {
     m.local = o["local"].toBool();
     m.onRadio = o["onRadio"].toBool();
     m.hidden = o["deleted"].toBool();
+    m.digest = o["digest"].toString();
+    // Written by an older version with its text
+    if (m.hidden && m.digest.isEmpty()) {
+      m.digest = digestOf(m.text);
+      m.text.clear();
+    }
     // Nobody followed it since qRTX was closed. The list of the radio corrects this if it has it.
     if (m.pending())
       m.status = "unknown";

@@ -155,6 +155,7 @@ OpenRTXChatTest::testRemove() {
   chat.merge({b}, Now);
   QVERIFY(chat.conversations().isEmpty());
   OpenRTXChat copy;
+  QVERIFY(! chat.toJson().contains("\"text\": \"b\""));   // nor does its text stay in the file
   QVERIFY(copy.fromJson(chat.toJson()));
   copy.merge({b, info(3, false, "DL0XYZ", "DB2OE", "c")}, Now);
   QCOMPARE(texts(copy, "DL0XYZ"), QStringList({"c"}));
