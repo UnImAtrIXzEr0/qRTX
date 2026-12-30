@@ -38,7 +38,7 @@ qdmr for them.
 
 ## Features
 
-As of 1.0.0-beta.5. Entries marked 🔧 are checked with a local build, automatic tests or a
+As of 1.0.0-beta.6. Entries marked 🔧 are checked with a local build, automatic tests or a
 simulated radio, but have no recorded test with a real radio yet. The others were used on one RT3S
 with qRTX on Linux. On Windows, finding the radio and setting up the driver are not confirmed yet.
 
@@ -64,7 +64,7 @@ with qRTX on Linux. On Windows, finding the radio and setting up the driver are 
 
 - M17 messages as a chat with one conversation per station, sending, and a history on the
   computer. 🔧
-- M17 Last Heard log of the radio: read, save as CSV, clear. 🔧
+- M17 Last Heard log of the radio: read, save as CSV, clear.
 - Live values of the radio (level, battery, bit errors and more), optionally logged as CSV. 🔧
 
 **Firmware and backup**
@@ -88,6 +88,15 @@ with qRTX on Linux. On Windows, finding the radio and setting up the driver are 
 - Tells you at the start when a newer qRTX or firmware is available. 🔧
 - Creates shortcuts at the first start, updates itself, shows a live log and writes a test report
   for bug reports. 🔧
+
+### New in 1.0.0-beta.6
+
+- Delete messages: a single one, a conversation or all, also on the radio and while it is in FM.
+- The four DTMF memories and the third battery display in the device settings. Settings profiles and
+  test reports contain the DTMF memories: remove access codes before you share them. 🔧
+- Fixed: the squelch of an FM channel went back to the default after OK, and the M17 destination of a
+  channel saved on the radio was lost if it was not in the contacts. 🔧
+- Fixed: *Mark as Working* could mark the wrong entry of the firmware library. 🔧
 
 ### New in 1.0.0-beta.5
 
@@ -148,7 +157,7 @@ qRTX and the firmware are separate projects that belong together. Their ready-to
 published in one shared releases repository,
 [UnImAtrIXzEr0/openrtx-releases](https://github.com/UnImAtrIXzEr0/openrtx-releases/releases):
 the current beta is
-[1.0.0-beta.5](https://github.com/UnImAtrIXzEr0/openrtx-releases/releases/tag/v1.0.0-beta.5), with
+[1.0.0-beta.6](https://github.com/UnImAtrIXzEr0/openrtx-releases/releases/tag/v1.0.0-beta.6), with
 qRTX and the firmware in one release. Automatic builds of `main` are published as pre-releases
 named `qrtx-test-<date>-<commit>` and are not tested on a radio.
 
@@ -197,7 +206,7 @@ test build to the beta, or if your qRTX does not have this menu entry, use the s
 
 1. Close qRTX.
 2. Download `qRTX-windows-x64.zip` from the
-   [beta release](https://github.com/UnImAtrIXzEr0/openrtx-releases/releases/tag/v1.0.0-beta.5).
+   [beta release](https://github.com/UnImAtrIXzEr0/openrtx-releases/releases/tag/v1.0.0-beta.6).
 3. Right-click the file, choose *Extract All...* and extract it into a **new** folder. Do not start
    qRTX from inside the zip file.
 4. Open the `qRTX` folder in it and start `qrtx.exe`.
@@ -212,7 +221,7 @@ test build to the beta, or if your qRTX does not have this menu entry, use the s
 
    ```sh
    cd "$(mktemp -d)"
-   URL=https://github.com/UnImAtrIXzEr0/openrtx-releases/releases/download/v1.0.0-beta.5
+   URL=https://github.com/UnImAtrIXzEr0/openrtx-releases/releases/download/v1.0.0-beta.6
    curl -fLO "$URL/qRTX-x86_64.AppImage" && curl -fLO "$URL/SHA256SUMS" &&
    sha256sum --ignore-missing -c SHA256SUMS &&
    chmod +x qRTX-x86_64.AppImage && ./qRTX-x86_64.AppImage
@@ -343,7 +352,7 @@ nimm dafür qdmr.
 
 ## Funktionen
 
-Stand 1.0.0-beta.5. Einträge mit 🔧 sind mit einem lokalen Build, automatischen Tests oder einem
+Stand 1.0.0-beta.6. Einträge mit 🔧 sind mit einem lokalen Build, automatischen Tests oder einem
 simulierten Funkgerät geprüft, haben aber noch keinen dokumentierten Test mit einem echten Gerät. Die
 übrigen wurden an einem RT3S mit qRTX unter Linux benutzt. Unter Windows sind das Finden des
 Funkgeräts und die Einrichtung des Treibers noch nicht bestätigt.
@@ -372,7 +381,7 @@ Funkgeräts und die Einrichtung des Treibers noch nicht bestätigt.
 
 - M17-Nachrichten als Chat mit einem Gespräch je Station, mit Senden und einem Verlauf auf dem
   Computer. 🔧
-- Last-Heard-Liste des Funkgeräts: lesen, als CSV speichern, löschen. 🔧
+- Last-Heard-Liste des Funkgeräts: lesen, als CSV speichern, löschen.
 - Aktuelle Messwerte des Funkgeräts (Pegel, Batterie, Bitfehler und mehr), auf Wunsch als CSV
   mitgeschrieben. 🔧
 
@@ -398,6 +407,16 @@ Funkgeräts und die Einrichtung des Treibers noch nicht bestätigt.
 - Meldet beim Start, wenn es ein neueres qRTX oder eine neuere Firmware gibt. 🔧
 - Legt beim ersten Start Verknüpfungen an, aktualisiert sich selbst, zeigt ein mitlaufendes Protokoll
   und schreibt einen Testbericht für Fehlermeldungen. 🔧
+
+### Neu in 1.0.0-beta.6
+
+- Nachrichten löschen: eine einzelne, ein Gespräch oder alle, auch im Funkgerät und während es auf FM
+  steht.
+- Die vier DTMF-Speicher und die dritte Batterieanzeige in den Geräteeinstellungen. Profile und
+  Testberichte enthalten die DTMF-Speicher: Entferne Zugangscodes, bevor du sie weitergibst. 🔧
+- Behoben: Die Rauschsperre eines FM-Kanals sprang nach OK auf den Standardwert, und das M17-Ziel eines
+  am Funkgerät gespeicherten Kanals ging verloren, wenn es nicht in den Kontakten stand. 🔧
+- Behoben: *Mark as Working* konnte den falschen Eintrag der Firmware-Bibliothek markieren. 🔧
 
 ### Neu in 1.0.0-beta.5
 
@@ -430,7 +449,7 @@ qRTX und die Firmware sind getrennte Projekte, die zusammengehören. Die fertige
 stehen in einem gemeinsamen Release-Repository,
 [UnImAtrIXzEr0/openrtx-releases](https://github.com/UnImAtrIXzEr0/openrtx-releases/releases): Die
 aktuelle Beta ist
-[1.0.0-beta.5](https://github.com/UnImAtrIXzEr0/openrtx-releases/releases/tag/v1.0.0-beta.5), mit qRTX
+[1.0.0-beta.6](https://github.com/UnImAtrIXzEr0/openrtx-releases/releases/tag/v1.0.0-beta.6), mit qRTX
 und Firmware in einem Release. Automatische Builds von `main` erscheinen als Vorabversionen mit dem
 Namen `qrtx-test-<Datum>-<Commit>` und sind nicht am Funkgerät getestet.
 
@@ -482,7 +501,7 @@ folgenden Schritte.
 
 1. Schließe qRTX.
 2. Lade `qRTX-windows-x64.zip` aus dem
-   [Beta-Release](https://github.com/UnImAtrIXzEr0/openrtx-releases/releases/tag/v1.0.0-beta.5)
+   [Beta-Release](https://github.com/UnImAtrIXzEr0/openrtx-releases/releases/tag/v1.0.0-beta.6)
    herunter.
 3. Klicke mit der rechten Maustaste auf die Datei, wähle *Alle extrahieren...* und entpacke sie in
    einen **neuen** Ordner. Starte qRTX nicht direkt aus der ZIP-Datei.
@@ -499,7 +518,7 @@ folgenden Schritte.
 
    ```sh
    cd "$(mktemp -d)"
-   URL=https://github.com/UnImAtrIXzEr0/openrtx-releases/releases/download/v1.0.0-beta.5
+   URL=https://github.com/UnImAtrIXzEr0/openrtx-releases/releases/download/v1.0.0-beta.6
    curl -fLO "$URL/qRTX-x86_64.AppImage" && curl -fLO "$URL/SHA256SUMS" &&
    sha256sum --ignore-missing -c SHA256SUMS &&
    chmod +x qRTX-x86_64.AppImage && ./qRTX-x86_64.AppImage
