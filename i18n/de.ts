@@ -5029,7 +5029,7 @@ Fortfahren?</translation>
     </message>
     <message>
         <source>Delete this conversation or all messages, on this computer and on the radio. For a single message, right-click it.</source>
-        <translation>Diese Unterhaltung oder alle Nachrichten löschen, auf diesem Computer und auf dem Funkgerät. Eine einzelne Nachricht: mit der rechten Maustaste anklicken.</translation>
+        <translation>Diese Unterhaltung oder alle Nachrichten löschen, auf diesem Computer und im Funkgerät. Eine einzelne Nachricht: mit der rechten Maustaste anklicken.</translation>
     </message>
     <message>
         <source>This Conversation...</source>
@@ -5069,19 +5069,19 @@ Fortfahren?</translation>
     </message>
     <message>
         <source>Also delete on the radio (%1 there)</source>
-        <translation>Auch auf dem Funkgerät löschen (dort: %1)</translation>
+        <translation>Auch im Funkgerät löschen (dort: %1)</translation>
     </message>
     <message>
         <source>No radio is connected.</source>
-        <translation>Es ist kein Funkgerät verbunden.</translation>
+        <translation>Kein Funkgerät verbunden.</translation>
     </message>
     <message>
         <source>The firmware of the radio cannot delete messages from qRTX yet. Update it first.</source>
-        <translation>Die Firmware des Funkgeräts kann Nachrichten noch nicht aus qRTX löschen. Bitte zuerst aktualisieren.</translation>
+        <translation>Die Firmware des Funkgeräts kann Nachrichten noch nicht aus qRTX löschen. Aktualisieren Sie sie zuerst.</translation>
     </message>
     <message>
         <source>The radio is not in M17 mode.</source>
-        <translation>Das Funkgerät ist nicht im M17-Modus.</translation>
+        <translation>Das Funkgerät ist nicht in der Betriebsart M17.</translation>
     </message>
     <message>
         <source>The messages of the radio have not been read yet. Try again in a moment.</source>
@@ -5846,7 +5846,7 @@ Fortfahren?</translation>
     </message>
     <message>
         <source>The list on the radio has changed. Try again in a moment.</source>
-        <translation>Die Liste auf dem Funkgerät hat sich geändert. Bitte gleich noch einmal versuchen.</translation>
+        <translation>Die Liste im Funkgerät hat sich geändert. Bitte gleich noch einmal versuchen.</translation>
     </message>
 </context>
 <context>
