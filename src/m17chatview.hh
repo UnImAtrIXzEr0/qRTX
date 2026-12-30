@@ -4,6 +4,7 @@
 #include <QDateTime>
 #include <QElapsedTimer>
 #include <QFutureWatcher>
+#include <QMap>
 #include <QTimer>
 #include <QWidget>
 #include "openrtx_chat.hh"
@@ -124,7 +125,9 @@ protected:
   QFutureWatcher<OpenRTXChatLink::Sent> _sending;
   QFutureWatcher<OpenRTXChatLink::Removed> _removing;
   /** Messages being deleted, here once the radio is done with them. */
-  QList<quint32> _removeIds;
+  /** Messages being deleted and their numbers on the radio when it was asked to, 0 for none.
+   * The radio may have renumbered them by the time the answer is here. */
+  QMap<quint32, unsigned> _removeIds;
   /** Message handed to the radio last while it is followed, else 0. */
   quint32 _follow = 0;
   /** Conversation and text being handed to the radio. */

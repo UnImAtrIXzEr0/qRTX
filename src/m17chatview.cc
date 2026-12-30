@@ -1009,7 +1009,11 @@ M17ChatView::askRemove(const QString &title, const QString &question, const QLis
     removeHere(ids);
     return;
   }
-  _removeIds = ids;
+  _removeIds.clear();
+  for (quint32 id: ids) {
+    const OpenRTXChat::Message *m = _chat.message(id);
+    _removeIds.insert(id, (m && m->onRadio) ? m->sequence : 0);
+  }
   const QString port = _port;
   _removing.setFuture(QtConcurrent::run([port, onRadio]() {
     return OpenRTXChatLink::remove(port, onRadio);
@@ -1022,10 +1026,9 @@ M17ChatView::removed() {
   const OpenRTXChatLink::Removed res = _removing.result();
   // What the radio could not delete stays here too, for another try.
   QList<quint32> done;
-  for (quint32 id: _removeIds) {
-    const OpenRTXChat::Message *m = _chat.message(id);
-    if (m && ((! m->onRadio) || res.gone.contains(m->sequence)))
-      done.append(id);
+  for (auto it=_removeIds.constBegin(); it!=_removeIds.constEnd(); it++) {
+    if ((0 == it.value()) || res.gone.contains(it.value()))
+      done.append(it.key());
   }
   const int kept = _removeIds.size() - done.size();
   _removeIds.clear();
