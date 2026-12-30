@@ -9,6 +9,10 @@
 #include "openrtx_devmem.hh"
 #include "openrtx_lastheard.hh"
 #include "openrtx_cleanup.hh"
+#include "openrtx_restore.hh"
+#include "openrtx_uv390.hh"
+#include <QSettings>
+#include <QTemporaryDir>
 #include "openrtx_xmodem.hh"
 #include "tyt_firmware_flasher.hh"
 #include <QtEndian>
@@ -450,6 +454,80 @@ OpenRTXUV390Test::testLegacyCleanupPlan() {
   QCOMPARE(uint8_t(cleaned.at(0xfa0000)), uint8_t(0x77));
   foreach (const OpenRTXCleanup::Range &r, cleanup.ranges())
     QVERIFY((r.first + r.second) <= OpenRTXCleanup::DeviceMemoryStart);
+}
+
+void
+OpenRTXUV390Test::testRestorePlan() {
+  ErrorStack err;
+  const QByteArray regs(768, 0x42);
+  QByteArray backup(OpenRTXRestore::FlashSize, char(0xff));
+  // More than 64 separate pieces in the database, one in each other area, and data outside the
+  // areas that must never be written.
+  for (int i=0; i<200; i++)
+    backup[0x200000 + i*0x3000] = char(i);
+  backup[0x003000] = 0x01; backup[0x03ffff] = 0x02; backup[0x110000] = 0x03;
+  backup[0xfa0000] = 0x04;
+  backup[0x000100] = 0x05; backup[0x0f0000] = 0x06; backup[0x1b0000] = 0x07;
+  backup[0xffb000] = 0x08;
+  QByteArray radio(OpenRTXRestore::FlashSize, char(0xff));
+
+  // File round trip, damaged files are refused
+  QTemporaryDir dir;
+  const QString name = dir.filePath("device.ortxdev");
+  {
+    const QVariant old = QSettings().value(OpenRTXUV390::backupDirectoryKey());
+    QSettings().setValue(OpenRTXUV390::backupDirectoryKey(), dir.path());
+    const QString written = OpenRTXUV390::saveDeviceBackup(regs, backup);
+    QSettings().setValue(OpenRTXUV390::backupDirectoryKey(), old);
+    QVERIFY(! written.isEmpty());
+    QVERIFY(QFile::rename(written, name));
+  }
+  QByteArray fileRegs, fileFlash;
+  QVERIFY2(OpenRTXRestore::readBackup(name, fileRegs, fileFlash, err),
+           err.format().toLocal8Bit().constData());
+  QVERIFY((regs == fileRegs) && (backup == fileFlash));
+  QVERIFY(QFile::resize(name, 5000000));
+  QVERIFY(! OpenRTXRestore::readBackup(name, fileRegs, fileFlash));
+
+  // Only for the radio the backup was read from
+  OpenRTXRestore plan;
+  QByteArray otherRegs = regs; otherRegs[10] = 0x43;
+  QVERIFY(! plan.plan(regs, backup, otherRegs, radio));
+  QVERIFY(! plan.plan(QByteArray(), backup, QByteArray(), radio));
+  QVERIFY(plan.plan(regs, backup, regs, radio, err));
+  QCOMPARE(plan.areas().size(), 4);
+
+  const QList<OpenRTXRestore::Range> ranges = plan.ranges({0, 1, 2, 3});
+  QCOMPARE(ranges.size(), OpenRTXRestore::MaxRanges);
+  QByteArray after = radio;
+  foreach (const OpenRTXRestore::Range &r, ranges) {
+    QVERIFY(OpenRTXXModemInterface::isWritableArea(r.first, r.second));
+    memcpy(after.data()+r.first, backup.constData()+r.first, r.second);
+  }
+  for (int a: {0x003000, 0x03ffff, 0x110000, 0x200000, 0x200000 + 199*0x3000, 0xfa0000})
+    QCOMPARE(after.at(a), backup.at(a));
+  for (int a: {0x000100, 0x0f0000, 0x1b0000, 0xffb000})
+    QCOMPARE(uint8_t(after.at(a)), uint8_t(0xff));
+  QList<uint32_t> unchanged;
+  QVERIFY(plan.matchesAfter(ranges, after, unchanged));
+  QVERIFY(unchanged.isEmpty());
+
+  // One area only
+  QCOMPARE(plan.ranges({1}), QList<OpenRTXRestore::Range>({{0x110000, 0x1000}}));
+  QVERIFY(plan.ranges({}).isEmpty());
+
+  // A sector that kept its content is reported, any other difference fails
+  QByteArray stuck = after;
+  memcpy(stuck.data()+0x110000, radio.constData()+0x110000, 0x1000);
+  QVERIFY(plan.matchesAfter(ranges, stuck, unchanged));
+  QCOMPARE(unchanged, QList<uint32_t>({0x110000}));
+  stuck[0x110005] = 0x55;
+  QVERIFY(! plan.matchesAfter(ranges, stuck, unchanged));
+  QVERIFY(! plan.matchesAfter(ranges, after.left(0x200000), unchanged));
+
+  // Same content: nothing to write
+  QVERIFY(plan.plan(regs, backup, regs, backup, err));
+  QVERIFY(plan.ranges({0, 1, 2, 3}).isEmpty());
 }
 
 void

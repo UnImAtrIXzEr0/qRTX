@@ -27,6 +27,7 @@
 #include "selfupdate.hh"
 #include "firmwaredialog.hh"
 #include "legacycleanupdialog.hh"
+#include "restoredialog.hh"
 #include "configmergedialog.hh"
 #include "configmergevisitor.hh"
 #include "deviceselectiondialog.hh"
@@ -1282,6 +1283,11 @@ Application::updateFirmware() {
   dialog.writeToRadio(idx);
   if (dialog.firstBackupWanted())
     QTimer::singleShot(0, this, &Application::fullDeviceBackup);
+}
+
+void
+Application::restoreDeviceBackup() {
+  RestoreDialog::run(_mainWindow);
 }
 
 void

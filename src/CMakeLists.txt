@@ -85,7 +85,7 @@ qt6_add_executable(qdmr WIN32
   shortcuts.cc shortcuts.hh
   logwindow.cc logwindow.hh
   selfupdate.cc selfupdate.hh updatenotice.cc updatenotice.hh
-  legacycleanupdialog.cc legacycleanupdialog.hh
+  legacycleanupdialog.cc legacycleanupdialog.hh restoredialog.cc restoredialog.hh
   batterygate.cc batterygate.hh confirmdialog.cc confirmdialog.hh
   qrtxui.cc qrtxui.hh devicesettingsview.cc devicesettingsview.hh frequencytrimdialog.cc frequencytrimdialog.hh messagetemplatesview.cc messagetemplatesview.hh
   testreportdialog.cc testreportdialog.hh livevaluesdialog.cc livevaluesdialog.hh
