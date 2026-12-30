@@ -22,6 +22,9 @@ private slots:
   void testMD3x0Codeplug();
   void testLegacyCleanupPlan();
   void testDeviceMemory();
+  /** The M17 destination of a channel saved on the radio survives reading and writing. */
+  void testDeviceMemoryDestination_data();
+  void testDeviceMemoryDestination();
   void testLastHeard();
   void testLimits();
 };

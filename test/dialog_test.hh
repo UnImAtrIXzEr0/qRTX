@@ -44,6 +44,9 @@ private slots:
   void testBackupCancel();
   /** The window of a write has no Cancel button and ignores Esc and close. */
   void testWriteNotCancellable();
+  /** Squelch of an FM channel: opening the dialog and pressing OK keeps it. */
+  void testSquelchEdit_data();
+  void testSquelchEdit();
   /** Frequency correction worked out from a measured carrier. */
   void testFrequencyTrim();
   /** Frequency correction dialog: only its Write button accepts. */

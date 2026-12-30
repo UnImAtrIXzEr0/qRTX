@@ -62,8 +62,8 @@ public:
   static void encodeChannel(const Channel *channel, const Config *config, uint8_t *out,
                             const QHash<const Contact *, unsigned int> *contactIndex=nullptr);
   /** Decodes one channel (@c ChannelSize bytes). Contact references are resolved with
-   * @c contacts (1-based) if given, otherwise the M17 destination text is looked up in the
-   * contacts of @c config. Returns @c nullptr for an unsupported mode; the channel is not
+   * @c contacts (1-based) if given, otherwise by the M17 destination text. A destination
+   * that is not in the contacts of @c config is added to them. Returns @c nullptr for an unsupported mode; the channel is not
    * added to @c config. */
   static Channel *decodeChannel(const uint8_t *data, Config *config,
                                 QHash<unsigned int, Contact *> *contacts=nullptr,

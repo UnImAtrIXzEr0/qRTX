@@ -582,6 +582,63 @@ OpenRTXUV390Test::testDeviceMemory() {
   QVERIFY(! OpenRTXDeviceMemory::encode(&tooMany, out, err));
 }
 
+void
+OpenRTXUV390Test::testDeviceMemoryDestination_data() {
+  QTest::addColumn<QByteArray>("dest");
+  QTest::addColumn<bool>("known");
+  QTest::addColumn<int>("contacts");
+  QTest::addColumn<QByteArray>("written");
+  QTest::newRow("station") << QByteArray("DL1ABC") << false << 1 << QByteArray("DL1ABC");
+  QTest::newRow("station in contacts") << QByteArray("DL1ABC") << true << 1 << QByteArray("DL1ABC");
+  QTest::newRow("reflector") << QByteArray("M17-M17 C") << false << 1 << QByteArray("M17-M17 C");
+  // Broadcast: an empty destination
+  QTest::newRow("all") << QByteArray("ALL") << false << 0 << QByteArray();
+  QTest::newRow("empty") << QByteArray() << false << 0 << QByteArray();
+  // A contact that cannot be encoded would block writing the codeplug
+  QTest::newRow("invalid") << QByteArray("DL1_X") << false << 0 << QByteArray();
+}
+
+void
+OpenRTXUV390Test::testDeviceMemoryDestination() {
+  QFETCH(QByteArray, dest); QFETCH(bool, known); QFETCH(int, contacts); QFETCH(QByteArray, written);
+
+  // Two slots with the same destination, as the firmware stores them
+  QByteArray area(OpenRTXDeviceMemory::AreaSize, '\xff');
+  for (int slot=0; slot<2; slot++) {
+    QByteArray ch(OpenRTXRTXC::ChannelSize, '\0');
+    ch[0] = 3;                                                // M17
+    ch.replace(0x10, 4, "Test");
+    ch.replace(0x5e, dest.size(), dest);
+    char *rec = area.data() + 162*slot;
+    qToLittleEndian<quint16>(OpenRTXDeviceMemory::Magic, rec);
+    qToLittleEndian<quint16>(OpenRTXDeviceMemory::crc((const uint8_t *)ch.constData(), ch.size()), rec+2);
+    memcpy(rec+4, ch.constData(), ch.size());
+  }
+
+  // Read, then write without a change: codeplug and device memory
+  ErrorStack err;
+  Config empty;
+  if (known)
+    empty.contacts()->add(new M17Contact(dest, false, dest));
+  OpenRTXUV390Codeplug codeplug;
+  codeplug.setRTXC(true);
+  QVERIFY(codeplug.encode(&empty, Codeplug::Flags(), err));
+  codeplug.setDeviceMemory(area);
+  Config config;
+  QVERIFY(codeplug.decode(&config, err));
+  QCOMPARE(config.contacts()->count(), contacts);
+
+  OpenRTXUV390Codeplug again;
+  again.setRTXC(true);
+  if (! again.encode(&config, Codeplug::Flags(), err))
+    QFAIL(qPrintable(err.format()));
+  QVERIFY(again.writesDeviceMemory());
+  const QByteArray out = again.encodedDeviceMemory();
+  QCOMPARE(OpenRTXDeviceMemory::usedSlots(out), 2u);
+  for (int slot=0; slot<2; slot++)
+    QCOMPARE(QByteArray(out.constData() + 162*slot + 4 + 0x5e), written);
+}
+
 /* One record of the Last Heard log, laid out as in the firmware (core/lastheard.h). */
 static void
 lastHeardRecord(QByteArray &area, unsigned int sector, unsigned int slot, uint32_t seq,

@@ -164,6 +164,7 @@ qt_add_executable(dialog_test dialog_test.cc dialog_test.hh
   ${APP_DIR}/usbaccess.cc ${APP_DIR}/usbaccess.hh
   ${APP_DIR}/frequencytrimdialog.cc ${APP_DIR}/frequencytrimdialog.hh
   ${APP_DIR}/flageditdialog.cc ${APP_DIR}/flageditdialog.hh ${APP_DIR}/flageditdialog.ui
+  ${APP_DIR}/squelchedit.cc ${APP_DIR}/squelchedit.hh ${APP_DIR}/squelchedit.ui
   ${APP_DIR}/settings.cc ${APP_DIR}/settings.hh ${APP_DIR}/settingsdialog.ui
   ${APP_DIR}/reflectordirectory.cc ${APP_DIR}/reflectordirectory.hh
   ${APP_DIR}/repeaterbooksource.cc ${APP_DIR}/repeaterbooksource.hh

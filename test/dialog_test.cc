@@ -8,6 +8,8 @@
 #include "firmwaredownload.hh"
 #include "firmwarelibrary.hh"
 #include "flageditdialog.hh"
+#include "squelchedit.hh"
+#include "channel.hh"
 #include "m17chatview.hh"
 #include "openrtx_chat.hh"
 #include "frequencytrimdialog.hh"
@@ -650,6 +652,32 @@ DialogTest::testWriteNotCancellable() {
   QVERIFY(! radio.downloadCancelled());
   dialog.finish();
   QVERIFY(! dialog.isVisible());
+}
+
+void
+DialogTest::testSquelchEdit_data() {
+  QTest::addColumn<int>("value");   // -1: default
+  QTest::newRow("default") << -1;
+  QTest::newRow("off") << 0;
+  QTest::newRow("1") << 1;
+  QTest::newRow("7") << 7;
+}
+
+void
+DialogTest::testSquelchEdit() {
+  QFETCH(int, value);
+  FMChannel channel;
+  if (0 == value)
+    channel.disableSquelch();
+  else if (0 < value)
+    channel.setSquelch(Level::fromValue(value));
+  ChannelSquelchEdit edit(Level::fromValue(1));
+  edit.setChannel(&channel);
+  edit.accept();
+  QCOMPARE(channel.defaultSquelch(), 0 > value);
+  QCOMPARE(channel.squelchDisabled(), 0 == value);
+  if (0 < value)
+    QCOMPARE(channel.squelch().value(), unsigned(value));
 }
 
 void
