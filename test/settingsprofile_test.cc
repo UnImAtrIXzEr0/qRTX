@@ -20,7 +20,7 @@ SettingsProfileTest::testPersonal() {
   QMap<QString, QString> in = {{"callsign", "DB2OE"}, {"locator", "JO31"}, {"brightness", "80"},
                                {"meta_text", "x"}, {"dtmf1", "4711"}};
   QByteArray data = SettingsProfile::serialize(in, false);
-  QVERIFY(! data.contains("4711"));
+  QVERIFY(data.contains("dtmf1=4711"));   // always included
   QVERIFY(! data.contains("DB2OE"));
   QVERIFY(! data.contains("JO31"));
   QMap<QString, QString> out; QStringList ignored; QString error;

@@ -2382,10 +2382,6 @@ Alle anderen Einstellungen des Funkgeräts bleiben, wie sie sind.</translation>
         <translation>Einstellungsprofil speichern</translation>
     </message>
     <message>
-        <source>Leave them out to share the profile with others. Loading a profile without them keeps the ones on the page.</source>
-        <translation>Lassen Sie sie weg, wenn Sie das Profil weitergeben. Beim Laden eines Profils ohne diese Angaben bleiben die Einträge auf der Seite erhalten.</translation>
-    </message>
-    <message>
         <source>Leave Out</source>
         <translation>Weglassen</translation>
     </message>
@@ -2553,8 +2549,16 @@ Alle anderen Einstellungen des Funkgeräts bleiben, wie sie sind.</translation>
         <translation>Icon + No.</translation>
     </message>
     <message>
-        <source>Include your callsign, locator, M17 text and DTMF memories in the profile?</source>
-        <translation>Rufzeichen, Locator, M17-Text und DTMF-Speicher in das Profil aufnehmen?</translation>
+        <source>Include your callsign, locator and M17 text in the profile?</source>
+        <translation>Rufzeichen, Locator und M17-Text in das Profil aufnehmen?</translation>
+    </message>
+    <message>
+        <source>Leave them out to share the profile with others. Loading a profile without them keeps the ones on the page.
+
+The DTMF memories are always included. Do not share a profile with access codes in them.</source>
+        <translation>Lassen Sie sie weg, wenn Sie das Profil weitergeben. Beim Laden eines Profils ohne diese Angaben bleiben die Einträge auf der Seite erhalten.
+
+Die DTMF-Speicher sind immer enthalten. Geben Sie kein Profil weiter, in dem Zugangscodes stehen.</translation>
     </message>
 </context>
 <context>
@@ -8034,8 +8038,12 @@ Herunterladen und installieren? Codeplugs, Einstellungen und die Firmware-Biblio
         <translation>Speichern nicht möglich</translation>
     </message>
     <message>
-        <source>Include callsign, locator, M17 text and DTMF memories</source>
-        <translation>Rufzeichen, Locator, M17-Text und DTMF-Speicher aufnehmen</translation>
+        <source>Include callsign, locator and M17 text</source>
+        <translation>Rufzeichen, Locator und M17-Text aufnehmen</translation>
+    </message>
+    <message>
+        <source>The report contains the DTMF memories of the radio. Remove access codes from it before you post it.</source>
+        <translation>Der Bericht enthält die DTMF-Speicher des Funkgeräts. Entfernen Sie Zugangscodes daraus, bevor Sie ihn veröffentlichen.</translation>
     </message>
 </context>
 <context>

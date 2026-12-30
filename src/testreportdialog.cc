@@ -77,7 +77,7 @@ TestReportDialog::TestReportDialog(QWidget *parent)
   _readHwInfo->setToolTip(tr("Reads the hardware info register of the radio. The radio restarts "
                              "after reading. Calibration data is not included."));
   _readHwInfo->setChecked(true);
-  _includePersonal = new QCheckBox(tr("Include callsign, locator, M17 text and DTMF memories"));
+  _includePersonal = new QCheckBox(tr("Include callsign, locator and M17 text"));
   _includePersonal->setToolTip(tr("Reports are posted publicly. Without this, the settings in the "
                                   "report leave out what identifies you."));
   _includePersonal->setChecked(false);
@@ -212,6 +212,14 @@ TestReportDialog::readRadio() {
   if (! _hwInfo.isEmpty())
     text += "\n" + tr("Hardware info: %1").arg(printableText(_hwInfo).isEmpty()
                                                 ? tr("(no text)") : printableText(_hwInfo));
+  // Reports are posted publicly, and a DTMF memory may hold an access code.
+  for (auto it=_settings.constBegin(); it!=_settings.constEnd(); it++) {
+    if (it.key().startsWith("dtmf") && (! it.value().isEmpty())) {
+      text += "\n" + tr("The report contains the DTMF memories of the radio. Remove access codes from "
+                        "it before you post it.");
+      break;
+    }
+  }
   _radioInfo->setText(text);
 }
 

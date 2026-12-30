@@ -966,10 +966,11 @@ static QString profileFolder() {
 void
 DeviceSettingsView::exportProfile() {
   QMessageBox ask(QMessageBox::Question, tr("Save Settings Profile"),
-                  tr("Include your callsign, locator, M17 text and DTMF memories in the profile?"),
+                  tr("Include your callsign, locator and M17 text in the profile?"),
                   QMessageBox::Cancel, this);
   ask.setInformativeText(tr("Leave them out to share the profile with others. Loading a profile "
-                            "without them keeps the ones on the page."));
+                            "without them keeps the ones on the page.\n\nThe DTMF memories are always "
+                            "included. Do not share a profile with access codes in them."));
   QPushButton *without = ask.addButton(tr("Leave Out"), QMessageBox::AcceptRole);
   QPushButton *with = ask.addButton(tr("Include"), QMessageBox::AcceptRole);
   ask.setDefaultButton(without);
