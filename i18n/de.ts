@@ -267,6 +267,26 @@
         <translation>Nicht gespeicherte Änderungen am Codeplug</translation>
     </message>
     <message>
+        <source>Changes on the Device Settings page were not written to the radio. They are lost if you proceed.</source>
+        <translation>Änderungen auf der Seite Geräteeinstellungen wurden nicht ins Funkgerät geschrieben. Sie gehen verloren, wenn Sie fortfahren.</translation>
+    </message>
+    <message>
+        <source>Unwritten device settings</source>
+        <translation>Nicht geschriebene Geräteeinstellungen</translation>
+    </message>
+    <message>
+        <source>Device Settings Not Read</source>
+        <translation>Geräteeinstellungen nicht gelesen</translation>
+    </message>
+    <message>
+        <source>The codeplug was read, but not the device settings. Their page still shows the previous values. Try again with Read from Radio on that page.
+
+%1</source>
+        <translation>Der Codeplug wurde gelesen, die Geräteeinstellungen nicht. Ihre Seite zeigt noch die vorherigen Werte. Versuchen Sie es dort mit „Vom Funkgerät lesen“ erneut.
+
+%1</translation>
+    </message>
+    <message>
         <source>Cannot read codeplug</source>
         <translation>Codeplug kann nicht gelesen werden</translation>
     </message>
@@ -5313,8 +5333,8 @@ Fortfahren?</translation>
         <translation>Vom Funkgerät &amp;lesen</translation>
     </message>
     <message>
-        <source>Read the codeplug from the radio.</source>
-        <translation>Liest den Codeplug vom Funkgerät.</translation>
+        <source>Read the codeplug and the device settings from the radio.</source>
+        <translation>Liest den Codeplug und die Geräteeinstellungen vom Funkgerät.</translation>
     </message>
     <message>
         <source>&amp;Full Device Backup...</source>

@@ -65,6 +65,9 @@ private slots:
   void testAllSettingsInAnyMode();
   void testMoreSettings();
   void testReadDescriptions();
+  void testReadWithCodeplug_data();
+  void testReadWithCodeplug();
+  void testSettingsEdited();
   /** Firmware library: the selection stays on its image when others are added or removed. */
   void testFirmwareSelection();
   /** M17 messages: delete a single one, all, and what a radio without the command leaves. */

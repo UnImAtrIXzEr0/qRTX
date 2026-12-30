@@ -494,6 +494,8 @@ public:
   std::atomic<int> blocks{0};
   /** Answer to ORTX-GET, set before start(). */
   QByteArray settings;
+  /** The answer to ORTX-GET breaks off, set before start(). */
+  bool settingsFail = false;
   /** Answer to ORTX-DEFAULTS, set before start(). Empty: firmware without it, no answer. */
   QByteArray defaults;
   /** Answer to ORTX-SETTINGS, set before start(). Empty: firmware without it, no answer. */
@@ -530,7 +532,7 @@ protected:
         if ("ORTX?" == line)
           put(QByteArray("OpenRTX MD-UV3x0 test ORTXSEG1 WL RTXC FULL")
               + (defaults.isEmpty() ? "" : " DEF") + (descriptions.isEmpty() ? "" : " TABLE") + " SMS" + (smsDelete ? " SMSDEL" : "")
-              + "\r\n");
+              + (settingsFail ? " SET" : "") + "\r\n");
         else if (line.startsWith("ORTX-SMS "))
           put(smsAnswer(line.mid(9)) + "\r\n");
         else if (("ORTX-DEFAULTS" == line) && (! defaults.isEmpty()))
@@ -538,7 +540,7 @@ protected:
         else if (("ORTX-SETTINGS" == line) && (! descriptions.isEmpty()))
           put(descriptions + "END\r\n");
         else if ("ORTX-GET" == line)
-          put(settings + "END\r\n");
+          put(settings + (settingsFail ? "" : "END\r\n"));
         else if (line.startsWith("ORTX-SET ")) {
           written.append(line.mid(9));
           put("OK\r\n");
@@ -1095,6 +1097,78 @@ DialogTest::testReadDescriptions() {
 #else
   QSKIP("Needs a pseudo terminal.");
 #endif
+}
+
+void
+DialogTest::testReadWithCodeplug_data() {
+  QTest::addColumn<bool>("fail");
+  QTest::addColumn<bool>("full");
+  QTest::newRow("settings") << false << false;
+  QTest::newRow("no settings") << true << false;
+  QTest::newRow("full backup") << false << true;
+}
+
+void
+DialogTest::testReadWithCodeplug() {
+#if defined(Q_OS_LINUX)
+  // Read in the tool bar reads the device settings too. Without them the codeplug is still read.
+  QFETCH(bool, fail);
+  QFETCH(bool, full);
+  QTemporaryDir backups;
+  QSettings().setValue(OpenRTXUV390::backupDirectoryKey(), backups.path());
+  FakeRadio fake;
+  QVERIFY(! fake.port.isEmpty());
+  fake.settings = "battery_icon=1\r\nbattery_num=1\r\ndtmf1=12AC*#\r\n";
+  fake.defaults = "ctcss_hold=200\r\n";
+  fake.descriptions = "contrast=int,all,0,255,Contrast\r\n";
+  fake.settingsFail = fail;
+  fake.start();
+
+  ErrorStack err;
+  OpenRTXUV390 radio(new OpenRTXXModemInterface(fake.port, err));
+  radio.setFullBackup(full);
+  QSignalSpy error(&radio, &Radio::downloadError), finished(&radio, &Radio::downloadFinished);
+  TransferFlags flags; flags.setBlocking(false);
+  QVERIFY2(radio.startDownload(flags, err), qPrintable(err.format()));
+  QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 1, 60000);
+  QCOMPARE(error.count(), 0);
+
+  const OpenRTXUV390::DeviceSettings &read = radio.deviceSettings();
+  QCOMPARE(read.values.isEmpty(), fail || full);
+  QCOMPARE(read.error.isEmpty(), ! fail);
+  if (! read.values.isEmpty()) {
+    QCOMPARE(read.values.value("dtmf1"), QString("12AC*#"));
+    QCOMPARE(read.defaults.value("ctcss_hold"), QString("200"));
+    QVERIFY(read.descriptions.contains("contrast"));
+    DeviceSettingsView view;
+    view.showRadioSettings(read.values, read.defaults, read.descriptions);
+    QCOMPARE(view.values().value("battery_num"), QString("1"));
+    QCOMPARE(view.values().value("dtmf1"), QString("12AC*#"));
+    QVERIFY(! view.isEdited());
+  }
+  QVERIFY(radio.wait(1000));
+#else
+  QSKIP("Needs a pseudo terminal.");
+#endif
+}
+
+void
+DialogTest::testSettingsEdited() {
+  DeviceSettingsView view;
+  QVERIFY(! view.isEdited());
+  const QMap<QString, QString> radio = {{"callsign", "N0CALL"}, {"battery_icon", "1"},
+                                        {"battery_num", "1"}, {"dtmf1", "1"}};
+  view.showRadioSettings(radio, {}, {});
+  QVERIFY(! view.isEdited());
+  // As after loading a profile or a change by hand: not on the radio yet
+  QMap<QString, QString> other = radio;
+  other["dtmf1"] = "2";
+  view.setValues(other);
+  QVERIFY(view.isEdited());
+  view.showRadioSettings(other, {}, {});
+  QVERIFY(! view.isEdited());
+  // Kept for the next start
+  QVERIFY(! DeviceSettingsView().isEdited());
 }
 
 void

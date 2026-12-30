@@ -59,6 +59,13 @@ public:
    * was stored, and an FM attenuation below the lowest of the radio is the lowest. */
   QMap<QString, QString> normalized(const QMap<QString, QString> &values) const;
 
+  /** Shows what was read from a radio and keeps it for the next start. */
+  void showRadioSettings(const QMap<QString, QString> &values,
+                         const QMap<QString, QString> &defaults,
+                         const QMap<QString, QString> &descriptions);
+  /** The page was changed since it was last read from or written to a radio (or since the start). */
+  bool isEdited() const;
+
 public slots:
   void readFromRadio();
   void writeToRadio();
@@ -119,6 +126,8 @@ protected:
   QMap<QString, QString> _defaults;
   /** Sets the Microphone card to the defaults, only shown if they are known. */
   class QPushButton *_micReset;
+  /** The page as last read or written, see @c isEdited(). */
+  QMap<QString, QString> _unedited;
   /** Settings the page does not show (e.g. contrast), kept as read. */
   QMap<QString, QString> _other;
 };

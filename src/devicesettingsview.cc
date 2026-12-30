@@ -501,6 +501,7 @@ DeviceSettingsView::DeviceSettingsView(QWidget *parent)
   settings.endGroup();
   setDefaults(defaults);
   setValues(values);
+  _unedited = this->values();
 }
 
 void
@@ -869,11 +870,24 @@ DeviceSettingsView::readFromRadio() {
     QMessageBox::critical(this, tr("Cannot Read Settings"), err.format());
     return;
   }
+  showRadioSettings(read, defaults, descriptions);
+  emit message(tr("Settings read from the radio."));
+}
+
+void
+DeviceSettingsView::showRadioSettings(const QMap<QString, QString> &values,
+                                      const QMap<QString, QString> &defaults,
+                                      const QMap<QString, QString> &descriptions) {
   setDefaults(defaults);
   setDescriptions(descriptions);
-  setValues(read);
+  setValues(values);
   store();
-  emit message(tr("Settings read from the radio."));
+  _unedited = this->values();
+}
+
+bool
+DeviceSettingsView::isEdited() const {
+  return values() != _unedited;
 }
 
 void
@@ -914,6 +928,7 @@ DeviceSettingsView::writeToRadio() {
       page.remove(key);
   QMap<QString, QString> changes = changedValues(page, onRadio, _more.keys());
   if (changes.isEmpty()) {
+    _unedited = values();
     emit message(tr("The radio already has these settings, nothing was written."));
     return;
   }
@@ -955,6 +970,7 @@ DeviceSettingsView::writeToRadio() {
                                "changed, the others were not.\n\n%2").arg(failedKey, err.format()));
     return;
   }
+  _unedited = values();
   emit message(tr("%n setting(s) written, the radio uses them right away.", "", changes.size()));
 }
 

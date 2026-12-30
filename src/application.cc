@@ -26,6 +26,7 @@
 #include "shortcuts.hh"
 #include "selfupdate.hh"
 #include "firmwaredialog.hh"
+#include "devicesettingsview.hh"
 #include "legacycleanupdialog.hh"
 #include "configmergedialog.hh"
 #include "configmergevisitor.hh"
@@ -751,10 +752,22 @@ Application::downloadCodeplug() {
   if (! _mainWindow)
     return;
 
-  if (_config->isModified()) {
-    if (QMessageBox::Ok != QMessageBox::question(nullptr, tr("Unsaved changes to codeplug"),
-                                                 tr("There are unsaved changes to the current codeplug. "
-                                                    "These changes are lost if you proceed."),
+  // The device settings are read as well, so changes on their page are lost too.
+  auto deviceSettings = _mainWindow->findChild<DeviceSettingsView *>();
+  const bool settingsEdited = deviceSettings && deviceSettings->isEdited();
+  if (_config->isModified() || settingsEdited) {
+    QStringList lost;
+    if (_config->isModified())
+      lost.append(tr("There are unsaved changes to the current codeplug. "
+                     "These changes are lost if you proceed."));
+    if (settingsEdited)
+      lost.append(tr("Changes on the Device Settings page were not written to the radio. "
+                     "They are lost if you proceed."));
+    if (QMessageBox::Ok != QMessageBox::question(nullptr,
+                                                 _config->isModified()
+                                                 ? tr("Unsaved changes to codeplug")
+                                                 : tr("Unwritten device settings"),
+                                                 lost.join("\n\n"),
                                                  QMessageBox::Cancel|QMessageBox::Ok,
                                                  QMessageBox::Cancel))
       return;
@@ -893,6 +906,18 @@ Application::onCodeplugDownloaded(Radio *radio, Codeplug *codeplug) {
   }
 
   _mainWindow->setEnabled(true);
+
+  if (auto openrtx = qobject_cast<OpenRTXUV390 *>(radio)) {
+    const OpenRTXUV390::DeviceSettings &read = openrtx->deviceSettings();
+    auto page = _mainWindow->findChild<DeviceSettingsView *>();
+    if (page && (! read.values.isEmpty()))
+      page->showRadioSettings(read.values, read.defaults, read.descriptions);
+    else if (! read.error.isEmpty())
+      QMessageBox::warning(_mainWindow, tr("Device Settings Not Read"),
+                           tr("The codeplug was read, but not the device settings. Their page still "
+                              "shows the previous values. Try again with Read from Radio on that "
+                              "page.\n\n%1").arg(read.error));
+  }
 
   if (radio->property("qrtxFullBackup").toBool()) {
     QString file = radio->property("deviceBackupFile").toString();

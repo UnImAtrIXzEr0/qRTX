@@ -224,7 +224,7 @@
     <string>&amp;Read from Radio</string>
    </property>
    <property name="toolTip">
-    <string>Read the codeplug from the radio.</string>
+    <string>Read the codeplug and the device settings from the radio.</string>
    </property>
    <property name="shortcut">
     <string>Ctrl+R</string>
