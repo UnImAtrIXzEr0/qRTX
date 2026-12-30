@@ -616,11 +616,8 @@ DeviceSettingsView::setValues(const QMap<QString, QString> &newValues) {
       else if (isMicGain(key))
         fillMicGain(qobject_cast<QComboBox *>(w), key, _defaults.value(key),
                     _defaults.value(key + "_min"), values.value(key));
-      else if (auto box = qobject_cast<QComboBox *>(w)) {
-        // "double" (0) of an older profile or firmware: no radio offers it any more
-        const bool isDouble = ("fm_preemph" == key) && ("0" == values.value(key));
-        setComboValue(box, isDouble ? QString("1") : values.value(key));
-      }
+      else if (auto box = qobject_cast<QComboBox *>(w))
+        setComboValue(box, values.value(key));
       else
         setWidgetValue(w, values.value(key));
     }
@@ -665,6 +662,9 @@ DeviceSettingsView::normalized(const QMap<QString, QString> &values) const {
     if (res.contains(key) && (res[key].toInt() < lowest.toInt()))
       res[key] = lowest;
   }
+  // The radio only has on and off left, a "double" stored by an older firmware counts as on.
+  if ("0" == res.value("fm_preemph"))
+    res["fm_preemph"] = "1";
   // Without the icon there is no percentage inside it.
   if (res.contains("battery_num") && ("0" == res.value("battery_icon")))
     res["battery_num"] = "0";

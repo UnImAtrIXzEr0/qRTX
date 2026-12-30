@@ -835,8 +835,10 @@ OpenRTXXModemInterface::writeSetting(const QString &key, const QString &value,
   if (! verifyRadio(err))
     return false;
   clear();
-  // DTMF digits A to D in lower case: a 'C' would start a transfer in the backup menu of the radio.
-  const QString text = key.startsWith("dtmf") ? value.toLower() : value;
+  // DTMF digits and the callsign in lower case, the radio turns them back: a 'C' would start a
+  // transfer in the backup menu of the radio.
+  const bool lower = key.startsWith("dtmf") || ("callsign" == key);
+  const QString text = lower ? value.toLower() : value;
   QByteArray cmd = "ORTX-SET " + key.toLatin1() + "=" + text.toLatin1() + "\r\n";
   if (! writeAll(cmd, err))
     return false;

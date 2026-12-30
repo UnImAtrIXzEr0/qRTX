@@ -947,6 +947,9 @@ DialogTest::testPreEmphasis() {
   // "double" of an older profile or firmware
   view.setValues({{"fm_preemph", "0"}});
   QCOMPARE(view.values().value("fm_preemph"), QString("1"));
+  // Still stored in the radio: that is no change to write
+  QVERIFY(DeviceSettingsView::changedValues(
+            view.values(), view.normalized({{"fm_preemph", "0"}})).isEmpty());
 }
 
 void
@@ -997,10 +1000,11 @@ DialogTest::testBatteryAndDtmf() {
   ErrorStack err;
   OpenRTXXModemInterface dev(USBSerial::Descriptor(0x0483, 0x5740, fake.port), err);
   QVERIFY(dev.writeSetting("dtmf1", "12AC*#", err));
+  QVERIFY(dev.writeSetting("callsign", "DL0ABC", err));
   dev.close();
   fake.stop = true;
   QVERIFY(fake.wait(2000));
-  QCOMPARE(fake.written, QList<QByteArray>({"dtmf1=12ac*#"}));
+  QCOMPARE(fake.written, QList<QByteArray>({"dtmf1=12ac*#", "callsign=dl0abc"}));
 #endif
 }
 

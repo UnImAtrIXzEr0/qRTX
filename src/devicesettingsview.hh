@@ -55,6 +55,10 @@ public:
    * While hidden they are neither shown nor written; settings profiles never contain them. */
   static const QStringList &hiddenKeys();
 
+  /** The values as the radio uses them: an M17 gain equal to the default is the default, however it
+   * was stored, and an FM attenuation below the lowest of the radio is the lowest. */
+  QMap<QString, QString> normalized(const QMap<QString, QString> &values) const;
+
 public slots:
   void readFromRadio();
   void writeToRadio();
@@ -82,9 +86,6 @@ protected:
   /** Finds the radio, checks for the SET capability. Returns false with a message box if not.
    * @c platform receives the platform name of the firmware. */
   bool findRadio(class USBDeviceDescriptor &port, QString *platform=nullptr);
-  /** The values as the radio uses them: an M17 gain equal to the default is the default, however it
-   * was stored, and an FM attenuation below the lowest of the radio is the lowest. */
-  QMap<QString, QString> normalized(const QMap<QString, QString> &values) const;
 
 protected:
   QLineEdit *_callsign, *_locator, *_metaText;
