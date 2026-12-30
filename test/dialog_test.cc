@@ -496,6 +496,8 @@ public:
   QByteArray settings;
   /** Answer to ORTX-DEFAULTS, set before start(). Empty: firmware without it, no answer. */
   QByteArray defaults;
+  /** Answer to ORTX-SETTINGS, set before start(). Empty: firmware without it, no answer. */
+  QByteArray descriptions;
   /** M17 messages by their number, all received ones. Only with the lock. */
   QMap<quint32, QByteArray> sms;
   QMutex smsLock;
@@ -527,12 +529,14 @@ protected:
         line = line.trimmed();
         if ("ORTX?" == line)
           put(QByteArray("OpenRTX MD-UV3x0 test ORTXSEG1 WL RTXC FULL")
-              + (defaults.isEmpty() ? "" : " DEF") + " SMS" + (smsDelete ? " SMSDEL" : "")
+              + (defaults.isEmpty() ? "" : " DEF") + (descriptions.isEmpty() ? "" : " TABLE") + " SMS" + (smsDelete ? " SMSDEL" : "")
               + "\r\n");
         else if (line.startsWith("ORTX-SMS "))
           put(smsAnswer(line.mid(9)) + "\r\n");
         else if (("ORTX-DEFAULTS" == line) && (! defaults.isEmpty()))
           put(defaults + "END\r\n");
+        else if (("ORTX-SETTINGS" == line) && (! descriptions.isEmpty()))
+          put(descriptions + "END\r\n");
         else if ("ORTX-GET" == line)
           put(settings + "END\r\n");
         else if (line.startsWith("ORTX-SET ")) {
@@ -943,6 +947,150 @@ DialogTest::testPreEmphasis() {
   // "double" of an older profile or firmware
   view.setValues({{"fm_preemph", "0"}});
   QCOMPARE(view.values().value("fm_preemph"), QString("1"));
+}
+
+void
+DialogTest::testBatteryAndDtmf() {
+  DeviceSettingsView view;
+  auto battery = [&view]() {
+    foreach (QComboBox *box, view.findChildren<QComboBox *>())
+      if (0 <= box->findText("Percent"))
+        return box;
+    return (QComboBox *) nullptr;
+  };
+  QVERIFY(battery());
+
+  // Older firmware: neither shown nor sent
+  QMap<QString, QString> radio = {{"battery_icon", "1"}, {"ctcss_tail", "1"}};
+  view.setValues(radio);
+  QCOMPARE(battery()->count(), 2);
+  QCOMPARE(battery()->currentText(), QString("Icon"));
+  QVERIFY(! view.values().contains("battery_num"));
+  QVERIFY(! view.values().contains("dtmf1"));
+
+  radio["battery_num"] = "1";
+  radio["dtmf1"] = "12AC*#"; radio["dtmf2"] = ""; radio["dtmf3"] = ""; radio["dtmf4"] = "";
+  view.setValues(radio);
+  QCOMPARE(battery()->currentText(), QString("Icon + No."));
+  QCOMPARE(view.values().value("dtmf1"), QString("12AC*#"));
+  QMap<QString, QString> changes = DeviceSettingsView::changedValues(view.values(), radio);
+  QVERIFY2(changes.isEmpty(), qPrintable(changes.keys().join(' ')));
+
+  battery()->setCurrentIndex(battery()->findText("Percent"));
+  QCOMPARE(view.values().value("battery_icon"), QString("0"));
+  QCOMPARE(view.values().value("battery_num"), QString("0"));
+  battery()->setCurrentIndex(battery()->findText("Icon"));
+  QCOMPARE(view.values().value("battery_icon"), QString("1"));
+  QCOMPARE(view.values().value("battery_num"), QString("0"));
+  QCOMPARE(view.changeText("dtmf1", "12", "34"),
+           QString::fromUtf8("DTMF Mem 1 (dtmf1): 12 \u2192 34"));
+
+  view.setValues({{"battery_icon", "1"}});
+  QCOMPARE(battery()->count(), 2);
+  QVERIFY(! view.values().contains("dtmf1"));
+
+#if defined(Q_OS_LINUX)
+  // No capital C to the radio: it would start a transfer in its backup menu.
+  FakeRadio fake;
+  QVERIFY(! fake.port.isEmpty());
+  fake.start();
+  ErrorStack err;
+  OpenRTXXModemInterface dev(USBSerial::Descriptor(0x0483, 0x5740, fake.port), err);
+  QVERIFY(dev.writeSetting("dtmf1", "12AC*#", err));
+  dev.close();
+  fake.stop = true;
+  QVERIFY(fake.wait(2000));
+  QCOMPARE(fake.written, QList<QByteArray>({"dtmf1=12ac*#"}));
+#endif
+}
+
+void
+DialogTest::testAllSettingsInAnyMode() {
+  // The radio reports all settings in both modes, and the page sends every one of them: none may
+  // depend on the mode or on another setting.
+  const QMap<QString, QString> radio = {
+    {"callsign", "N0CALL"}, {"locator", "JO31"}, {"timezone", "2"}, {"brightness", "80"},
+    {"standby", "10"}, {"timer", "3"}, {"battery_icon", "1"}, {"battery_num", "1"}, {"step", "2"},
+    {"auto_shift", "1"}, {"tx_timeout", "4"}, {"m17_mic_filter", "1"}, {"m17_send_loc", "1"},
+    {"m17_can_rx", "1"}, {"voice", "1"}, {"phonetic", "1"}, {"macro_latch", "1"}, {"gps", "1"},
+    {"gps_time", "1"}, {"meta_text", "Test"}, {"standby_led", "1"}, {"fm_mic_att_nfm", "4"},
+    {"fm_mic_att_fm", "4"}, {"m17_mic_db", "33"}, {"m17_tx_bass", "4"}, {"m17_tx_treble", "4"},
+    {"fm_preemph", "2"}, {"fm_compressor", "0"}, {"fm_comp_point", "4"}, {"fm_mic_agc", "0"},
+    {"fm_agc_level", "4"}, {"m17_rx_level", "4"}, {"m17_rx_bass", "4"}, {"m17_rx_treble", "4"},
+    {"fm_deemph", "1"}, {"ctcss_tail", "1"}, {"m17_dc", "4"}, {"ctcss_hold", "100"},
+    {"rx_trim_vhf", "50"}, {"rx_trim_uhf", "50"}, {"m17_chip", "1"}, {"m17_chip_mic", "1"},
+    {"m17_tx_eq", "1"}, {"m17_refl_once", "1"}, {"dtmf1", "1"}, {"dtmf2", "2"}, {"dtmf3", "3"},
+    {"dtmf4", "4"} };
+  DeviceSettingsView view;
+  view.setValues(radio);
+  const QMap<QString, QString> page = view.values();
+  foreach (QString key, DeviceSettingsView::shownKeys()) {
+    if ("m17_mic_gain" == key)   // firmware before m17_mic_db
+      continue;
+    QVERIFY2(radio.contains(key), qPrintable(key));
+    QCOMPARE(page.value(key), radio.value(key));
+    QMap<QString, QString> other = radio;
+    other[key] = "x";
+    QCOMPARE(DeviceSettingsView::changedValues(page, other).keys(), QStringList({key}));
+  }
+}
+
+void
+DialogTest::testMoreSettings() {
+  DeviceSettingsView view;
+  view.setDescriptions({{"brightness", "int,all,5,100,Brightness"},
+                        {"ref_trim", "int,all,-383,383,Frequency Trim"},
+                        {"contrast", "int,all,0,255,Contrast"}, {"new_bool", "bool,fm,0,1,New One"},
+                        {"new_text", "text,m17,0,8,New Text"}, {"new_kind", "list,all,0,1,Unknown"}});
+  const QMap<QString, QString> radio = {{"brightness", "50"}, {"ref_trim", "3"}, {"contrast", "40"},
+                                        {"new_bool", "1"}, {"new_text", "abc"}, {"new_kind", "1"}};
+  view.setValues(radio);
+  QVERIFY(! view.findChild<QWidget *>("brightness"));
+  QVERIFY(! view.findChild<QWidget *>("ref_trim"));
+  QVERIFY(! view.findChild<QWidget *>("new_kind"));
+  auto contrast = view.findChild<QSpinBox *>("contrast");
+  auto flag = view.findChild<QCheckBox *>("new_bool");
+  auto text = view.findChild<QLineEdit *>("new_text");
+  QVERIFY(contrast && flag && text);
+  QCOMPARE(contrast->value(), 40);
+  QCOMPARE(contrast->maximum(), 255);
+  QVERIFY(flag->isChecked());
+  QCOMPARE(text->text(), QString("abc"));
+  const QStringList more = {"contrast", "new_bool", "new_text"};
+  QVERIFY(DeviceSettingsView::changedValues(view.values(), radio, more).isEmpty());
+
+  contrast->setValue(41);
+  flag->setChecked(false);
+  QCOMPARE(DeviceSettingsView::changedValues(view.values(), radio, more),
+           (QMap<QString, QString>{{"contrast", "41"}, {"new_bool", "0"}}));
+  QCOMPARE(view.changeText("contrast", "40", "41"),
+           QString::fromUtf8("Contrast (contrast): 40 \u2192 41"));
+
+  // Another radio without them
+  view.setDescriptions({});
+  view.setValues({{"brightness", "50"}});
+  QVERIFY(! view.findChild<QSpinBox *>("contrast"));
+}
+
+void
+DialogTest::testReadDescriptions() {
+#if defined(Q_OS_LINUX)
+  foreach (QByteArray reported, QList<QByteArray>({"", "contrast=int,all,0,255,Contrast\r\n"})) {
+    FakeRadio fake;
+    QVERIFY(! fake.port.isEmpty());
+    fake.descriptions = reported;
+    fake.start();
+    ErrorStack err;
+    OpenRTXXModemInterface dev(USBSerial::Descriptor(0x0483, 0x5740, fake.port), err);
+    QMap<QString, QString> descriptions;
+    QVERIFY(dev.readDescriptions(descriptions, err));
+    QCOMPARE(descriptions.value("contrast"),
+             reported.isEmpty() ? QString() : QString("int,all,0,255,Contrast"));
+    dev.close();
+  }
+#else
+  QSKIP("Needs a pseudo terminal.");
+#endif
 }
 
 void

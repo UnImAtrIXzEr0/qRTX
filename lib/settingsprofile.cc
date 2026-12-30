@@ -11,7 +11,8 @@ const char *SettingsProfile::Magic = "# qRTX device settings profile";
 
 bool
 SettingsProfile::isPersonal(const QString &key) {
-  return ("callsign" == key) || ("locator" == key) || ("meta_text" == key);
+  return ("callsign" == key) || ("locator" == key) || ("meta_text" == key)
+      || key.startsWith("dtmf");   // may hold access codes
 }
 
 QByteArray
@@ -20,7 +21,7 @@ SettingsProfile::serialize(const QMap<QString, QString> &values, bool personal) 
   out += QByteArray(Magic) + "\n";
   out += "# Saved " + QDateTime::currentDateTime().toString(Qt::ISODate).toUtf8() + "\n";
   if (! personal)
-    out += "# Without callsign, locator and M17 text.\n";
+    out += "# Without callsign, locator, M17 text and DTMF memories.\n";
   for (auto it=values.begin(); it!=values.end(); it++) {
     if (isPersonal(it.key()) && (! personal))
       continue;

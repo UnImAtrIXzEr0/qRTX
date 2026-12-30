@@ -47,6 +47,32 @@ comboValue(QComboBox *box) {
   return QString::number(box->currentData().toInt());
 }
 
+/** Value of the widget of a setting, as the radio stores it. */
+static QString
+widgetValue(QWidget *w) {
+  if (auto box = qobject_cast<QCheckBox *>(w))
+    return box->isChecked() ? "1" : "0";
+  if (auto box = qobject_cast<QComboBox *>(w))
+    return comboValue(box);
+  if (auto spin = qobject_cast<QSpinBox *>(w))
+    return QString::number(spin->value());
+  if (auto edit = qobject_cast<QLineEdit *>(w))
+    return edit->text();
+  return QString();
+}
+
+static void
+setWidgetValue(QWidget *w, const QString &value) {
+  if (auto box = qobject_cast<QCheckBox *>(w))
+    box->setChecked("0" != value);
+  else if (auto box = qobject_cast<QComboBox *>(w))
+    setComboValue(box, value);
+  else if (auto spin = qobject_cast<QSpinBox *>(w))
+    spin->setValue(value.toInt());
+  else if (auto edit = qobject_cast<QLineEdit *>(w))
+    edit->setText(value);
+}
+
 /** Settings with a microphone gain. */
 static bool
 isMicGain(const QString &key) {
@@ -162,7 +188,7 @@ DeviceSettingsView::DeviceSettingsView(QWidget *parent)
                   {tr("25 s"), 5}, {tr("30 s"), 6}, {tr("1 min"), 7}, {tr("2 min"), 8},
                   {tr("3 min"), 9}, {tr("4 min"), 10}, {tr("5 min"), 11}, {tr("15 min"), 12},
                   {tr("30 min"), 13}, {tr("45 min"), 14}, {tr("1 hour"), 15}});
-  _battery = combo({{tr("OFF"), 0}, {tr("ON"), 1}});
+  _battery = combo({{tr("Percent"), 0}, {tr("Icon"), 1}});
   display->form()->addRow(tr("Brightness"), hint(sliderRow(_brightness, _brightnessValue),
                           tr("Backlight while the radio is in use.")));
   display->form()->addRow(tr("Standby Level"), hint(sliderRow(_standby, _standbyValue),
@@ -176,7 +202,8 @@ DeviceSettingsView::DeviceSettingsView(QWidget *parent)
   _displayForm = display->form();
   _displayForm->setRowVisible(_standbyLed, false);
   display->form()->addRow(tr("Battery Icon"), hint(_battery,
-                          tr("ON shows a battery icon, OFF the charge in percent.")));
+                          tr("Percent shows the charge in percent, Icon a battery icon, Icon + No. "
+                             "an icon with the percentage inside.")));
 
   // Radio
   auto radio = new Card(tr("Radio"));
@@ -337,6 +364,21 @@ DeviceSettingsView::DeviceSettingsView(QWidget *parent)
   _fmCard->form()->setRowVisible(tail, false);
   _audio["ctcss_tail"] = tail;
   _audioForm["ctcss_tail"] = _fmCard->form();
+  for (int i=1; i<=4; i++) {
+    auto mem = new QLineEdit();
+    mem->setMaxLength(16);
+    mem->setValidator(new QRegularExpressionValidator(
+                        QRegularExpression("[0-9A-Da-d*#]{0,16}"), mem));
+    connect(mem, &QLineEdit::textEdited, this, [mem](const QString &t) {
+      int pos = mem->cursorPosition(); mem->setText(t.toUpper()); mem->setCursorPosition(pos);
+    });
+    _fmCard->form()->addRow(tr("DTMF Mem %1").arg(i), hint(mem,
+                       tr("DTMF sequence sent in FM with PTT + MACRO + %1: 0 to 9, A to D, * and #, up "
+                          "to 16 characters.").arg(i)));
+    _fmCard->form()->setRowVisible(mem, false);
+    _audio[QString("dtmf%1").arg(i)] = mem;
+    _audioForm[QString("dtmf%1").arg(i)] = _fmCard->form();
+  }
   // M17 TX carrier correction (USB only, no menu on the radio): two-point modulation offset of the
   // M17 carrier against FM, 10 Hz per step. Set with the test bench (M17 centre vs. FM carrier).
   QList<QPair<QString, int>> dcItems;
@@ -420,6 +462,10 @@ DeviceSettingsView::DeviceSettingsView(QWidget *parent)
   _micCard->setVisible(false);
   _spkCard->setVisible(false);
   _fmCard->setVisible(false);
+  // Settings the radio describes and this version of qRTX has no row for, see setDescriptions().
+  _moreCard = new Card(tr("More Settings"), tr("Settings of the firmware this version of qRTX does "
+                                               "not know yet, with the names of the radio."));
+  _moreCard->setVisible(false);
 
   grid->addWidget(display, 0, 0);
   grid->addWidget(radio, 0, 1);
@@ -432,14 +478,15 @@ DeviceSettingsView::DeviceSettingsView(QWidget *parent)
   grid->addWidget(_fmCard, 5, 0);
   grid->setColumnStretch(0, 1);
   grid->setColumnStretch(1, 1);
-  grid->setRowStretch(6, 1);
+  grid->addWidget(_moreCard, 6, 0);
+  grid->setRowStretch(7, 1);
 
   // Defaults of the firmware, then the last values.
   QMap<QString, QString> values = {
     {"callsign", ""}, {"locator", ""}, {"brightness", "100"}, {"standby", "0"}, {"timer", "6"},
     {"battery_icon", "0"}, {"timezone", "0"}, {"voice", "0"},
     {"phonetic", "0"}, {"macro_latch", "1"}, {"auto_shift", "0"}, {"step", "0"},
-    {"tx_timeout", "0"}, {"m17_can_rx", "0"}, {"m17_mic_gain", "0"}, {"m17_mic_filter", "0"},
+    {"tx_timeout", "4"}, {"m17_can_rx", "0"}, {"m17_mic_gain", "0"}, {"m17_mic_filter", "0"},
     {"m17_send_loc", "0"}, {"meta_text", ""} };
   Settings settings;
   settings.beginGroup("deviceSettings");
@@ -484,7 +531,9 @@ DeviceSettingsView::values() const {
   v["brightness"] = QString::number(_brightness->value());
   v["standby"] = QString::number(_standby->value());
   v["timer"] = comboValue(_timer);
-  v["battery_icon"] = comboValue(_battery);
+  v["battery_icon"] = (0 == _battery->currentData().toInt()) ? "0" : "1";
+  if (_hasBatteryNum)
+    v["battery_num"] = (2 == _battery->currentData().toInt()) ? "1" : "0";
   v["step"] = comboValue(_step);
   v["auto_shift"] = comboValue(_autoShift);
   v["tx_timeout"] = comboValue(_txTimeout);
@@ -502,15 +551,11 @@ DeviceSettingsView::values() const {
   }
   if (_hasStandbyLed)
     v["standby_led"] = _standbyLed->isChecked() ? "1" : "0";
-  foreach (QString key, _audioPresent) {
-    QWidget *w = _audio[key];
-    if (auto box = qobject_cast<QCheckBox *>(w))
-      v[key] = box->isChecked() ? "1" : "0";
-    else if (auto box = qobject_cast<QComboBox *>(w))
-      v[key] = comboValue(box);
-    else if (auto spin = qobject_cast<QSpinBox *>(w))
-      v[key] = QString::number(spin->value());
-  }
+  foreach (QString key, _audioPresent)
+    v[key] = widgetValue(_audio[key]);
+  for (auto it=_more.begin(); it!=_more.end(); it++)
+    if (_other.contains(it.key()))
+      v[it.key()] = widgetValue(it.value());
   return v;
 }
 
@@ -529,10 +574,18 @@ DeviceSettingsView::setValues(const QMap<QString, QString> &newValues) {
   emit _brightness->valueChanged(_brightness->value());
   emit _standby->valueChanged(_standby->value());
   setComboValue(_timer, values.value("timer", "6"));
-  setComboValue(_battery, values.value("battery_icon", "0"));
+  // The percentage inside the icon: firmware after 1.0.0-beta.5 only.
+  _hasBatteryNum = values.contains("battery_num");
+  const int withNumber = _battery->findData(2);
+  if (_hasBatteryNum && (0 > withNumber))
+    _battery->addItem(tr("Icon + No."), 2);
+  else if ((! _hasBatteryNum) && (0 <= withNumber))
+    _battery->removeItem(withNumber);
+  const bool icon = ("0" != values.value("battery_icon", "0"));
+  setComboValue(_battery, (icon && ("1" == values.value("battery_num"))) ? "2" : (icon ? "1" : "0"));
   setComboValue(_step, values.value("step", "0"));
   setComboValue(_autoShift, values.value("auto_shift", "0"));
-  setComboValue(_txTimeout, values.value("tx_timeout", "0"));
+  setComboValue(_txTimeout, values.value("tx_timeout", "4"));
   setComboValue(_micGain, values.value("m17_mic_gain", "0"));
   _micFilter->setChecked("1" == values.value("m17_mic_filter"));
   _sendLocator->setChecked("1" == values.value("m17_send_loc"));
@@ -568,26 +621,37 @@ DeviceSettingsView::setValues(const QMap<QString, QString> &newValues) {
         const bool isDouble = ("fm_preemph" == key) && ("0" == values.value(key));
         setComboValue(box, isDouble ? QString("1") : values.value(key));
       }
-      else if (auto spin = qobject_cast<QSpinBox *>(w))
-        spin->setValue(values.value(key).toInt());
+      else
+        setWidgetValue(w, values.value(key));
     }
     _audioForm[key]->setRowVisible(_audio[key], present && (_showHidden || (! hiddenKeys().contains(key))));
   }
+  bool more = false;
+  for (auto it=_more.begin(); it!=_more.end(); it++) {
+    const bool present = values.contains(it.key());
+    if (present)
+      setWidgetValue(it.value(), values.value(it.key()));
+    _moreCard->form()->setRowVisible(it.value(), present);
+    more = more || present;
+  }
+  _moreCard->setVisible(more);
   // Firmware with "m17_mic_db" has Gain M17 and Filter M17 in Settings > Audio > Microphone;
   // older firmware has Mic Gain and Mic Filter in Settings > M17.
   bool audioMenu = values.contains("m17_mic_db");
   _m17Form->setRowVisible(_micGain, ! audioMenu);
   _m17Form->setRowVisible(_micFilter, ! audioMenu);
   _micCard->form()->setRowVisible(_micFilterAudio, audioMenu);
-  bool mic = audioMenu, spk = false;
+  bool mic = audioMenu, spk = false, fm = false;
   foreach (QString key, _audioPresent)
     if (_audioForm[key] == _micCard->form())
       mic = true;
     else if (_audioForm[key] == _spkCard->form())
       spk = true;
+    else if (_audioForm[key] == _fmCard->form())
+      fm = true;
   _micCard->setVisible(mic);
   _spkCard->setVisible(spk);
-  _fmCard->setVisible(_audioPresent.contains("ctcss_tail"));
+  _fmCard->setVisible(fm);
 }
 
 QMap<QString, QString>
@@ -600,6 +664,14 @@ DeviceSettingsView::normalized(const QMap<QString, QString> &values) const {
     QString lowest = _defaults.value(key + "_min");
     if (res.contains(key) && (res[key].toInt() < lowest.toInt()))
       res[key] = lowest;
+  }
+  // Without the icon there is no percentage inside it.
+  if (res.contains("battery_num") && ("0" == res.value("battery_icon")))
+    res["battery_num"] = "0";
+  for (int i=1; i<=4; i++) {
+    const QString key = QString("dtmf%1").arg(i);
+    if (res.contains(key))
+      res[key] = res[key].toUpper();
   }
   return res;
 }
@@ -616,9 +688,13 @@ DeviceSettingsView::changeText(const QString &key, const QString &from, const QS
     int i = box ? box->findData(value.toInt()) : -1;
     return (0 <= i) ? box->itemText(i) : value;
   };
-  if (qobject_cast<QComboBox *>(_audio.value(key)))
+  if (qobject_cast<QComboBox *>(_audio.value(key)) || qobject_cast<QLineEdit *>(_audio.value(key)))
     if (auto label = qobject_cast<QLabel *>(_audioForm[key]->labelForField(_audio[key])))
       name = QString("%1 (%2)").arg(label->text(), key);
+  if (_more.contains(key)) {
+    if (auto label = qobject_cast<QLabel *>(_moreCard->form()->labelForField(_more[key])))
+      name = QString("%1 (%2)").arg(label->text(), key);
+  }
   return tr("%1: %2 \u2192 %3").arg(name, text(from), text(to));
 }
 
@@ -637,6 +713,54 @@ DeviceSettingsView::setDefaults(const QMap<QString, QString> &defaults) {
       markDefault(box, _defaults.value(it.key()));
   }
   _micCard->form()->setRowVisible(_micReset, ! _defaults.isEmpty());
+}
+
+void
+DeviceSettingsView::setDescriptions(const QMap<QString, QString> &descriptions) {
+  foreach (QWidget *w, _more)
+    _moreCard->form()->removeRow(w);
+  _more.clear();
+  _moreCard->setVisible(false);
+  for (auto it=descriptions.begin(); it!=descriptions.end(); it++) {
+    // The frequency trim has its own dialog.
+    if (shownKeys().contains(it.key()) || ("ref_trim" == it.key()))
+      continue;
+    // "kind,scope,min,max,label"
+    const QStringList fields = it.value().split(',');
+    if (5 > fields.size())
+      continue;
+    const int min = fields[2].toInt(), max = fields[3].toInt();
+    QWidget *w = nullptr;
+    if ("bool" == fields[0]) {
+      w = new QCheckBox();
+    } else if ("int" == fields[0]) {
+      auto spin = new QSpinBox();
+      spin->setRange(min, max);
+      w = spin;
+    } else if ("text" == fields[0]) {
+      auto edit = new QLineEdit();
+      edit->setMaxLength(max);
+      w = edit;
+    } else
+      continue;
+    QString tip = it.key();
+    if ("int" == fields[0])
+      tip += QString(" (%1 ... %2)").arg(min).arg(max);
+    if ("fm" == fields[1])
+      tip += ", FM";
+    else if ("m17" == fields[1])
+      tip += ", M17";
+    w->setObjectName(it.key());
+    w->setToolTip(tip);
+    _moreCard->form()->addRow(QStringList(fields.mid(4)).join(','), w);
+    _moreCard->form()->setRowVisible(w, false);
+    _more[it.key()] = w;
+  }
+}
+
+QStringList
+DeviceSettingsView::pageKeys() const {
+  return shownKeys() + _more.keys();
 }
 
 void
@@ -663,6 +787,8 @@ DeviceSettingsView::store() const {
     settings.setValue(it.key(), it.value());
   if (! _hasStandbyLed)
     settings.remove("standby_led");
+  if (! _hasBatteryNum)
+    settings.remove("battery_num");
   if (! _hasGps) {
     settings.remove("gps");
     settings.remove("gps_time");
@@ -726,14 +852,16 @@ DeviceSettingsView::readFromRadio() {
   USBDeviceDescriptor port;
   if (! findRadio(port))
     return;
-  QMap<QString, QString> read, defaults; ErrorStack err;
+  QMap<QString, QString> read, defaults, descriptions; ErrorStack err;
   bool ok = runJob(this, tr("Reading the radio settings..."), [&](const JobProgress &) {
     OpenRTXXModemInterface dev(port, err);
     if (! dev.isOpen())
       return false;
     bool res = dev.readSettings(read, err);
-    if (res)
+    if (res) {
       dev.readDefaults(defaults);  // only for the labels: without them they show no default
+      dev.readDescriptions(descriptions);  // only for settings without a row on this page
+    }
     dev.close();
     return res;
   });
@@ -742,6 +870,7 @@ DeviceSettingsView::readFromRadio() {
     return;
   }
   setDefaults(defaults);
+  setDescriptions(descriptions);
   setValues(read);
   store();
   emit message(tr("Settings read from the radio."));
@@ -783,7 +912,7 @@ DeviceSettingsView::writeToRadio() {
   if (! _showHidden)
     foreach (QString key, hiddenKeys())
       page.remove(key);
-  QMap<QString, QString> changes = changedValues(page, onRadio);
+  QMap<QString, QString> changes = changedValues(page, onRadio, _more.keys());
   if (changes.isEmpty()) {
     emit message(tr("The radio already has these settings, nothing was written."));
     return;
@@ -837,7 +966,7 @@ static QString profileFolder() {
 void
 DeviceSettingsView::exportProfile() {
   QMessageBox ask(QMessageBox::Question, tr("Save Settings Profile"),
-                  tr("Include your callsign, locator and M17 text in the profile?"),
+                  tr("Include your callsign, locator, M17 text and DTMF memories in the profile?"),
                   QMessageBox::Cancel, this);
   ask.setInformativeText(tr("Leave them out to share the profile with others. Loading a profile "
                             "without them keeps the ones on the page."));
@@ -861,7 +990,7 @@ DeviceSettingsView::exportProfile() {
   QMap<QString, QString> v;
   QMap<QString, QString> all = values();
   for (auto it=all.begin(); it!=all.end(); it++)
-    if (shownKeys().contains(it.key()) && (! hiddenKeys().contains(it.key())))
+    if (pageKeys().contains(it.key()) && (! hiddenKeys().contains(it.key())))
       v[it.key()] = it.value();
 
   QFile file(name);
@@ -885,7 +1014,7 @@ DeviceSettingsView::importProfile() {
     return;
   }
   QMap<QString, QString> loaded; QStringList ignored; QString error;
-  QStringList allowed = shownKeys();
+  QStringList allowed = pageKeys();
   foreach (QString key, hiddenKeys())
     allowed.removeAll(key);
   if (! SettingsProfile::parse(file.read(64*1024), allowed, loaded, ignored, error)) {
@@ -909,11 +1038,13 @@ DeviceSettingsView::importProfile() {
 
 QMap<QString, QString>
 DeviceSettingsView::changedValues(const QMap<QString, QString> &page,
-                                  const QMap<QString, QString> &onRadio) {
+                                  const QMap<QString, QString> &onRadio,
+                                  const QStringList &moreKeys) {
   QMap<QString, QString> changes;
   for (auto it=page.begin(); it!=page.end(); it++) {
     // Only what the page shows and this firmware knows; an empty callsign means "leave as is".
-    if ((! shownKeys().contains(it.key())) || (! onRadio.contains(it.key())))
+    if ((! (shownKeys().contains(it.key()) || moreKeys.contains(it.key())))
+        || (! onRadio.contains(it.key())))
       continue;
     if (("callsign" == it.key()) && it.value().isEmpty())
       continue;
@@ -932,7 +1063,8 @@ DeviceSettingsView::shownKeys() {
     "fm_mic_att_nfm", "fm_mic_att_fm", "m17_mic_db", "m17_tx_bass", "m17_tx_treble", "fm_preemph",
     "fm_compressor", "fm_comp_point", "fm_mic_agc", "fm_agc_level", "m17_rx_level", "m17_rx_bass",
     "m17_rx_treble", "fm_deemph", "ctcss_tail", "m17_dc", "ctcss_hold",
-    "rx_trim_vhf", "rx_trim_uhf", "m17_chip", "m17_chip_mic", "m17_tx_eq", "m17_refl_once" };
+    "rx_trim_vhf", "rx_trim_uhf", "m17_chip", "m17_chip_mic", "m17_tx_eq", "m17_refl_once",
+    "dtmf1", "dtmf2", "dtmf3", "dtmf4", "battery_num" };
   return shown;
 }
 
@@ -942,7 +1074,8 @@ DeviceSettingsView::audioKeys() {
     "fm_mic_att_nfm", "fm_mic_att_fm", "m17_mic_db", "m17_tx_bass", "m17_tx_treble", "fm_preemph",
     "fm_compressor", "fm_comp_point", "fm_mic_agc", "fm_agc_level", "m17_rx_level", "m17_rx_bass",
     "m17_rx_treble", "fm_deemph", "ctcss_tail", "m17_dc", "ctcss_hold",
-    "rx_trim_vhf", "rx_trim_uhf", "m17_chip", "m17_chip_mic", "m17_tx_eq", "m17_refl_once" };
+    "rx_trim_vhf", "rx_trim_uhf", "m17_chip", "m17_chip_mic", "m17_tx_eq", "m17_refl_once",
+    "dtmf1", "dtmf2", "dtmf3", "dtmf4" };
   return keys;
 }
 

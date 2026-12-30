@@ -121,6 +121,10 @@ public:
    * the firmware and the radio. For "m17_mic_db" this is the gain in dB the value 0 stands for.
    * Older firmware does not report them: returns true and leaves @c defaults empty. */
   bool readDefaults(QMap<QString, QString> &defaults, const ErrorStack &err=ErrorStack());
+  /** Reads what the settings are ("ORTX-SETTINGS", capability "TABLE"): "kind,scope,min,max,label" for
+   * each key, kind is int, bool or text, scope the mode it matters in (all, fm or m17). Older firmware
+   * does not report them: returns true and leaves @c descriptions empty. */
+  bool readDescriptions(QMap<QString, QString> &descriptions, const ErrorStack &err=ErrorStack());
   /** Changes one radio setting ("ORTX-SET key=value", capability "SET"). */
   bool writeSetting(const QString &key, const QString &value, const ErrorStack &err=ErrorStack());
 

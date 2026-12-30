@@ -61,6 +61,10 @@ private slots:
   void testMicrophoneDefaults();
   /** Pre-emphasis "double" is offered only for the radio that has it. */
   void testPreEmphasis();
+  void testBatteryAndDtmf();
+  void testAllSettingsInAnyMode();
+  void testMoreSettings();
+  void testReadDescriptions();
   /** Firmware library: the selection stays on its image when others are added or removed. */
   void testFirmwareSelection();
   /** M17 messages: delete a single one, all, and what a radio without the command leaves. */

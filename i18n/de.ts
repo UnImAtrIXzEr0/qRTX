@@ -1876,10 +1876,6 @@ Von Gerät zu Gerät hört nur diese Station den Ruf. Über einen Hotspot erreic
         <translation>1 Stunde</translation>
     </message>
     <message>
-        <source>ON</source>
-        <translation>ON</translation>
-    </message>
-    <message>
         <source>Brightness</source>
         <translation>Brightness</translation>
     </message>
@@ -1914,10 +1910,6 @@ Von Gerät zu Gerät hört nur diese Station den Ruf. Über einen Hotspot erreic
     <message>
         <source>Battery Icon</source>
         <translation>Battery Icon</translation>
-    </message>
-    <message>
-        <source>ON shows a battery icon, OFF the charge in percent.</source>
-        <translation>ON zeigt ein Akkusymbol, OFF die Ladung in Prozent.</translation>
     </message>
     <message>
         <source>Radio</source>
@@ -2390,10 +2382,6 @@ Alle anderen Einstellungen des Funkgeräts bleiben, wie sie sind.</translation>
         <translation>Einstellungsprofil speichern</translation>
     </message>
     <message>
-        <source>Include your callsign, locator and M17 text in the profile?</source>
-        <translation>Rufzeichen, Locator und M17-Text in das Profil aufnehmen?</translation>
-    </message>
-    <message>
         <source>Leave them out to share the profile with others. Loading a profile without them keeps the ones on the page.</source>
         <translation>Lassen Sie sie weg, wenn Sie das Profil weitergeben. Beim Laden eines Profils ohne diese Angaben bleiben die Einträge auf der Seite erhalten.</translation>
     </message>
@@ -2531,6 +2519,42 @@ Alle anderen Einstellungen des Funkgeräts bleiben, wie sie sind.</translation>
     <message>
         <source>FM pre-emphasis: treble boost when transmitting, single is the default.</source>
         <translation>FM-Preemphase: Höhenanhebung beim Senden, ab Werk single (einfach).</translation>
+    </message>
+    <message>
+        <source>Percent</source>
+        <translation>Percent</translation>
+    </message>
+    <message>
+        <source>Icon</source>
+        <translation>Icon</translation>
+    </message>
+    <message>
+        <source>Percent shows the charge in percent, Icon a battery icon, Icon + No. an icon with the percentage inside.</source>
+        <translation>Percent zeigt die Ladung in Prozent, Icon ein Akkusymbol, Icon + No. ein Symbol mit der Prozentzahl darin.</translation>
+    </message>
+    <message>
+        <source>DTMF Mem %1</source>
+        <translation>DTMF Mem %1</translation>
+    </message>
+    <message>
+        <source>DTMF sequence sent in FM with PTT + MACRO + %1: 0 to 9, A to D, * and #, up to 16 characters.</source>
+        <translation>DTMF-Folge, die in FM mit PTT + MACRO + %1 gesendet wird: 0 bis 9, A bis D, * und #, bis zu 16 Zeichen.</translation>
+    </message>
+    <message>
+        <source>More Settings</source>
+        <translation>Weitere Einstellungen</translation>
+    </message>
+    <message>
+        <source>Settings of the firmware this version of qRTX does not know yet, with the names of the radio.</source>
+        <translation>Einstellungen der Firmware, die diese Version von qRTX noch nicht kennt, mit den Namen des Funkgeräts.</translation>
+    </message>
+    <message>
+        <source>Icon + No.</source>
+        <translation>Icon + No.</translation>
+    </message>
+    <message>
+        <source>Include your callsign, locator, M17 text and DTMF memories in the profile?</source>
+        <translation>Rufzeichen, Locator, M17-Text und DTMF-Speicher in das Profil aufnehmen?</translation>
     </message>
 </context>
 <context>
@@ -7906,10 +7930,6 @@ Herunterladen und installieren? Codeplugs, Einstellungen und die Firmware-Biblio
         <translation>Liest das Register mit der Hardware-Info des Funkgeräts. Das Funkgerät startet danach neu. Kalibrierdaten sind nicht enthalten.</translation>
     </message>
     <message>
-        <source>Include callsign, locator and M17 text</source>
-        <translation>Rufzeichen, Locator und M17-Text aufnehmen</translation>
-    </message>
-    <message>
         <source>Reports are posted publicly. Without this, the settings in the report leave out what identifies you.</source>
         <translation>Berichte sind öffentlich. Ohne diese Option lässt der Bericht bei den Einstellungen weg, was Sie erkennbar macht.</translation>
     </message>
@@ -8012,6 +8032,10 @@ Herunterladen und installieren? Codeplugs, Einstellungen und die Firmware-Biblio
     <message>
         <source>Cannot Save</source>
         <translation>Speichern nicht möglich</translation>
+    </message>
+    <message>
+        <source>Include callsign, locator, M17 text and DTMF memories</source>
+        <translation>Rufzeichen, Locator, M17-Text und DTMF-Speicher aufnehmen</translation>
     </message>
 </context>
 <context>

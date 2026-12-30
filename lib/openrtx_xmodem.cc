@@ -796,6 +796,20 @@ OpenRTXXModemInterface::readDefaults(QMap<QString, QString> &defaults, const Err
 }
 
 bool
+OpenRTXXModemInterface::readDescriptions(QMap<QString, QString> &descriptions, const ErrorStack &err) {
+  descriptions.clear();
+  if (! verifyRadio(err))
+    return false;
+  if (! hasCapability("TABLE"))
+    return true;
+  if (readKeyValues("ORTX-SETTINGS", descriptions, err))
+    return true;
+  descriptions.clear();
+  errMsg(err) << "The radio did not send the list of its settings.";
+  return false;
+}
+
+bool
 OpenRTXXModemInterface::readKeyValues(const QByteArray &command, QMap<QString, QString> &values,
                                       const ErrorStack &err) {
   clear();
@@ -821,7 +835,9 @@ OpenRTXXModemInterface::writeSetting(const QString &key, const QString &value,
   if (! verifyRadio(err))
     return false;
   clear();
-  QByteArray cmd = "ORTX-SET " + key.toLatin1() + "=" + value.toLatin1() + "\r\n";
+  // DTMF digits A to D in lower case: a 'C' would start a transfer in the backup menu of the radio.
+  const QString text = key.startsWith("dtmf") ? value.toLower() : value;
+  QByteArray cmd = "ORTX-SET " + key.toLatin1() + "=" + text.toLatin1() + "\r\n";
   if (! writeAll(cmd, err))
     return false;
   QByteArray line;

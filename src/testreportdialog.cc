@@ -77,7 +77,7 @@ TestReportDialog::TestReportDialog(QWidget *parent)
   _readHwInfo->setToolTip(tr("Reads the hardware info register of the radio. The radio restarts "
                              "after reading. Calibration data is not included."));
   _readHwInfo->setChecked(true);
-  _includePersonal = new QCheckBox(tr("Include callsign, locator and M17 text"));
+  _includePersonal = new QCheckBox(tr("Include callsign, locator, M17 text and DTMF memories"));
   _includePersonal->setToolTip(tr("Reports are posted publicly. Without this, the settings in the "
                                   "report leave out what identifies you."));
   _includePersonal->setChecked(false);

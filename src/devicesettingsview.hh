@@ -34,16 +34,21 @@ public:
    * attenuations the radio can use, if not 0. Negative for a gain above 0 dB. */
   void setDefaults(const QMap<QString, QString> &defaults);
 
+  /** What the firmware says about its settings, see OpenRTXXModemInterface::readDescriptions(). Those
+   * without a row on this page get one in the More Settings card. Call setValues() afterwards. */
+  void setDescriptions(const QMap<QString, QString> &descriptions);
+
   /** The settings to send: those the page shows whose value differs from what the radio holds
    * now. Settings the page does not show, settings this firmware does not know and an empty
-   * callsign are never sent. */
+   * callsign are never sent. @c moreKeys are the keys of the More Settings card. */
   static QMap<QString, QString> changedValues(const QMap<QString, QString> &page,
-                                              const QMap<QString, QString> &onRadio);
+                                              const QMap<QString, QString> &onRadio,
+                                              const QStringList &moreKeys=QStringList());
   /** One line for a change, with the name and the values as the page shows them. */
   QString changeText(const QString &key, const QString &from, const QString &to) const;
   /** Keys of the settings the page shows. */
   static const QStringList &shownKeys();
-  /** Keys of Settings > Audio (and FM > Tail Elim.), shown only if the firmware reports them. */
+  /** Keys of Settings > Audio (and Settings > FM), shown only if the firmware reports them. */
   static const QStringList &audioKeys();
   /** Keys of the expert rows (M17 Modem, M17 TX Equalizer, RX Trim): they appear only after
    * Ctrl+Shift+M on this page (again to hide them) and only if the firmware reports them.
@@ -69,6 +74,8 @@ signals:
   void message(const QString &msg);
 
 protected:
+  /** @c shownKeys and the keys of the More Settings card. */
+  QStringList pageKeys() const;
   void store() const;
   /** Shows or hides the rows of @c hiddenKeys, kept between sessions. */
   void toggleHiddenRows();
@@ -89,6 +96,8 @@ protected:
   QCheckBox *_standbyLed;
   QFormLayout *_displayForm;
   bool _hasStandbyLed = false;
+  /** The firmware can show the percentage inside the battery icon ("battery_num"). */
+  bool _hasBatteryNum = false;
   /** The radio reported the GPS settings: firmware without a GPS receiver leaves them out. */
   bool _hasGps = false;
   /** Settings > Audio of newer firmware (Microphone, Speaker). Each row is shown only once the
@@ -97,7 +106,9 @@ protected:
   QMap<QString, QFormLayout *> _audioForm;
   /** Keys of _audio the radio (or the last session) reported. */
   QStringList _audioPresent;
-  class Card *_micCard, *_spkCard, *_gpsCard, *_fmCard;
+  /** Rows of the More Settings card, keyed as the firmware names them. */
+  QMap<QString, QWidget *> _more;
+  class Card *_micCard, *_spkCard, *_gpsCard, *_fmCard, *_moreCard;
   QFormLayout *_m17Form, *_radioForm;
   /** Filter M17 in the Microphone card; mirrors _micFilter, which newer firmware moved there. */
   QCheckBox *_micFilterAudio;
