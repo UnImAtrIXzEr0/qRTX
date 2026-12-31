@@ -155,11 +155,16 @@ add_test(NAME DM32UV    COMMAND dm32uv_test)
 set(APP_DIR ${PROJECT_SOURCE_DIR}/src)
 qt_add_executable(dialog_test dialog_test.cc dialog_test.hh
   ${APP_DIR}/devicesettingsview.cc ${APP_DIR}/devicesettingsview.hh
+  ${APP_DIR}/m17chatview.cc ${APP_DIR}/m17chatview.hh
   ${APP_DIR}/confirmdialog.cc ${APP_DIR}/batterygate.cc ${APP_DIR}/jobrunner.cc
   ${APP_DIR}/radiotransferdialog.cc ${APP_DIR}/radiotransferdialog.hh
   ${APP_DIR}/firmwaredownload.cc ${APP_DIR}/firmwaredownload.hh
+  ${APP_DIR}/firmwaredialog.cc ${APP_DIR}/firmwaredialog.hh
+  ${APP_DIR}/firmwarelibrary.cc ${APP_DIR}/firmwarelibrary.hh
+  ${APP_DIR}/usbaccess.cc ${APP_DIR}/usbaccess.hh
   ${APP_DIR}/frequencytrimdialog.cc ${APP_DIR}/frequencytrimdialog.hh
   ${APP_DIR}/flageditdialog.cc ${APP_DIR}/flageditdialog.hh ${APP_DIR}/flageditdialog.ui
+  ${APP_DIR}/squelchedit.cc ${APP_DIR}/squelchedit.hh ${APP_DIR}/squelchedit.ui
   ${APP_DIR}/settings.cc ${APP_DIR}/settings.hh ${APP_DIR}/settingsdialog.ui
   ${APP_DIR}/reflectordirectory.cc ${APP_DIR}/reflectordirectory.hh
   ${APP_DIR}/repeaterbooksource.cc ${APP_DIR}/repeaterbooksource.hh

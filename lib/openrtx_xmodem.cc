@@ -132,7 +132,7 @@ OpenRTXXModemInterface::platformDisplayName(const QString &platform) {
   if ("MD-UV3x0" == platform)
     return tr("MD-UV380/390, RT3S");
   if ("MD-3x0" == platform)
-    return tr("MD-380/390, RT3 (untested)");
+    return tr("MD-380/390, RT3 (partly tested)");
   if ("DM-1701" == platform)
     return tr("DM-1701 (untested)");
   return platform;
@@ -165,11 +165,11 @@ OpenRTXXModemInterface::compatibilityText(Compatibility c, const QString &ident)
     return tr("Compatible radio: %1").arg(ident);
   case Compatibility::NoAnswer:
     return tr("The device does not identify itself. qRTX only works with an MD-UV380/390, RT3S, "
-              "MD-380/390, RT3 or DM-1701 (both untested) running OpenRTX (DB2OE edition). "
+              "MD-380/390, RT3 (partly tested) or DM-1701 (untested) running OpenRTX (DB2OE edition). "
               "Radios with the original firmware, older OpenRTX builds and other devices are not accessed.");
   case Compatibility::OtherDevice:
     return tr("Unsupported device '%1'. qRTX only works with an MD-UV380/390, RT3S, "
-              "MD-380/390, RT3 or DM-1701 (both untested) running OpenRTX (DB2OE edition); "
+              "MD-380/390, RT3 (partly tested) or DM-1701 (untested) running OpenRTX (DB2OE edition); "
               "nothing was read or written.").arg(ident);
   case Compatibility::FirmwareTooOld:
     return tr("The OpenRTX firmware on the radio is too old ('%1'): it does not protect "
@@ -392,6 +392,20 @@ OpenRTXXModemInterface::readSmsText(OpenRTXSms::Info &info, const ErrorStack &er
     info.text.append(data);
   }
   return true;
+}
+
+bool
+OpenRTXXModemInterface::deleteSms(quint32 seq, const ErrorStack &err) {
+  if (! verifyRadio(err))
+    return false;
+  if (! hasCapability("SMSDEL")) {
+    errMsg(err) << "The firmware of the radio cannot delete messages from qRTX.";
+    return false;
+  }
+  QByteArray reply;
+  if (smsQuery(QString("delete %1").arg(seq), reply, err))
+    return true;
+  return reply.startsWith("ERR NOTFOUND");
 }
 
 bool
@@ -782,6 +796,20 @@ OpenRTXXModemInterface::readDefaults(QMap<QString, QString> &defaults, const Err
 }
 
 bool
+OpenRTXXModemInterface::readDescriptions(QMap<QString, QString> &descriptions, const ErrorStack &err) {
+  descriptions.clear();
+  if (! verifyRadio(err))
+    return false;
+  if (! hasCapability("TABLE"))
+    return true;
+  if (readKeyValues("ORTX-SETTINGS", descriptions, err))
+    return true;
+  descriptions.clear();
+  errMsg(err) << "The radio did not send the list of its settings.";
+  return false;
+}
+
+bool
 OpenRTXXModemInterface::readKeyValues(const QByteArray &command, QMap<QString, QString> &values,
                                       const ErrorStack &err) {
   clear();
@@ -807,7 +835,11 @@ OpenRTXXModemInterface::writeSetting(const QString &key, const QString &value,
   if (! verifyRadio(err))
     return false;
   clear();
-  QByteArray cmd = "ORTX-SET " + key.toLatin1() + "=" + value.toLatin1() + "\r\n";
+  // DTMF digits and the callsign in lower case, the radio turns them back: a 'C' would start a
+  // transfer in the backup menu of the radio.
+  const bool lower = key.startsWith("dtmf") || ("callsign" == key);
+  const QString text = lower ? value.toLower() : value;
+  QByteArray cmd = "ORTX-SET " + key.toLatin1() + "=" + text.toLatin1() + "\r\n";
   if (! writeAll(cmd, err))
     return false;
   QByteArray line;

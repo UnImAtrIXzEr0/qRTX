@@ -4,6 +4,7 @@
 #include <QDateTime>
 #include <QElapsedTimer>
 #include <QFutureWatcher>
+#include <QMap>
 #include <QTimer>
 #include <QWidget>
 #include "openrtx_chat.hh"
@@ -53,6 +54,9 @@ protected slots:
   void conversationSelected();
   void messageMenu(const QPoint &pos);
   void removeConversation();
+  void removeAll();
+  /** The radio has deleted its messages, or failed to. */
+  void removed();
 
 protected:
   void showEvent(QShowEvent *event) override;
@@ -65,6 +69,10 @@ protected:
   /** Takes over the state of the message being sent. */
   void applyState(const OpenRTXSms::State &state);
   void openConversation(const QString &key);
+  /** Asks whether to delete these messages, here only or on the radio too, and does it. */
+  void askRemove(const QString &title, const QString &question, const QList<quint32> &ids);
+  /** Deletes messages here and shows what is left. */
+  void removeHere(const QList<quint32> &ids);
   /** Remembers where the new messages of the open conversation start. */
   void findFirstNew();
   /** The user can see the open conversation. */
@@ -87,6 +95,7 @@ protected:
   QLabel *_title, *_subtitle, *_radio, *_hint, *_count;
   QPlainTextEdit *_text;
   QPushButton *_send, *_remove;
+  QAction *_removeConversation, *_removeAll;
 
   /** The open conversation. */
   QString _key;
@@ -101,6 +110,8 @@ protected:
 
   QString _port;
   bool _canSms = false;
+  /** The firmware can delete messages for qRTX. */
+  bool _canDelete = false;
   OpenRTXChatLink::Cache _cache;
   OpenRTXChatLink::Result _result = OpenRTXChatLink::Result::GaveWay;
   QString _error;
@@ -112,6 +123,11 @@ protected:
   QElapsedTimer _sincePoll, _sinceFull, _sinceSend;
   QFutureWatcher<OpenRTXChatLink::Poll> _poll;
   QFutureWatcher<OpenRTXChatLink::Sent> _sending;
+  QFutureWatcher<OpenRTXChatLink::Removed> _removing;
+  /** Messages being deleted, here once the radio is done with them. */
+  /** Messages being deleted and their numbers on the radio when it was asked to, 0 for none.
+   * The radio may have renumbered them by the time the answer is here. */
+  QMap<quint32, unsigned> _removeIds;
   /** Message handed to the radio last while it is followed, else 0. */
   quint32 _follow = 0;
   /** Conversation and text being handed to the radio. */

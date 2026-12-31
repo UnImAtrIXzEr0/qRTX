@@ -4,8 +4,14 @@
 #include "settings.hh"
 #include "batterygate.hh"
 #include "jobrunner.hh"
+#include "firmwaredialog.hh"
 #include "firmwaredownload.hh"
+#include "firmwarelibrary.hh"
 #include "flageditdialog.hh"
+#include "squelchedit.hh"
+#include "channel.hh"
+#include "m17chatview.hh"
+#include "openrtx_chat.hh"
 #include "frequencytrimdialog.hh"
 #include "radiotransferdialog.hh"
 #include "openrtx_uv390.hh"
@@ -30,6 +36,8 @@
 #include <QListWidget>
 #include <QLocale>
 #include <QMetaEnum>
+#include <QMessageBox>
+#include <QMutex>
 #include <QPointer>
 #include <QProgressDialog>
 #include <QPushButton>
@@ -40,6 +48,7 @@
 #include <QTemporaryDir>
 #include <QThread>
 #include <QTimer>
+#include <QTreeWidget>
 #include <atomic>
 #include <functional>
 #if defined(Q_OS_LINUX)
@@ -485,8 +494,17 @@ public:
   std::atomic<int> blocks{0};
   /** Answer to ORTX-GET, set before start(). */
   QByteArray settings;
+  /** The answer to ORTX-GET breaks off, set before start(). */
+  bool settingsFail = false;
   /** Answer to ORTX-DEFAULTS, set before start(). Empty: firmware without it, no answer. */
   QByteArray defaults;
+  /** Answer to ORTX-SETTINGS, set before start(). Empty: firmware without it, no answer. */
+  QByteArray descriptions;
+  /** M17 messages by their number, all received ones. Only with the lock. */
+  QMap<quint32, QByteArray> sms;
+  QMutex smsLock;
+  /** The firmware deletes messages, set before start(). */
+  bool smsDelete = false;
   /** Arguments of ORTX-SET, read after stopping the radio. */
   QList<QByteArray> written;
 
@@ -513,11 +531,16 @@ protected:
         line = line.trimmed();
         if ("ORTX?" == line)
           put(QByteArray("OpenRTX MD-UV3x0 test ORTXSEG1 WL RTXC FULL")
-              + (defaults.isEmpty() ? "" : " DEF") + "\r\n");
+              + (defaults.isEmpty() ? "" : " DEF") + (descriptions.isEmpty() ? "" : " TABLE") + " SMS" + (smsDelete ? " SMSDEL" : "")
+              + (settingsFail ? " SET" : "") + "\r\n");
+        else if (line.startsWith("ORTX-SMS "))
+          put(smsAnswer(line.mid(9)) + "\r\n");
         else if (("ORTX-DEFAULTS" == line) && (! defaults.isEmpty()))
           put(defaults + "END\r\n");
+        else if (("ORTX-SETTINGS" == line) && (! descriptions.isEmpty()))
+          put(descriptions + "END\r\n");
         else if ("ORTX-GET" == line)
-          put(settings + "END\r\n");
+          put(settings + (settingsFail ? "" : "END\r\n"));
         else if (line.startsWith("ORTX-SET ")) {
           written.append(line.mid(9));
           put("OK\r\n");
@@ -530,6 +553,33 @@ protected:
       } else if (0 <= c)
         line.append(char(c));
     }
+  }
+  QByteArray smsAnswer(const QByteArray &cmd) {
+    QMutexLocker lock(&smsLock);
+    const QList<QByteArray> t = cmd.split(' ');
+    if ("list" == t.first()) {
+      QByteArray reply = "OK list " + QByteArray::number(sms.size()) + " 0";
+      for (auto it=sms.end(); it!=sms.begin(); )
+        reply += " " + QByteArray::number((--it).key());
+      return reply;
+    }
+    if ("state" == t.first())
+      return "OK state idle";
+    const quint32 seq = (t.size() > 1) ? t.at(1).toUInt() : 0;
+    if (("delete" == t.first()) && (! smsDelete))
+      return "ERR SYNTAX";
+    if (! sms.contains(seq))
+      return "ERR NOTFOUND";
+    if ("info" == t.first())
+      return "OK info " + t.at(1) + " rx received read DL1ABC DB2OE - - "
+          + QByteArray::number(sms[seq].size()) + " 0";
+    if ("read" == t.first())
+      return "OK read " + t.at(1) + " " + t.at(2) + " " + sms[seq].mid(t.at(2).toInt()).toHex();
+    if ("delete" == t.first()) {
+      sms.remove(seq);
+      return "OK delete " + t.at(1);
+    }
+    return "ERR SYNTAX";
   }
   void send() {
     while ((! stop) && ('C' != get())) { }
@@ -608,6 +658,32 @@ DialogTest::testWriteNotCancellable() {
   QVERIFY(! radio.downloadCancelled());
   dialog.finish();
   QVERIFY(! dialog.isVisible());
+}
+
+void
+DialogTest::testSquelchEdit_data() {
+  QTest::addColumn<int>("value");   // -1: default
+  QTest::newRow("default") << -1;
+  QTest::newRow("off") << 0;
+  QTest::newRow("1") << 1;
+  QTest::newRow("7") << 7;
+}
+
+void
+DialogTest::testSquelchEdit() {
+  QFETCH(int, value);
+  FMChannel channel;
+  if (0 == value)
+    channel.disableSquelch();
+  else if (0 < value)
+    channel.setSquelch(Level::fromValue(value));
+  ChannelSquelchEdit edit(Level::fromValue(1));
+  edit.setChannel(&channel);
+  edit.accept();
+  QCOMPARE(channel.defaultSquelch(), 0 > value);
+  QCOMPARE(channel.squelchDisabled(), 0 == value);
+  if (0 < value)
+    QCOMPARE(channel.squelch().value(), unsigned(value));
 }
 
 void
@@ -854,6 +930,379 @@ DialogTest::testMicrophoneDefaults() {
   view.setValues(radio);
   QCOMPARE(view.values().value("fm_mic_att_nfm"), QString("-5"));
   QVERIFY(shown("+6 dB"));
+}
+
+void
+DialogTest::testPreEmphasis() {
+  DeviceSettingsView view;
+  bool found = false;
+  foreach (QComboBox *box, view.findChildren<QComboBox *>()) {
+    if (0 > box->findText("single"))
+      continue;
+    found = true;
+    QCOMPARE(box->findText("double"), -1);
+  }
+  QVERIFY(found);
+
+  view.setValues({{"fm_preemph", "2"}});
+  QCOMPARE(view.values().value("fm_preemph"), QString("2"));
+  // "double" of an older profile or firmware
+  view.setValues({{"fm_preemph", "0"}});
+  QCOMPARE(view.values().value("fm_preemph"), QString("1"));
+  // Still stored in the radio: that is no change to write
+  QVERIFY(DeviceSettingsView::changedValues(
+            view.values(), view.normalized({{"fm_preemph", "0"}})).isEmpty());
+}
+
+void
+DialogTest::testBatteryAndDtmf() {
+  DeviceSettingsView view;
+  auto battery = [&view]() {
+    foreach (QComboBox *box, view.findChildren<QComboBox *>())
+      if (0 <= box->findText("Percent"))
+        return box;
+    return (QComboBox *) nullptr;
+  };
+  QVERIFY(battery());
+
+  // Older firmware: neither shown nor sent
+  QMap<QString, QString> radio = {{"battery_icon", "1"}, {"ctcss_tail", "1"}};
+  view.setValues(radio);
+  QCOMPARE(battery()->count(), 2);
+  QCOMPARE(battery()->currentText(), QString("Icon"));
+  QVERIFY(! view.values().contains("battery_num"));
+  QVERIFY(! view.values().contains("dtmf1"));
+
+  radio["battery_num"] = "1";
+  radio["dtmf1"] = "12AC*#"; radio["dtmf2"] = ""; radio["dtmf3"] = ""; radio["dtmf4"] = "";
+  view.setValues(radio);
+  QCOMPARE(battery()->currentText(), QString("Icon + No."));
+  QCOMPARE(view.values().value("dtmf1"), QString("12AC*#"));
+  QMap<QString, QString> changes = DeviceSettingsView::changedValues(view.values(), radio);
+  QVERIFY2(changes.isEmpty(), qPrintable(changes.keys().join(' ')));
+
+  battery()->setCurrentIndex(battery()->findText("Percent"));
+  QCOMPARE(view.values().value("battery_icon"), QString("0"));
+  QCOMPARE(view.values().value("battery_num"), QString("0"));
+  battery()->setCurrentIndex(battery()->findText("Icon"));
+  QCOMPARE(view.values().value("battery_icon"), QString("1"));
+  QCOMPARE(view.values().value("battery_num"), QString("0"));
+  QCOMPARE(view.changeText("dtmf1", "12", "34"),
+           QString::fromUtf8("DTMF Mem 1 (dtmf1): 12 \u2192 34"));
+
+  view.setValues({{"battery_icon", "1"}});
+  QCOMPARE(battery()->count(), 2);
+  QVERIFY(! view.values().contains("dtmf1"));
+
+#if defined(Q_OS_LINUX)
+  // No capital C to the radio: it would start a transfer in its backup menu.
+  FakeRadio fake;
+  QVERIFY(! fake.port.isEmpty());
+  fake.start();
+  ErrorStack err;
+  OpenRTXXModemInterface dev(USBSerial::Descriptor(0x0483, 0x5740, fake.port), err);
+  QVERIFY(dev.writeSetting("dtmf1", "12AC*#", err));
+  QVERIFY(dev.writeSetting("callsign", "DL0ABC", err));
+  dev.close();
+  fake.stop = true;
+  QVERIFY(fake.wait(2000));
+  QCOMPARE(fake.written, QList<QByteArray>({"dtmf1=12ac*#", "callsign=dl0abc"}));
+#endif
+}
+
+void
+DialogTest::testAllSettingsInAnyMode() {
+  // The radio reports all settings in both modes, and the page sends every one of them: none may
+  // depend on the mode or on another setting.
+  const QMap<QString, QString> radio = {
+    {"callsign", "N0CALL"}, {"locator", "JO31"}, {"timezone", "2"}, {"brightness", "80"},
+    {"standby", "10"}, {"timer", "3"}, {"battery_icon", "1"}, {"battery_num", "1"}, {"step", "2"},
+    {"auto_shift", "1"}, {"tx_timeout", "4"}, {"m17_mic_filter", "1"}, {"m17_send_loc", "1"},
+    {"m17_can_rx", "1"}, {"voice", "1"}, {"phonetic", "1"}, {"macro_latch", "1"}, {"gps", "1"},
+    {"gps_time", "1"}, {"meta_text", "Test"}, {"standby_led", "1"}, {"fm_mic_att_nfm", "4"},
+    {"fm_mic_att_fm", "4"}, {"m17_mic_db", "33"}, {"m17_tx_bass", "4"}, {"m17_tx_treble", "4"},
+    {"fm_preemph", "2"}, {"fm_compressor", "0"}, {"fm_comp_point", "4"}, {"fm_mic_agc", "0"},
+    {"fm_agc_level", "4"}, {"m17_rx_level", "4"}, {"m17_rx_bass", "4"}, {"m17_rx_treble", "4"},
+    {"fm_deemph", "1"}, {"ctcss_tail", "1"}, {"m17_dc", "4"}, {"ctcss_hold", "100"},
+    {"rx_trim_vhf", "50"}, {"rx_trim_uhf", "50"}, {"m17_chip", "1"}, {"m17_chip_mic", "1"},
+    {"m17_tx_eq", "1"}, {"m17_refl_once", "1"}, {"dtmf1", "1"}, {"dtmf2", "2"}, {"dtmf3", "3"},
+    {"dtmf4", "4"} };
+  DeviceSettingsView view;
+  view.setValues(radio);
+  const QMap<QString, QString> page = view.values();
+  foreach (QString key, DeviceSettingsView::shownKeys()) {
+    if ("m17_mic_gain" == key)   // firmware before m17_mic_db
+      continue;
+    QVERIFY2(radio.contains(key), qPrintable(key));
+    QCOMPARE(page.value(key), radio.value(key));
+    QMap<QString, QString> other = radio;
+    other[key] = "x";
+    QCOMPARE(DeviceSettingsView::changedValues(page, other).keys(), QStringList({key}));
+  }
+}
+
+void
+DialogTest::testMoreSettings() {
+  DeviceSettingsView view;
+  view.setDescriptions({{"brightness", "int,all,5,100,Brightness"},
+                        {"ref_trim", "int,all,-383,383,Frequency Trim"},
+                        {"contrast", "int,all,0,255,Contrast"}, {"new_bool", "bool,fm,0,1,New One"},
+                        {"new_text", "text,m17,0,8,New Text"}, {"new_kind", "list,all,0,1,Unknown"}});
+  const QMap<QString, QString> radio = {{"brightness", "50"}, {"ref_trim", "3"}, {"contrast", "40"},
+                                        {"new_bool", "1"}, {"new_text", "abc"}, {"new_kind", "1"}};
+  view.setValues(radio);
+  QVERIFY(! view.findChild<QWidget *>("brightness"));
+  QVERIFY(! view.findChild<QWidget *>("ref_trim"));
+  QVERIFY(! view.findChild<QWidget *>("new_kind"));
+  auto contrast = view.findChild<QSpinBox *>("contrast");
+  auto flag = view.findChild<QCheckBox *>("new_bool");
+  auto text = view.findChild<QLineEdit *>("new_text");
+  QVERIFY(contrast && flag && text);
+  QCOMPARE(contrast->value(), 40);
+  QCOMPARE(contrast->maximum(), 255);
+  QVERIFY(flag->isChecked());
+  QCOMPARE(text->text(), QString("abc"));
+  const QStringList more = {"contrast", "new_bool", "new_text"};
+  QVERIFY(DeviceSettingsView::changedValues(view.values(), radio, more).isEmpty());
+
+  contrast->setValue(41);
+  flag->setChecked(false);
+  QCOMPARE(DeviceSettingsView::changedValues(view.values(), radio, more),
+           (QMap<QString, QString>{{"contrast", "41"}, {"new_bool", "0"}}));
+  QCOMPARE(view.changeText("contrast", "40", "41"),
+           QString::fromUtf8("Contrast (contrast): 40 \u2192 41"));
+
+  // Another radio without them
+  view.setDescriptions({});
+  view.setValues({{"brightness", "50"}});
+  QVERIFY(! view.findChild<QSpinBox *>("contrast"));
+}
+
+void
+DialogTest::testReadDescriptions() {
+#if defined(Q_OS_LINUX)
+  foreach (QByteArray reported, QList<QByteArray>({"", "contrast=int,all,0,255,Contrast\r\n"})) {
+    FakeRadio fake;
+    QVERIFY(! fake.port.isEmpty());
+    fake.descriptions = reported;
+    fake.start();
+    ErrorStack err;
+    OpenRTXXModemInterface dev(USBSerial::Descriptor(0x0483, 0x5740, fake.port), err);
+    QMap<QString, QString> descriptions;
+    QVERIFY(dev.readDescriptions(descriptions, err));
+    QCOMPARE(descriptions.value("contrast"),
+             reported.isEmpty() ? QString() : QString("int,all,0,255,Contrast"));
+    dev.close();
+  }
+#else
+  QSKIP("Needs a pseudo terminal.");
+#endif
+}
+
+void
+DialogTest::testReadWithCodeplug_data() {
+  QTest::addColumn<bool>("fail");
+  QTest::addColumn<bool>("full");
+  QTest::newRow("settings") << false << false;
+  QTest::newRow("no settings") << true << false;
+  QTest::newRow("full backup") << false << true;
+}
+
+void
+DialogTest::testReadWithCodeplug() {
+#if defined(Q_OS_LINUX)
+  // Read in the tool bar reads the device settings too. Without them the codeplug is still read.
+  QFETCH(bool, fail);
+  QFETCH(bool, full);
+  QTemporaryDir backups;
+  QSettings().setValue(OpenRTXUV390::backupDirectoryKey(), backups.path());
+  FakeRadio fake;
+  QVERIFY(! fake.port.isEmpty());
+  fake.settings = "battery_icon=1\r\nbattery_num=1\r\ndtmf1=12AC*#\r\n";
+  fake.defaults = "ctcss_hold=200\r\n";
+  fake.descriptions = "contrast=int,all,0,255,Contrast\r\n";
+  fake.settingsFail = fail;
+  fake.start();
+
+  ErrorStack err;
+  OpenRTXUV390 radio(new OpenRTXXModemInterface(fake.port, err));
+  radio.setFullBackup(full);
+  QSignalSpy error(&radio, &Radio::downloadError), finished(&radio, &Radio::downloadFinished);
+  TransferFlags flags; flags.setBlocking(false);
+  QVERIFY2(radio.startDownload(flags, err), qPrintable(err.format()));
+  QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 1, 60000);
+  QCOMPARE(error.count(), 0);
+
+  const OpenRTXUV390::DeviceSettings &read = radio.deviceSettings();
+  QCOMPARE(read.values.isEmpty(), fail || full);
+  QCOMPARE(read.error.isEmpty(), ! fail);
+  if (! read.values.isEmpty()) {
+    QCOMPARE(read.values.value("dtmf1"), QString("12AC*#"));
+    QCOMPARE(read.defaults.value("ctcss_hold"), QString("200"));
+    QVERIFY(read.descriptions.contains("contrast"));
+    DeviceSettingsView view;
+    view.showRadioSettings(read.values, read.defaults, read.descriptions);
+    QCOMPARE(view.values().value("battery_num"), QString("1"));
+    QCOMPARE(view.values().value("dtmf1"), QString("12AC*#"));
+    QVERIFY(! view.isEdited());
+  }
+  QVERIFY(radio.wait(1000));
+#else
+  QSKIP("Needs a pseudo terminal.");
+#endif
+}
+
+void
+DialogTest::testSettingsEdited() {
+  DeviceSettingsView view;
+  QVERIFY(! view.isEdited());
+  const QMap<QString, QString> radio = {{"callsign", "N0CALL"}, {"battery_icon", "1"},
+                                        {"battery_num", "1"}, {"dtmf1", "1"}};
+  view.showRadioSettings(radio, {}, {});
+  QVERIFY(! view.isEdited());
+  // As after loading a profile or a change by hand: not on the radio yet
+  QMap<QString, QString> other = radio;
+  other["dtmf1"] = "2";
+  view.setValues(other);
+  QVERIFY(view.isEdited());
+  view.showRadioSettings(other, {}, {});
+  QVERIFY(! view.isEdited());
+  // Kept for the next start
+  QVERIFY(! DeviceSettingsView().isEdited());
+}
+
+void
+DialogTest::testFirmwareSelection() {
+  FirmwareDialog dialog;
+  auto library = dialog.findChild<FirmwareLibrary *>();
+  auto list = dialog.findChild<QTreeWidget *>();
+  QVERIFY(library && list);
+  QCOMPARE(library->entries().size(), 0);
+  library->add("first", "first", FirmwareLibrary::Kind::Imported, "test");
+  library->add("second", "second", FirmwareLibrary::Kind::Imported, "test");
+  auto selected = [list]() {
+    auto items = list->selectedItems();
+    return items.isEmpty() ? QString() : items.first()->text(0);
+  };
+  QCOMPARE(selected(), QString());
+
+  list->setCurrentItem(list->topLevelItem(1));
+  QCOMPARE(selected(), QString("first"));
+  // The backup before an update: a new entry at the top, also a copy of the selected image
+  library->add("backup", "backup", FirmwareLibrary::Kind::Backup, "test");
+  QCOMPARE(selected(), QString("first"));
+  library->add("first", "copy", FirmwareLibrary::Kind::Backup, "test");
+  QCOMPARE(selected(), QString("first"));
+
+  // "Mark as Working" marks the image that was written
+  foreach (QPushButton *b, dialog.findChildren<QPushButton *>())
+    if ("Mark as Working" == b->text())
+      b->click();
+  foreach (const FirmwareLibrary::Entry &e, library->entries())
+    QCOMPARE(e.lastGood, "first" == e.name);
+  QCOMPARE(selected(), QString("first"));
+
+  // Another image removed, then the selected one: no other image takes its place.
+  library->remove(0);
+  QCOMPARE(selected(), QString("first"));
+  library->remove(library->entries().size() - 1);
+  QCOMPARE(selected(), QString());
+}
+
+void
+DialogTest::testDeleteMessages() {
+#if defined(Q_OS_LINUX)
+  QFile::remove(M17ChatView::historyFile());
+  FakeRadio fake;
+  QVERIFY(! fake.port.isEmpty());
+  fake.smsDelete = true;
+  fake.sms = {{3, "one"}, {4, "two"}, {5, "three"}, {6, "four"}};
+  fake.start();
+  auto left = [&fake]() { QMutexLocker lock(&fake.smsLock); return fake.sms.keys(); };
+
+  // The number may mean another message by now: nothing is deleted then
+  {
+    OpenRTXSms::Info info;
+    info.sequence = 4; info.sender = "DL1ABC"; info.recipient = "DB2OE"; info.length = 3;
+    info.text = "six";
+    OpenRTXChatLink::Removed res = OpenRTXChatLink::remove(fake.port, {info});
+    QVERIFY(res.gone.isEmpty());
+    QVERIFY(! res.error.isEmpty());
+    QCOMPARE(left().size(), 4);
+    info.text = "two";
+    res = OpenRTXChatLink::remove(fake.port, {info});
+    QCOMPARE(res.gone, QList<quint32>({4}));
+    QVERIFY(res.error.isEmpty());
+    res = OpenRTXChatLink::remove(fake.port, {info});   // gone already
+    QCOMPARE(res.gone, QList<quint32>({4}));
+    QCOMPARE(left(), QList<quint32>({3, 5, 6}));
+
+    // The radio has loaded its list again meanwhile: the same messages have new numbers. A second
+    // one with the same text stays.
+    { QMutexLocker lock(&fake.smsLock); fake.sms = {{13, "one"}, {14, "two"}, {15, "two"}}; }
+    res = OpenRTXChatLink::remove(fake.port, {info});
+    QCOMPARE(res.gone, QList<quint32>({4}));
+    QVERIFY(res.error.isEmpty());
+    QCOMPARE(left().size(), 2);
+    QVERIFY(left().contains(13));
+    { QMutexLocker lock(&fake.smsLock); fake.sms = {{3, "one"}, {5, "three"}, {6, "four"}}; }
+  }
+
+  M17ChatView view(nullptr);
+  auto messages = view.findChild<QListWidget *>("messages");
+  auto conversations = view.findChild<QListWidget *>("conversations");
+  QVERIFY(messages && conversations);
+  auto choose = [&view](const QString &action, How how, bool radio, bool *enabled=nullptr) {
+    QTimer::singleShot(50, qApp, [=]() {
+      auto box = qobject_cast<QMessageBox *>(QApplication::activeModalWidget());
+      QVERIFY(box);
+      auto also = box->findChild<QCheckBox *>("alsoOnRadio");
+      QVERIFY(also);
+      if (enabled)
+        *enabled = also->isEnabled();
+      if (also->isEnabled())
+        also->setChecked(radio);
+      leave(box, how);
+    });
+    for (QAction *a: view.findChildren<QAction *>())
+      if (action == a->text())
+        return a->trigger();
+    QFAIL("No such action");
+  };
+  const QString ident = "OpenRTX MD-UV3x0 test ORTXSEG1 SMS";
+  view.setRadio(fake.port, ident + " SMSDEL");
+  QTRY_COMPARE_WITH_TIMEOUT(messages->count(), 4, 10000);   // the day and three messages
+
+  choose("All Messages...", How::Cancel, true);
+  choose("All Messages...", How::Close, true);
+  choose("All Messages...", How::Escape, true);
+  QTest::qWait(300);
+  QCOMPARE(messages->count(), 4);
+  QCOMPARE(left().size(), 3);
+
+  // Here only: the radio keeps them, and they do not come back
+  choose("This Conversation...", How::Accept, false);
+  QTRY_COMPARE_WITH_TIMEOUT(messages->count(), 0, 5000);
+  QCOMPARE(left().size(), 3);
+
+  // All, also those deleted here before; one the list did not have yet stays
+  bool enabled = false;
+  { QMutexLocker lock(&fake.smsLock); fake.sms.insert(9, "late"); }
+  choose("All Messages...", How::Accept, true, &enabled);
+  QVERIFY(enabled);
+  QTRY_COMPARE_WITH_TIMEOUT(left(), QList<quint32>({9}), 10000);
+  QTRY_COMPARE_WITH_TIMEOUT(conversations->item(0)->text(), QString("DL1ABC"), 20000);
+
+  // Older firmware: here only
+  view.setRadio(fake.port, ident);
+  choose("All Messages...", How::Accept, true, &enabled);
+  QVERIFY(! enabled);
+  QTest::qWait(300);
+  QCOMPARE(left(), QList<quint32>({9}));
+  QVERIFY(conversations->item(0)->text() != "DL1ABC");
+#else
+  QSKIP("Needs a pseudo terminal.");
+#endif
 }
 
 int

@@ -429,18 +429,21 @@ OpenRTXRTXC::decodeChannel(const uint8_t *cptr, Config *config,
     QString dest = readString(cptr+CH_M17_DEST, M17_DEST_SIZE);
     if (contacts && contacts->contains(ct) && (*contacts)[ct]->is<M17Contact>()) {
       m17->setContact((*contacts)[ct]->as<M17Contact>());
-    } else if (! dest.isEmpty()) {
-      // Destination without contact: find one, in a codeplug also create it
+    } else if ((! dest.isEmpty()) && (contacts || (0 != dest.compare("ALL", Qt::CaseInsensitive)))) {
+      // Destination without contact: find or create one, a channel holds its destination only as
+      // a contact. "ALL", the default of a channel saved on the radio, is no destination.
       M17Contact *found = nullptr;
       for (int j=0; j<config->contacts()->count(); j++) {
         Contact *c = config->contacts()->contact(j);
         if (c->is<M17Contact>() && (0 == c->as<M17Contact>()->call().compare(dest, Qt::CaseInsensitive)))
           found = c->as<M17Contact>();
       }
-      if ((nullptr == found) && contacts) {
+      uint8_t address[6];
+      if ((nullptr == found) && (contacts || encodeM17Address(dest, address))) {
         found = new M17Contact(dest, false, dest);
         config->contacts()->add(found);
-        contacts->insert(0x10000 + index, found);
+        if (contacts)
+          contacts->insert(0x10000 + index, found);
       }
       if (found)
         m17->setContact(found);

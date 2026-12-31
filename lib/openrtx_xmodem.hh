@@ -121,6 +121,10 @@ public:
    * the firmware and the radio. For "m17_mic_db" this is the gain in dB the value 0 stands for.
    * Older firmware does not report them: returns true and leaves @c defaults empty. */
   bool readDefaults(QMap<QString, QString> &defaults, const ErrorStack &err=ErrorStack());
+  /** Reads what the settings are ("ORTX-SETTINGS", capability "TABLE"): "kind,scope,min,max,label" for
+   * each key, kind is int, bool or text, scope the mode it matters in (all, fm or m17). Older firmware
+   * does not report them: returns true and leaves @c descriptions empty. */
+  bool readDescriptions(QMap<QString, QString> &descriptions, const ErrorStack &err=ErrorStack());
   /** Changes one radio setting ("ORTX-SET key=value", capability "SET"). */
   bool writeSetting(const QString &key, const QString &value, const ErrorStack &err=ErrorStack());
 
@@ -190,6 +194,10 @@ public:
   bool readSmsInfo(quint32 seq, OpenRTXSms::Info &info, const ErrorStack &err=ErrorStack());
   /** Reads the text of @c info ("ORTX-SMS read" in parts) into @c info.text. */
   bool readSmsText(OpenRTXSms::Info &info, const ErrorStack &err=ErrorStack());
+  /** Deletes message @c seq from the list of the radio ("ORTX-SMS delete", capability "SMSDEL").
+   * One that is gone already counts as deleted. The numbers start anew when the radio loads its
+   * list, check with @c readSmsInfo() that it is still the message meant. */
+  bool deleteSms(quint32 seq, const ErrorStack &err=ErrorStack());
 
   /** Asks the radio to switch to the TYT bootloader (firmware update mode, capability "BOOT",
    * command "ORTX-BOOTLOADER"). The radio asks the user on its display first; this waits up to

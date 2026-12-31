@@ -46,7 +46,7 @@ OpenRTXUV390::setPlatform(const QString &platform) {
   if ("DM-1701" == platform)
     _name = "DM-1701 (OpenRTX, untested)";
   else if ("MD-3x0" == platform)
-    _name = "MD-380/390, RT3 (OpenRTX, untested)";
+    _name = "MD-380/390, RT3 (OpenRTX, partly tested)";
   else
     _name = "MD-UV3x0 / RT3S (OpenRTX)";
 }
@@ -314,6 +314,28 @@ OpenRTXUV390::saveFlashBackup(const QByteArray &image, const QByteArray &secRegs
 }
 
 
+const OpenRTXUV390::DeviceSettings &
+OpenRTXUV390::deviceSettings() const {
+  return _deviceSettings;
+}
+
+void
+OpenRTXUV390::readDeviceSettings() {
+  ErrorStack err;
+  QMap<QString, QString> values;
+  if (_dev->readSettings(values, err)) {
+    _deviceSettings.values = values;
+    _dev->readDefaults(_deviceSettings.defaults);
+    _dev->readDescriptions(_deviceSettings.descriptions);
+  } else if (_dev->hasCapability("SET")) {
+    _deviceSettings.error = err.format(" ");
+    logWarn() << "Cannot read the device settings: " << _deviceSettings.error;
+  } else {
+    // Not an error: older firmware. If the radio does not answer at all, reading the flash says so.
+    logInfo() << "The radio did not send device settings.";
+  }
+}
+
 bool
 OpenRTXUV390::download() {
   emit downloadStarted();
@@ -323,6 +345,10 @@ OpenRTXUV390::download() {
   _fullBackup = false;
   emit transferStatus(full ? tr("Reading the complete flash memory and the calibration...")
                            : tr("Reading the codeplug from the radio..."));
+  // Before the transfer: the radio restarts after it.
+  _deviceSettings = DeviceSettings();
+  if (! full)
+    readDeviceSettings();
   _dev->setReadCancelled([this]() { return downloadCancelled(); });
   if (! _dev->readFlash(image, full ? FlashSize : ReadSize,
                         [this](int p) { emit downloadProgress(p); },

@@ -40,6 +40,11 @@ public:
     bool onRadio = false;
     /** Deleted here while the radio still has it: remembered, so that it does not come back. */
     bool hidden = false;
+    /** SHA-256 of the text of a hidden message, to know it again on the radio. */
+    QString digest;
+    /** Number of the message in the list of the radio when it was read last, 0 if it was not there.
+     * Not stored, it changes whenever the radio loads its list. */
+    quint32 sequence = 0;
 
     /** Time to show: that of the radio, else when this computer saw the message. */
     QDateTime shownTime() const { return time.isValid() ? time : added; }
@@ -86,8 +91,12 @@ public:
   int unread() const;
   /** Marks the messages of a conversation as seen. Returns true if one was not. */
   bool markSeen(const QString &key);
-  /** Deletes a conversation from the history. The radio keeps its messages. */
-  bool remove(const QString &key);
+  /** All messages of a conversation, or of all with an empty key, by id. Also those deleted here
+   * while the radio still has them, but none that is being sent. */
+  QList<quint32> removable(const QString &key=QString()) const;
+  /** Deletes messages from the history. Those the radio still has are remembered, so that they do
+   * not come back. Returns true if there was one to delete. */
+  bool remove(const QList<quint32> &ids);
 
   QByteArray toJson() const;
   /** Replaces the history. Returns false (and changes nothing) if @c json is not valid. */
@@ -121,7 +130,7 @@ public:
 
   enum class Result {
     Ok,        ///< The cache is up to date.
-    NotM17,    ///< The radio is not in M17 mode, it has no messages then.
+    NotM17,    ///< Not in M17 mode, and the firmware shows its messages only there.
     GaveWay,   ///< Another access to the radio came first, try again later.
     Failed     ///< No or a wrong answer, see the error.
   };
@@ -133,6 +142,14 @@ public:
     Cache cache;
     bool haveState = false;
     OpenRTXSms::State state;
+  };
+
+  /** Result of @c remove. */
+  struct Removed {
+    /** Sequence numbers of the messages the radio does not have any more. */
+    QList<quint32> gone;
+    /** Why others are left, empty if there are none. */
+    QString error;
   };
 
   /** Result of @c send. */
@@ -148,6 +165,9 @@ public:
   static Poll poll(const QString &port, const Cache &cache, bool withState);
   /** Hands a message to the radio. If the answer gets lost, asks whether the radio has it. */
   static Sent send(const QString &port, const QString &dest, const QByteArray &utf8);
+  /** Deletes messages on the radio. Each one is read again before, as its number may mean another
+   * one by now: then nothing more is deleted. */
+  static Removed remove(const QString &port, const QList<OpenRTXSms::Info> &messages);
   /** True if the header of a known message must be read again. */
   static bool needsUpdate(const OpenRTXSms::Info &info, bool unreadChanged);
 };

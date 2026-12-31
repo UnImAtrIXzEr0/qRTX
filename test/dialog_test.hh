@@ -44,6 +44,9 @@ private slots:
   void testBackupCancel();
   /** The window of a write has no Cancel button and ignores Esc and close. */
   void testWriteNotCancellable();
+  /** Squelch of an FM channel: opening the dialog and pressing OK keeps it. */
+  void testSquelchEdit_data();
+  void testSquelchEdit();
   /** Frequency correction worked out from a measured carrier. */
   void testFrequencyTrim();
   /** Frequency correction dialog: only its Write button accepts. */
@@ -56,6 +59,19 @@ private slots:
   void testReadDefaults();
   /** Microphone card: gains relative to the defaults of the firmware, button to set them. */
   void testMicrophoneDefaults();
+  /** Pre-emphasis "double" is offered only for the radio that has it. */
+  void testPreEmphasis();
+  void testBatteryAndDtmf();
+  void testAllSettingsInAnyMode();
+  void testMoreSettings();
+  void testReadDescriptions();
+  void testReadWithCodeplug_data();
+  void testReadWithCodeplug();
+  void testSettingsEdited();
+  /** Firmware library: the selection stays on its image when others are added or removed. */
+  void testFirmwareSelection();
+  /** M17 messages: delete a single one, all, and what a radio without the command leaves. */
+  void testDeleteMessages();
 };
 
 #endif // DIALOG_TEST_HH

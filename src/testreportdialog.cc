@@ -212,6 +212,14 @@ TestReportDialog::readRadio() {
   if (! _hwInfo.isEmpty())
     text += "\n" + tr("Hardware info: %1").arg(printableText(_hwInfo).isEmpty()
                                                 ? tr("(no text)") : printableText(_hwInfo));
+  // Reports are posted publicly, and a DTMF memory may hold an access code.
+  for (auto it=_settings.constBegin(); it!=_settings.constEnd(); it++) {
+    if (it.key().startsWith("dtmf") && (! it.value().isEmpty())) {
+      text += "\n" + tr("The report contains the DTMF memories of the radio. Remove access codes from "
+                        "it before you post it.");
+      break;
+    }
+  }
   _radioInfo->setText(text);
 }
 

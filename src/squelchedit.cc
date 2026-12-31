@@ -25,8 +25,10 @@ ChannelSquelchEdit::setChannel(AnalogChannel *ch) {
   if (ch->defaultSquelch()) {
     ui->defaultBox->setChecked(true);
     ui->valueBox->setValue(_globalDefault.value());
-  } else
+  } else {
+    ui->defaultBox->setChecked(false);
     ui->valueBox->setValue(ch->squelch().value());
+  }
 }
 
 
@@ -34,6 +36,8 @@ void
 ChannelSquelchEdit::accept() {
   if (ui->defaultBox->isChecked()) {
     _channel->setSquelchDefault();
+  } else if (0 == ui->valueBox->value()) {
+    _channel->disableSquelch();   // Level::fromValue(0) would be the default
   } else {
     _channel->setSquelch(Level::fromValue(ui->valueBox->value()));
   }

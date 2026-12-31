@@ -24,6 +24,14 @@ public:
   /** Size of the complete external flash, read by a full device backup. */
   static constexpr qint64 FlashSize = 0x1000000;
 
+  /** Device settings as sent by the radio, see @c OpenRTXXModemInterface::readSettings(),
+   * @c readDefaults() and @c readDescriptions(). */
+  struct DeviceSettings {
+    QMap<QString, QString> values, defaults, descriptions;
+    /** Why the settings could not be read, empty if they were or if the firmware has none. */
+    QString error;
+  };
+
 public:
   /** Takes ownership of the interface. */
   explicit OpenRTXUV390(OpenRTXXModemInterface *device=nullptr, QObject *parent=nullptr);
@@ -62,6 +70,10 @@ public:
    * (may be empty), then the flash image. Returns the file name or an empty string on error. */
   static QString saveDeviceBackup(const QByteArray &secRegs, const QByteArray &flash);
 
+  /** The device settings read along with the codeplug by the last download. No values if the
+   * firmware cannot send them, if that failed, or after a full device backup. */
+  const DeviceSettings &deviceSettings() const;
+
   bool canCancelDownload() const override;
 
 public slots:
@@ -77,6 +89,8 @@ protected:
   void run() override;
   /** Closes the connection, if there is one. */
   void closeDevice();
+  /** Reads the device settings. A failure does not stop the download of the codeplug. */
+  void readDeviceSettings();
   /** Reads the flash, saves a backup and decodes the codeplug. */
   bool download();
   /** Saves the codeplug part of the flash and the calibration in the backup folder and as working
@@ -116,6 +130,7 @@ protected:
   Codeplug::Flags _codeplugFlags;
   Config *_config;
   bool _fullBackup;
+  DeviceSettings _deviceSettings;
   static RadioLimits *_limits;
 };
 

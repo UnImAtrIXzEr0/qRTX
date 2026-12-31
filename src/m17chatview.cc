@@ -2,7 +2,9 @@
 #include "config.hh"
 #include "contact.hh"
 #include "logger.hh"
+#include <QAction>
 #include <QApplication>
+#include <QCheckBox>
 #include <QClipboard>
 #include <QComboBox>
 #include <QDialog>
@@ -336,9 +338,14 @@ M17ChatView::M17ChatView(Config *config, QWidget *parent)
   names->addWidget(_title);
   names->addWidget(_subtitle);
   head->addLayout(names, 1);
-  _remove = new QPushButton(tr("Delete Conversation..."));
-  _remove->setToolTip(tr("Delete the messages of this conversation on this computer. The radio "
-                         "keeps those it still has."));
+  _remove = new QPushButton(tr("Delete"));
+  _remove->setToolTip(tr("Delete this conversation or all messages, on this computer and on the "
+                         "radio. For a single message, right-click it."));
+  auto removeMenu = new QMenu(_remove);
+  _removeConversation = removeMenu->addAction(tr("This Conversation..."), this,
+                                              &M17ChatView::removeConversation);
+  _removeAll = removeMenu->addAction(tr("All Messages..."), this, &M17ChatView::removeAll);
+  _remove->setMenu(removeMenu);
   head->addWidget(_remove);
   right->addLayout(head);
 
@@ -386,10 +393,10 @@ M17ChatView::M17ChatView(Config *config, QWidget *parent)
   connect(_conversations, &QListWidget::currentItemChanged, this, &M17ChatView::conversationSelected);
   connect(_messages, &QListWidget::customContextMenuRequested, this, &M17ChatView::messageMenu);
   connect(_send, &QPushButton::clicked, this, &M17ChatView::send);
-  connect(_remove, &QPushButton::clicked, this, &M17ChatView::removeConversation);
   connect(_text, &QPlainTextEdit::textChanged, this, &M17ChatView::updateInput);
   connect(&_poll, &QFutureWatcherBase::finished, this, &M17ChatView::polled);
   connect(&_sending, &QFutureWatcherBase::finished, this, &M17ChatView::sent);
+  connect(&_removing, &QFutureWatcherBase::finished, this, &M17ChatView::removed);
   connect(&_timer, &QTimer::timeout, this, &M17ChatView::tick);
 
   load();
@@ -405,6 +412,7 @@ M17ChatView::~M17ChatView() {
   // The workers use nothing of this view, but the program must not end in the middle of a command.
   _poll.waitForFinished();
   _sending.waitForFinished();
+  _removing.waitForFinished();
 }
 
 QString
@@ -446,11 +454,13 @@ M17ChatView::unread() const {
 
 void
 M17ChatView::setRadio(const QString &port, const QString &ident) {
-  const bool canSms = ident.split(' ', Qt::SkipEmptyParts).contains("SMS");
-  if ((port == _port) && (canSms == _canSms))
+  const QStringList words = ident.split(' ', Qt::SkipEmptyParts);
+  const bool canSms = words.contains("SMS"), canDelete = words.contains("SMSDEL");
+  if ((port == _port) && (canSms == _canSms) && (canDelete == _canDelete))
     return;
   _port = port;
   _canSms = canSms;
+  _canDelete = canDelete;
   _cache = OpenRTXChatLink::Cache();
   _result = Result::GaveWay;
   _failures = 0;
@@ -526,7 +536,7 @@ void
 M17ChatView::startPoll() {
   // A modal window may be about to use the radio.
   if (_port.isEmpty() || (! _canSms) || _poll.isRunning() || _sending.isRunning()
-      || QApplication::activeModalWidget())
+      || _removing.isRunning() || QApplication::activeModalWidget())
     return;
   if ((! _sinceFull.isValid()) || (_sinceFull.elapsed() > FullMs))
     _cache.valid = false;
@@ -674,7 +684,9 @@ M17ChatView::updateInput() {
   _count->setStyleSheet(tooLong ? "color: #c8161d; font-weight: 600;" : QString());
 
   const OpenRTXChat::Message *last = _follow ? _chat.message(_follow) : nullptr;
-  const bool busy = _sending.isRunning() || (last && last->pending());
+  _remove->setEnabled((! _removing.isRunning()) && (! _sending.isRunning())
+                      && (_removeConversation->isEnabled() || _removeAll->isEnabled()));
+  const bool busy = _sending.isRunning() || _removing.isRunning() || (last && last->pending());
   const bool validKey = OpenRTXSms::validDestination(_key);
   const bool ready = (! _port.isEmpty()) && _canSms;
   _send->setEnabled(ready && validKey && (! busy) && (bytes > 0) && (! tooLong));
@@ -763,7 +775,9 @@ M17ChatView::showMessages() {
   _subtitle->setVisible(! about.isEmpty());
 
   const QList<OpenRTXChat::Message> messages = _chat.messages(_key);
-  _remove->setEnabled(! messages.isEmpty());
+  _removeConversation->setEnabled(! messages.isEmpty());
+  // Also for messages deleted here before that are still on the radio
+  _removeAll->setEnabled(! _chat.removable().isEmpty());
 
   // Stay at the newest message, but do not pull the user away from older ones.
   QScrollBar *bar = _messages->verticalScrollBar();
@@ -922,20 +936,124 @@ M17ChatView::messageMenu(const QPoint &pos) {
       });
     }
   }
+  menu.addSeparator();
+  QAction *remove = menu.addAction(tr("Delete Message..."));
+  remove->setEnabled((! m.pending()) && (! _removing.isRunning()) && (! _sending.isRunning()));
+  connect(remove, &QAction::triggered, this, [this, m]() {
+    QString text = m.text.simplified();
+    if (text.size() > 60)
+      text = text.left(57) + "...";
+    askRemove(tr("Delete Message"), tr("Delete the message \"%1\"?").arg(text), {m.id});
+  });
   menu.exec(_messages->viewport()->mapToGlobal(pos));
 }
 
 void
 M17ChatView::removeConversation() {
-  if (QMessageBox::Yes != QMessageBox::question(
-        this, tr("Delete Conversation"),
-        tr("Delete all messages of the conversation \"%1\" on this computer? This cannot be "
-           "undone.\n\nMessages the radio still has stay on the radio.")
-        .arg(conversationTitle(_key)), QMessageBox::Yes|QMessageBox::Cancel, QMessageBox::Cancel))
+  askRemove(tr("Delete Conversation"),
+            tr("Delete all messages of the conversation \"%1\"?").arg(conversationTitle(_key)),
+            _chat.removable(_key));
+}
+
+void
+M17ChatView::removeAll() {
+  askRemove(tr("Delete All Messages"), tr("Delete all messages of all conversations?"),
+            _chat.removable());
+}
+
+void
+M17ChatView::askRemove(const QString &title, const QString &question, const QList<quint32> &ids) {
+  // Those the radio has by its list read last. One that arrived since then stays.
+  QList<OpenRTXSms::Info> onRadio;
+  int left = 0;
+  for (quint32 id: ids) {
+    const OpenRTXChat::Message *m = _chat.message(id);
+    if ((nullptr == m) || (! m->onRadio))
+      continue;
+    left++;
+    if (_cache.messages.contains(m->sequence))
+      onRadio.append(_cache.messages.value(m->sequence));
+  }
+  const bool canDelete = (! _port.isEmpty()) && _canDelete && (Result::Ok == _result)
+      && (onRadio.size() == left);
+
+  QMessageBox box(QMessageBox::Question, title, question + " " + tr("This cannot be undone."),
+                  QMessageBox::Yes|QMessageBox::Cancel, this);
+  box.setDefaultButton(QMessageBox::Cancel);
+  box.setTextFormat(Qt::PlainText);   // The text of a message is no HTML
+  auto also = new QCheckBox(tr("Also delete on the radio (%1 there)").arg(left));
+  also->setObjectName("alsoOnRadio");
+  also->setChecked(canDelete);
+  if (left)
+    box.setCheckBox(also);
+  else
+    also->setParent(&box);
+  if (left && (! canDelete)) {
+    also->setEnabled(false);
+    QString why;
+    if (_port.isEmpty())
+      why = tr("No radio is connected.");
+    else if (! _canDelete)
+      why = tr("The firmware of the radio cannot delete messages from qRTX yet. Update it first.");
+    else if (Result::NotM17 == _result)
+      why = tr("The radio is not in M17 mode.");
+    else
+      why = tr("The messages of the radio have not been read yet. Try again in a moment.");
+    box.setInformativeText(why + " " + tr("The radio keeps its messages, they do not come back "
+                                          "here."));
+  }
+  if (QMessageBox::Yes != box.exec())
     return;
-  _chat.remove(_key);
-  _started.removeAll(_key);
-  save();
-  const QList<OpenRTXChat::Conversation> left = _chat.conversations();
-  openConversation(left.isEmpty() ? QString("ALL") : left.first().key);
+
+  if ((0 == left) || (! also->isChecked())) {
+    removeHere(ids);
+    return;
+  }
+  _removeIds.clear();
+  for (quint32 id: ids) {
+    const OpenRTXChat::Message *m = _chat.message(id);
+    _removeIds.insert(id, (m && m->onRadio) ? m->sequence : 0);
+  }
+  const QString port = _port;
+  _removing.setFuture(QtConcurrent::run([port, onRadio]() {
+    return OpenRTXChatLink::remove(port, onRadio);
+  }));
+  updateInput();
+}
+
+void
+M17ChatView::removed() {
+  const OpenRTXChatLink::Removed res = _removing.result();
+  // What the radio could not delete stays here too, for another try.
+  QList<quint32> done;
+  for (auto it=_removeIds.constBegin(); it!=_removeIds.constEnd(); it++) {
+    if ((0 == it.value()) || res.gone.contains(it.value()))
+      done.append(it.key());
+  }
+  const int kept = _removeIds.size() - done.size();
+  _removeIds.clear();
+  _sincePoll.invalidate();
+  removeHere(done);
+  updateInput();
+  if (kept > 0) {
+    logWarn() << "Messages not deleted on the radio: " << res.error;
+    QMessageBox::warning(this, tr("Messages Not Deleted"),
+                         tr("Messages kept, because the radio did not delete them: %1")
+                         .arg(kept) + "\n\n" + res.error);
+  }
+}
+
+void
+M17ChatView::removeHere(const QList<quint32> &ids) {
+  if (_chat.remove(ids))
+    save();
+  if (_chat.messages(_key).isEmpty()) {
+    _started.removeAll(_key);
+    const QList<OpenRTXChat::Conversation> left = _chat.conversations();
+    openConversation(left.isEmpty() ? QString("ALL") : left.first().key);
+    return;
+  }
+  showAll();
+  updateInput();
+  emit unreadChanged(_chat.unread());
 }

@@ -18,7 +18,7 @@ public:
   /** First line of every profile. */
   static const char *Magic;
 
-  /** True for callsign, locator and M17 text. */
+  /** True for callsign, locator and M17 text. The DTMF memories are always saved. */
   static bool isPersonal(const QString &key);
 
   /** The file content for @c values. Personal keys only with @c personal. Keys are written in
